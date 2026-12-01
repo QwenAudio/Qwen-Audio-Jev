@@ -1,0 +1,12 @@
+{
+  "task": "noul",
+  "question_id": "turn_completion",
+  "question": "Has the speaker finished their current conversational turn by the end of this audio?",
+  "criteria": {
+    "true": "The speaker has finished their turn.",
+    "false": "The speaker has not finished their turn."
+  },
+  "audio": [
+    "../../audios/tasks/f6bcaeb0ba76bc35d427c459.wav"
+  ]
+}

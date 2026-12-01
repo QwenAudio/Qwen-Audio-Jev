@@ -1,0 +1,9 @@
+{
+  "task_id": "scene",
+  "benchmark": "CochlScene",
+  "source": "https://github.com/cochlearai/cochlscene",
+  "local_data": "data/scene",
+  "format": "labelled JSONL or CSV with local relative audio paths",
+  "protocol": "Use publisher scene labels and split membership. Keep recordings from the same source group together when training.",
+  "result_status": "NOT_RUN"
+}

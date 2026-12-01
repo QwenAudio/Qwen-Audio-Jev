@@ -11,6 +11,11 @@ Qwen-Audio-Jev 将音频、自然语言问题和明确的答案空间转化为�
 
 [模型权重](docs/huggingface.md#weight-downloads) · [任务示例](examples/TASKS.md) · [后续计划](#后续计划) · [引用](#引用)
 
+**Learn by task:** [31 tasks × 5 labelled audio examples](examples/TASKS.md) →
+[download, prepare, infer and evaluate](benchmark/README.md) →
+[prepare your own data and fine-tune](finetune/README.md).
+For coding agents, start with the [agent workflow](docs/agent-guide.md).
+
 <a href="https://qwenaudio.github.io/qwen-audio-jev/#demos">
   <img src="docs/assets/decision-demo.gif" alt="四类任务操作演示：选择任务类型，逐步填写提示词及答案规范，添加音频，查看 Choice、Noul、Score 和 Streaming decisions 的结构化输出。" width="960" />
 </a>

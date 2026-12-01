@@ -1,0 +1,9 @@
+{
+  "task_id": "discontinuity",
+  "benchmark": "NISQA",
+  "source": "https://github.com/gabrielmittag/NISQA",
+  "local_data": "data/discontinuity",
+  "format": "labelled JSONL or CSV with local relative audio paths",
+  "protocol": "Use the human discontinuity quality dimension; higher means fewer problems.",
+  "result_status": "NOT_RUN"
+}

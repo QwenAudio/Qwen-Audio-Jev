@@ -1,0 +1,184 @@
+"""Label, scoring and training regression checks for the task tutorials."""
+import copy
+import hashlib
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+import wave
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT))
+
+from benchmark.metrics import binary_metrics, evaluate
+from benchmark.prepare import native_row, streaming_native_row
+from qwen_audio_jev.data import load_examples, validate_target, write_jsonl
+from qwen_audio_jev.protocol import bundle_for, normalize_request, response_for, stream_response_for
+import test_hf as hf_fixture
+
+
+class TaskDataTests(unittest.TestCase):
+    def test_all_tasks_have_five_valid_examples_and_verified_audio(self):
+        catalog=json.loads((ROOT/'examples/tasks/catalog.json').read_text())
+        assets=json.loads((ROOT/'examples/audio_manifest.json').read_text())['audio']
+        seen=set()
+        self.assertEqual(len(catalog['tasks']),31)
+        for task,entry in catalog['tasks'].items():
+            if entry['audio_availability']=='publisher_download_required':
+                rows=[json.loads(line) for line in (ROOT/'examples'/entry['samples']).read_text().splitlines()]
+                self.assertEqual(len(rows),5)
+                for row in rows:
+                    validate_target(row['request'],row['target'])
+                    self.assertTrue(row['provenance']['expected_audio_sha256'])
+                continue
+            rows=load_examples(ROOT/'examples'/entry['samples'])
+            self.assertEqual(len(rows),5,task)
+            for row in rows:
+                self.assertEqual(row['task_id'],task)
+                for path in row['request']['audio']:
+                    key=Path(path).stem
+                    if key in seen:continue
+                    seen.add(key)
+                    self.assertEqual(hashlib.sha256(Path(path).read_bytes()).hexdigest(),assets[key]['sha256'])
+        self.assertEqual(len(seen),len(assets))
+
+    def test_training_rejects_eval_sources_and_wrong_label_scale(self):
+        source=ROOT/'examples/tasks/language/samples.jsonl'
+        with self.assertRaisesRegex(ValueError,'split=train'):
+            load_examples(source,training=True)
+        rows=load_examples(source,training=True,allow_eval_examples=True)
+        for bad in [99,0,None]:
+            row=copy.deepcopy(rows[0]);row['target']=bad
+            with tempfile.TemporaryDirectory() as directory:
+                path=Path(directory)/'bad.jsonl';write_jsonl(path,[row])
+                with self.assertRaisesRegex(ValueError,'exact criteria key'):
+                    load_examples(path)
+        score=load_examples(ROOT/'examples/tasks/quality/samples.jsonl')[0]
+        score['target']=len(score['request']['criteria'])
+        with tempfile.TemporaryDirectory() as directory:
+            path=Path(directory)/'bad-score.jsonl';write_jsonl(path,[score])
+            with self.assertRaisesRegex(ValueError,'finite and in'):
+                load_examples(path)
+
+    def test_streaming_masks_and_audio_alignment_fail_before_model_load(self):
+        source=load_examples(ROOT/'examples/tasks/streaming_snr/samples.jsonl')[0]
+        for mutation in ['short-target','no-active-mask']:
+            row=copy.deepcopy(source)
+            if mutation=='short-target':row['target'].pop();row['supervision_mask'].pop()
+            else:row['supervision_mask']=[0]*len(row['target'])
+            with tempfile.TemporaryDirectory() as directory:
+                path=Path(directory)/'bad.jsonl';write_jsonl(path,[row])
+                with self.assertRaises(ValueError):load_examples(path)
+
+    def test_public_sample_metadata_uses_relative_audio_and_public_source_ids(self):
+        for path in (ROOT/'examples/tasks').glob('*/samples.jsonl'):
+            for line in path.read_text().splitlines():
+                row=json.loads(line)
+                for audio in row['request']['audio']:
+                    self.assertFalse(Path(audio).is_absolute())
+                    self.assertNotIn('://',audio)
+                provenance=row['provenance']
+                self.assertTrue(provenance['source_url'].startswith('https://'))
+                self.assertTrue(provenance['license'])
+                self.assertTrue(provenance['attribution'])
+                self.assertFalse(Path(provenance['source_id']).is_absolute())
+                for field in ['source_manifest','source_ref','source_allowlist_uri','uri']:
+                    self.assertNotIn(field,provenance)
+
+    def test_native_conversion_preserves_fractional_score_and_segment(self):
+        user={'role':'user','content':[{'type':'input_audio','input_audio':{'data':'https://example.invalid/file.wav','start_time':2,'duration':3}},
+          {'type':'text','text':json.dumps({'state':{'audio':[{'role':'input'}]},'questions':{
+              'q':{'type':'score','instructions':'Quality?','criteria':['low','mid','high']}}})}]}
+        assistant={'role':'assistant','content':json.dumps({'answers':{'q':{'score':1.25}}})}
+        row,audio=native_row({'id':'native-1','messages':[user,assistant]},'quality')
+        self.assertEqual(row['target'],1.25)
+        self.assertEqual(audio[0]['start_time'],2)
+        self.assertEqual(audio[0]['duration'],3)
+        self.assertEqual(row['provenance'],{'format':'user-provided labelled ChatML'})
+        with self.assertRaisesRegex(ValueError,'Hidden gold'):
+            native_row({'gold_status':'UNLABELED'},'quality')
+
+    def test_streaming_native_conversion_preserves_mask_and_offset(self):
+        original=dict(id='stream-source',streaming=True,step_samples=2560,
+                      audio=dict(path='/source.wav',start_sample=2560,num_samples=5120,sample_rate=16000),
+                      decision_labels=[-100,3],decision_mask=[0,1])
+        row,audio=streaming_native_row(original,'streaming_snr')
+        self.assertEqual(row['target'],[-100,3])
+        self.assertEqual(row['supervision_mask'],[0,1])
+        self.assertEqual(audio[0]['start_sample'],2560)
+        self.assertTrue(row['request']['streaming'])
+
+
+class MetricTests(unittest.TestCase):
+    def test_binary_ties_perfect_and_single_class(self):
+        tied=binary_metrics([0,1],[0.5,0.5])
+        self.assertEqual(tied['roc_auc'],0.5);self.assertEqual(tied['eer'],0.5)
+        perfect=binary_metrics([0,0,1,1],[0.1,0.2,0.8,0.9])
+        self.assertEqual(perfect['roc_auc'],1);self.assertEqual(perfect['eer'],0)
+        self.assertIsNone(binary_metrics([1,1],[0.6,0.7])['roc_auc'])
+
+    def test_score_normalization_ids_and_streaming_mask(self):
+        source=load_examples(ROOT/'examples/tasks/quality/samples.jsonl')[:1]
+        row=copy.deepcopy(source[0]);row['target']=1.0
+        request=row['request'];k=len(request['criteria']);bundle=bundle_for(request)
+        prediction={'id':row['id'],'response':response_for(bundle,[1.0]+[0.0]*(k-1))}
+        result=evaluate([row],[prediction])
+        self.assertEqual(result['mae_normalized'],1/(k-1))
+        self.assertIsNone(result['pearson'])
+        for predictions in [[],[prediction,prediction],[dict(prediction,id='wrong')]]:
+            with self.assertRaisesRegex(ValueError,'IDs'):evaluate([row],predictions)
+        with tempfile.TemporaryDirectory() as directory:
+            path=Path(directory)/'audio.wav'
+            with wave.open(str(path),'wb') as audio:
+                audio.setnchannels(1);audio.setsampwidth(2);audio.setframerate(16000);audio.writeframes(b'\0\0'*3000)
+            req=normalize_request(dict(task='noul',question='Speech?',audio=[str(path)],streaming=True,pad_final_chunk=True))
+            row=dict(id='stream',request=req,target=[-100,1],supervision_mask=[0,1])
+            response=stream_response_for(bundle_for(req),[0.99,0.8],3000)
+            result=evaluate([row],[dict(id='stream',response=response)])
+            self.assertEqual(result['decisions'],1)
+            self.assertAlmostEqual(result['brier'],0.04)
+
+
+@unittest.skipUnless(hf_fixture.hf_available(),'Optional torch and Transformers 5.3.0 training checks')
+class TrainingTests(unittest.TestCase):
+    def test_training_states_match_inference_and_heads_update(self):
+        import torch
+        from finetune.train import decision_states, supervised_loss
+        from qwen_audio_jev.hf import JevForAudioDecision
+        for variant in ['base','tiny']:
+            model=JevForAudioDecision(hf_fixture.NativeHFTests.config(variant)).eval().requires_grad_(False)
+            inputs=hf_fixture.NativeHFTests.inputs()
+            if variant=='tiny':inputs['fake_token_len']=[2]
+            with torch.no_grad():
+                expected=model(**inputs).decision_state
+                states=decision_states(model,inputs)
+            torch.testing.assert_close(states,expected,rtol=0,atol=0)
+            for task,target in [('choice','B'),('noul',1),('score',1.25)]:
+                head=getattr(model.jev_decision_head,task);head.requires_grad_(True)
+                before=head.weight.detach().clone();optimizer=torch.optim.SGD(head.parameters(),lr=0.1)
+                request={'task':task,'criteria':['A','B','C']}
+                loss=supervised_loss(head(states),request,target)
+                loss.backward();optimizer.step();optimizer.zero_grad()
+                self.assertTrue(torch.isfinite(loss));self.assertFalse(torch.equal(before,head.weight))
+                head.requires_grad_(False)
+            self.assertIsNone(next(model.audio_encoder.parameters()).grad)
+
+    def test_adaptor_backprop_and_streaming_soft_score_loss(self):
+        import torch
+        from finetune.train import decision_states, supervised_loss
+        from qwen_audio_jev.hf import JevForAudioDecision
+        model=JevForAudioDecision(hf_fixture.NativeHFTests.config('tiny')).eval().requires_grad_(False)
+        model.audio_adaptor.requires_grad_(True)
+        inputs=hf_fixture.NativeHFTests.inputs();inputs['fake_token_len']=[2]
+        loss=decision_states(model,inputs).square().mean();loss.backward()
+        self.assertTrue(any(p.grad is not None and p.grad.abs().sum()>0 for p in model.audio_adaptor.parameters()))
+        logits=torch.tensor([[100.,0.,0.],[0.,0.,0.]],requires_grad=True)
+        request={'task':'score','criteria':['low','mid','high'],'streaming':True}
+        loss=supervised_loss(logits,request,[-100,1.25],[0,1]);loss.backward()
+        self.assertAlmostEqual(loss.item(),__import__('math').log(3),places=6)
+        torch.testing.assert_close(logits.grad[0],torch.zeros(3))
+        self.assertTrue(logits.grad[1,1]<0 and logits.grad[1,2]>0)
+
+
+if __name__=='__main__':unittest.main()

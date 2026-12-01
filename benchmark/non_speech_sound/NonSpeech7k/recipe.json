@@ -1,0 +1,9 @@
+{
+  "task_id": "non_speech_sound",
+  "benchmark": "NonSpeech7k",
+  "source": "https://zenodo.org/records/6967442",
+  "local_data": "data/non_speech_sound",
+  "format": "labelled JSONL or CSV with local relative audio paths",
+  "protocol": "Use publisher train/test membership and original sound labels. Dataset-specific audio licenses remain applicable.",
+  "result_status": "NOT_RUN"
+}

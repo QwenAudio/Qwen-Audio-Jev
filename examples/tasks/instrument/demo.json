@@ -1,0 +1,21 @@
+{
+  "task": "choice",
+  "question_id": "instrument",
+  "question": "Identify the instrument family in audio_0.",
+  "criteria": [
+    "bass",
+    "brass",
+    "flute",
+    "guitar",
+    "keyboard",
+    "mallet",
+    "organ",
+    "reed",
+    "string",
+    "synth_lead",
+    "vocal"
+  ],
+  "audio": [
+    "../../audios/tasks/9b2fc975dcc5c77ddeb2bad6.wav"
+  ]
+}

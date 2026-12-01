@@ -1,0 +1,9 @@
+{
+  "task_id": "speech_overlap",
+  "benchmark": "AMI-derived",
+  "source": "https://groups.inf.ed.ac.uk/ami/download/",
+  "local_data": "data/speech_overlap",
+  "format": "labelled JSONL or CSV with local relative audio paths",
+  "protocol": "For this derived AMI protocol, positive means at least 0.2 seconds of simultaneous words from distinct speakers.",
+  "result_status": "NOT_RUN"
+}

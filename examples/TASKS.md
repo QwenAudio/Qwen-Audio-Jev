@@ -1,164 +1,125 @@
-# Task Demos
+# Task tutorials
 
-Complete the [Quick Start](../README.md#quick-start) and set `JEV_CHECKPOINT` to
-your Qwen-Audio-3.1-Jev or Qwen-Audio-3.1-Jev-Tiny HF directory. Run commands from the repository root.
-Qwen-Audio-3.1-Jev and Qwen-Audio-3.1-Jev-Tiny share the non-streaming interface; streaming requires a
-streaming-trained Qwen-Audio-3.1-Jev-Tiny checkpoint and its matching tokenizer.
+Each of the 31 tasks has five labelled records, request JSON and runnable
+commands. Audio for 30 tasks is bundled from public sources with per-file
+attribution and licenses. Intelligibility audio requires a publisher download
+and verified local import. The examples are separate from formal benchmark runs.
 
-The catalog provides 31 task templates. The commands run the selected checkpoint
-through the inference CLI.
+Complete the root README environment setup and run commands from the repository root.
 
-## Audio Setup
-
-Instrument, speaker, quality, and streaming examples reuse the repository's
-[four bundled clips](README.md#bundled-audio). Six other clips can be fetched from
-the official demo:
+## Run a demo
 
 ```bash
-python examples/task_demo.py --download-demo-audio
 python examples/task_demo.py --list
-
-mkdir -p runs
-JEV_RUN_DIR=$(mktemp -d "$PWD/runs/tasks.XXXXXX")
+python examples/task_demo.py --task language --sample 1 --print-request
+python examples/task_demo.py --task language --sample 1 --validate-only
+python examples/task_demo.py --task language --sample 1 --checkpoint "$JEV_CHECKPOINT"
 ```
 
-The download command needs only the Python standard library. It downloads about
-3 MB into the ignored `examples/demo-audios/` directory, verifies every size and
-SHA256, and preserves existing files. It does not download weights or use any
-credentials. [Audio Sources and Attribution](AUDIO_ATTRIBUTION.md#additional-demo-clips)
-records the clip origins and terms.
+Select `--sample 1..5`. Each task README links to its audio, `demo.json` and
+`samples.jsonl`. `--print-request` shows inputs; `--validate-only` checks their
+format and local files without running a model. Inference returns predictions
+from your selected checkpoint rather than the stored source labels.
 
-Each command prints JSON. Add `--output "$JEV_RUN_DIR/<task>.json"` to save it;
-choose a new filename for every run. Add `--validate-only` to check the request
-and audio paths without loading a model. That check does not measure accuracy.
+For custom audio understanding, provide your question and candidates:
 
-Rows marked **Your audio** need `recording.wav` in the current directory, or an
-absolute path to your own clip. Their candidates and rating levels are examples;
-adapt them to the question and data.
+```bash
+python examples/task_demo.py --task audio_qa --audio my-recording.wav \
+  --question 'Which sound is most prominent in audio_0?' \
+  --criteria '{"rain":"Falling rain","traffic":"Road traffic","music":"Music"}' \
+  --checkpoint "$JEV_CHECKPOINT"
+
+python examples/task_demo.py --task language --audio my-speech.wav \
+  --question 'Which language is spoken in audio_0?' \
+  --criteria '["English","Mandarin Chinese","Japanese"]' \
+  --checkpoint "$JEV_CHECKPOINT"
+```
+
+Choice candidates define the answer space for this question. Noul returns the
+probability of its stated proposition. Score returns a native expected level
+and an optional mapping to human units. These interfaces do not generate
+free-form text. Streaming requires a matching streaming-trained Tiny checkpoint.
+
+## Choose a task and benchmark
+
+Each `benchmark/<task>/<benchmark>/` directory explains publisher acquisition,
+format conversion, inference, metrics and result status. See the
+[benchmark workflow](../benchmark/README.md).
 
 ## Choice
 
-Read `answers.<task_id>.choice` and `answers.<task_id>.probabilities`.
-
-| Task | Audio | Run |
-| --- | --- | --- |
-| Audio question answering | Downloaded MMAU-mini clip | `python examples/task_demo.py --task audio_qa` |
-| Spoken-language understanding | Downloaded MMSU clip | `python examples/task_demo.py --task speech_understanding` |
-| Banking-service intent | Downloaded MINDS-14 clip | `python examples/task_demo.py --task intent` |
-| Chinese dialect classification | Downloaded dialect clip | `python examples/task_demo.py --task dialect` |
-| Instrument family | Bundled NSynth clip | `python examples/task_demo.py --task instrument` |
-| Acoustic scene | Your audio | `python examples/task_demo.py --task scene --audio recording.wav` |
-| Human non-speech sound | Your audio | `python examples/task_demo.py --task non_speech_sound --audio recording.wav` |
-| Speech emotion | Your audio | `python examples/task_demo.py --task emotion --audio recording.wav` |
-| Urban sound | Your audio | `python examples/task_demo.py --task urban_sound --audio recording.wav` |
-| Perceived speaker gender | Your audio | `python examples/task_demo.py --task speaker_gender --audio recording.wav` |
-| Spoken command | Your audio | `python examples/task_demo.py --task speech_command --audio recording.wav` |
-| Language identification | Your audio | `python examples/task_demo.py --task language --audio recording.wav` |
-| Perceived speaker age group | Your audio | `python examples/task_demo.py --task speaker_age --audio recording.wav` |
-
-For a new QA clip, replace both its question and candidates:
-
-```bash
-python examples/task_demo.py --task audio_qa --audio recording.wav \
-  --question 'Which sound is most prominent in audio_0?' \
-  --criteria '{"rain":"Falling rain","traffic":"Road traffic","music":"Music"}' \
-  --output "$JEV_RUN_DIR/custom-qa.json"
-```
-
-Choice supports 2–64 candidates. Changing the descriptions changes the requested
-decision; candidates are not fixed global class IDs.
+| Task and five examples | Task ID | Benchmark | Audio |
+| --- | --- | --- | --- |
+| [Audio question answering](tasks/audio_qa/README.md) | `audio_qa` | [MMAU](../benchmark/audio_qa/MMAU/README.md) | Bundled public clips |
+| [Spoken-language understanding](tasks/speech_understanding/README.md) | `speech_understanding` | [MMSU](../benchmark/speech_understanding/MMSU/README.md) | Bundled public clips |
+| [Banking-service intent recognition](tasks/intent/README.md) | `intent` | [MINDS-14](../benchmark/intent/MINDS-14/README.md) | Bundled public clips |
+| [Chinese dialect classification](tasks/dialect/README.md) | `dialect` | [KeSpeech](../benchmark/dialect/KeSpeech/README.md) | Bundled public clips |
+| [Instrument family classification](tasks/instrument/README.md) | `instrument` | [NSynth](../benchmark/instrument/NSynth/README.md) | Bundled public clips |
+| [Acoustic scene classification](tasks/scene/README.md) | `scene` | [CochlScene](../benchmark/scene/CochlScene/README.md) | Bundled public clips |
+| [Human non-speech sound classification](tasks/non_speech_sound/README.md) | `non_speech_sound` | [NonSpeech7k](../benchmark/non_speech_sound/NonSpeech7k/README.md) | Bundled public clips |
+| [Speech emotion classification](tasks/emotion/README.md) | `emotion` | [MELD](../benchmark/emotion/MELD/README.md) | Bundled public clips |
+| [Urban sound classification](tasks/urban_sound/README.md) | `urban_sound` | [UrbanSound8K](../benchmark/urban_sound/UrbanSound8K/README.md) | Bundled public clips |
+| [Perceived speaker gender classification](tasks/speaker_gender/README.md) | `speaker_gender` | [LibriSpeech](../benchmark/speaker_gender/LibriSpeech/README.md) | Bundled public clips |
+| [Spoken command classification](tasks/speech_command/README.md) | `speech_command` | [SpeechCommands-v2](../benchmark/speech_command/SpeechCommands-v2/README.md) | Bundled public clips |
+| [Language identification](tasks/language/README.md) | `language` | [FLEURS-20](../benchmark/language/FLEURS-20/README.md) | Bundled public clips |
+| [Perceived speaker age group](tasks/speaker_age/README.md) | `speaker_age` | [Samromur-Age](../benchmark/speaker_age/Samromur-Age/README.md) | Bundled public clips |
 
 ## Noul
 
-Read `answers.<task_id>.noul`, the probability that the stated proposition is
-true. Apply an application-specific threshold for a binary action.
-
-| Task | Audio | Run |
-| --- | --- | --- |
-| Speaker verification | Two bundled LibriSpeech clips | `python examples/task_demo.py --task speaker_verification` |
-| Yes/no audio QA | Downloaded Clotho-AQA clip | `python examples/task_demo.py --task yes_no_qa` |
-| Clip-level turn completion | Downloaded Smart Turn v3.2 clip | `python examples/task_demo.py --task turn_completion` |
-| Sarcasm | Your audio | `python examples/task_demo.py --task sarcasm --audio recording.wav` |
-| Synthetic speech detection | Your audio | `python examples/task_demo.py --task synthetic_speech --audio recording.wav` |
-| Segment-level speech activity | Bundled LibriSpeech clip | `python examples/task_demo.py --task speech_activity` |
-| Overlapping speech | Your audio | `python examples/task_demo.py --task speech_overlap --audio recording.wav` |
-
-For your own speaker pair, preserve reference/comparison order:
-
-```bash
-python examples/task_demo.py --task speaker_verification \
-  --audio reference.wav comparison.wav --output "$JEV_RUN_DIR/speaker.json"
-```
-
-Turn completion here asks about the **end of a complete clip**. The speech
-activity row asks whether speech occurs in a segment. For time-varying activity,
-use the Qwen-Audio-3.1-Jev-Tiny streaming VAD example below.
+| Task and five examples | Task ID | Benchmark | Audio |
+| --- | --- | --- | --- |
+| [Speaker verification](tasks/speaker_verification/README.md) | `speaker_verification` | [VoxCeleb1-O](../benchmark/speaker_verification/VoxCeleb1-O/README.md) | Bundled public clips |
+| [Yes/no audio question answering](tasks/yes_no_qa/README.md) | `yes_no_qa` | [Clotho-AQA](../benchmark/yes_no_qa/Clotho-AQA/README.md) | Bundled public clips |
+| [Clip-level conversational turn completion](tasks/turn_completion/README.md) | `turn_completion` | [SmartTurn-v3.2](../benchmark/turn_completion/SmartTurn-v3.2/README.md) | Bundled public clips |
+| [Sarcasm detection](tasks/sarcasm/README.md) | `sarcasm` | [PodSarc](../benchmark/sarcasm/PodSarc/README.md) | Bundled public clips |
+| [Synthetic speech detection](tasks/synthetic_speech/README.md) | `synthetic_speech` | [In-the-Wild](../benchmark/synthetic_speech/In-the-Wild/README.md) | Bundled public clips |
+| [Segment-level speech activity](tasks/speech_activity/README.md) | `speech_activity` | [AMI-derived](../benchmark/speech_activity/AMI-derived/README.md) | Bundled public clips |
+| [Overlapping speech detection](tasks/speech_overlap/README.md) | `speech_overlap` | [AMI-derived](../benchmark/speech_overlap/AMI-derived/README.md) | Bundled public clips |
 
 ## Score
 
-Read `answers.<task_id>.probabilities`, `score` (expected zero-based level index),
-and `mapped_score` (the mapped 1–5 rating in these templates). All templates in
-this section explicitly supply `score_values=[1,2,3,4,5]`, with higher ratings
-meaning better quality or performance. These are subjective estimates.
-
-| Task | Audio | Run |
-| --- | --- | --- |
-| Overall perceived quality, including MOS use cases | Bundled NISQA clip | `python examples/task_demo.py --task quality` |
-| Quality with respect to noise | Bundled NISQA clip | `python examples/task_demo.py --task noisiness` |
-| Quality with respect to discontinuities | Bundled NISQA clip | `python examples/task_demo.py --task discontinuity` |
-| Quality with respect to coloration | Bundled NISQA clip | `python examples/task_demo.py --task coloration` |
-| Quality with respect to loudness | Bundled NISQA clip | `python examples/task_demo.py --task loudness` |
-| Pronunciation accuracy | Your audio | `python examples/task_demo.py --task pronunciation_accuracy --audio recording.wav` |
-| Fluency | Your audio | `python examples/task_demo.py --task fluency --audio recording.wav` |
-| Prosody | Your audio | `python examples/task_demo.py --task prosody --audio recording.wav` |
-| Intelligibility | Your audio | `python examples/task_demo.py --task intelligibility --audio recording.wav` |
-
-For pronunciation tasks with a known target transcript, include it in the
-question and adjust the criteria to your scoring rubric:
-
-```bash
-python examples/task_demo.py --task pronunciation_accuracy --audio recording.wav \
-  --question 'Rate pronunciation accuracy from 1 to 5. The target text is: The train leaves at nine.'
-```
-
-The benchmark's MAE and RMSE use normalized 0–1 ratings, not the mapped 1–5 values
-printed by these demos. See [Benchmark Results](../docs/benchmarks.md#score).
+| Task and five examples | Task ID | Benchmark | Audio |
+| --- | --- | --- | --- |
+| [Overall perceived speech quality](tasks/quality/README.md) | `quality` | [NISQA](../benchmark/quality/NISQA/README.md) | Bundled public clips |
+| [Speech quality with respect to noise](tasks/noisiness/README.md) | `noisiness` | [NISQA](../benchmark/noisiness/NISQA/README.md) | Bundled public clips |
+| [Speech quality with respect to discontinuities](tasks/discontinuity/README.md) | `discontinuity` | [NISQA](../benchmark/discontinuity/NISQA/README.md) | Bundled public clips |
+| [Speech quality with respect to coloration](tasks/coloration/README.md) | `coloration` | [NISQA](../benchmark/coloration/NISQA/README.md) | Bundled public clips |
+| [Speech quality with respect to loudness](tasks/loudness/README.md) | `loudness` | [NISQA](../benchmark/loudness/NISQA/README.md) | Bundled public clips |
+| [Pronunciation accuracy](tasks/pronunciation_accuracy/README.md) | `pronunciation_accuracy` | [SpeechOcean762](../benchmark/pronunciation_accuracy/SpeechOcean762/README.md) | Bundled public clips |
+| [Speech fluency](tasks/fluency/README.md) | `fluency` | [SpeechOcean762](../benchmark/fluency/SpeechOcean762/README.md) | Bundled public clips |
+| [Speech prosody](tasks/prosody/README.md) | `prosody` | [SpeechOcean762](../benchmark/prosody/SpeechOcean762/README.md) | Bundled public clips |
+| [Speech intelligibility](tasks/intelligibility/README.md) | `intelligibility` | [TMHINT-QI](../benchmark/intelligibility/TMHINT-QI/README.md) | Publisher import |
 
 ## Qwen-Audio-3.1-Jev-Tiny Streaming
 
-Set `JEV_CHECKPOINT` to a streaming-trained Qwen-Audio-3.1-Jev-Tiny HF directory. The existing
-request files remain available; the task runner uses the same questions and
-audio. Each result contains `steps`, with a `time_seconds` and `response` at
-each completed 160 ms interval.
-
-| Task | Audio | Run | Per-step output |
+| Task and five examples | Task ID | Benchmark | Audio |
 | --- | --- | --- | --- |
-| Speech activity | Bundled LibriSpeech clip | `python examples/task_demo.py --task streaming_vad` | `response.answers.streaming_vad.noul` |
-| Rolling SNR | Bundled NISQA clip | `python examples/task_demo.py --task streaming_snr` | `response.answers.streaming_snr.score`, level probabilities, and `score_level` |
+| [Streaming speech activity](tasks/streaming_vad/README.md) | `streaming_vad` | [AMI-streaming](../benchmark/streaming_vad/AMI-streaming/README.md) | Bundled public clips |
+| [Streaming rolling SNR](tasks/streaming_snr/README.md) | `streaming_snr` | [DNS5-derived](../benchmark/streaming_snr/DNS5-derived/README.md) | Bundled public clips |
 
-Rolling SNR uses the preceding 1.28 seconds and ten levels, with boundaries
-at −10, −5, 0, 5, 10, 15, 20, 25, and 30 dB. Its raw score is an expected
-level on 0–9, not a direct dB estimate. Both examples enable final-chunk padding.
+## Prepare your own data and fine-tune
+
+Follow the [fine-tuning data guide](../finetune/README.md). Each JSONL line has
+inference inputs under `request`, a separate `target`, and relative audio paths.
+Choice targets are option keys; Noul uses hard labels or soft probabilities;
+Score uses continuous zero-based levels. Streams have aligned target/mask arrays.
+
+Publisher training examples retain `split=train`; test-source and derived
+tutorial examples use `split=demo`. The trainer rejects demo records by default.
+Use independent training data for real adaptation. Five examples demonstrate
+formats and cannot establish benchmark or training quality.
 
 ```bash
-python examples/task_demo.py --task streaming_vad --audio recording.wav \
-  --output "$JEV_RUN_DIR/stream-vad.json"
+python finetune/train.py --data my-data/train.jsonl --validate-only
+CUDA_VISIBLE_DEVICES=0 python finetune/train.py --data my-data/train.jsonl \
+  --checkpoint "$JEV_CHECKPOINT" --output runs/my-task-sft --trainable heads
 ```
 
-For microphone/network packets and a resident model, use the
-[waveform-packet example](README.md#waveform-packets-in-python). File inference
-does not simulate audio arrival, and the reference resident implementation
-recomputes its causal prefix without a KV cache. See the
-[streaming guide](../docs/streaming.md).
+## Agent index
 
-## Inspect and Adapt a Request
-
-All task definitions are in [tasks/catalog.json](tasks/catalog.json). The
-[task runner](task_demo.py) resolves default audio paths relative to `examples/`,
-then delegates to the existing CLI. Overrides passed through `--audio` are
-relative to your current working directory. `--question`, `--criteria`, and
-`--score-values` override the corresponding request fields.
-
-For the JSON request format, direct CLI commands, batch execution, and Python
-API, see [Inference Examples](README.md) and the
-[input/output protocol](../docs/input-output.md).
+- [Task catalog](tasks/catalog.json): machine-readable requests and audio availability.
+- `tasks/<task>/samples.jsonl`: five labelled records; `demo.json`: one inference request.
+- [Audio manifest](audio_manifest.json) and task `audio_sources.json`: public identity, licenses and hashes.
+- [Inference API](README.md) and [protocol](../docs/input-output.md).
+- [Agent workflow](../docs/agent-guide.md).
+- [Audio attribution and source terms](AUDIO_ATTRIBUTION.md).

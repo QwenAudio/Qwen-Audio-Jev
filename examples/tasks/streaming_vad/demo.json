@@ -1,0 +1,10 @@
+{
+  "task": "noul",
+  "question_id": "streaming_vad",
+  "question": "Is human speech active now?",
+  "audio": [
+    "../../audios/tasks/b758d43137757a7985c4c257.wav"
+  ],
+  "streaming": true,
+  "pad_final_chunk": true
+}

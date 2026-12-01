@@ -1,0 +1,22 @@
+{
+  "task": "score",
+  "question_id": "streaming_snr",
+  "question": "Score speech SNR over the past 1.28 seconds in ten levels 0 to 9.\nSNR boundaries in dB, from 0 to 9: -10, -5, 0, 5, 10, 15, 20, 25, 30.",
+  "criteria": [
+    "SNR level 0.",
+    "SNR level 1.",
+    "SNR level 2.",
+    "SNR level 3.",
+    "SNR level 4.",
+    "SNR level 5.",
+    "SNR level 6.",
+    "SNR level 7.",
+    "SNR level 8.",
+    "SNR level 9."
+  ],
+  "audio": [
+    "../../audios/tasks/9b82f5374786b74f7378e8d5.wav"
+  ],
+  "streaming": true,
+  "pad_final_chunk": true
+}

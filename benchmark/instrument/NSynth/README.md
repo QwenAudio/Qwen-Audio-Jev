@@ -1,0 +1,46 @@
+# Instrument family classification / NSynth
+
+Use the NSynth publisher test split and complete instrument-family mapping. The bundled notes are tutorial examples.
+
+## Acquire and prepare
+
+Source and publisher terms: [NSynth](https://magenta.tensorflow.org/datasets/nsynth). Follow the publisher's
+download instructions, preserve its annotations and split membership, and place
+local files under `data/instrument/`. No organization-specific storage or account is required.
+
+Prepare a CSV with `id,audio_0,target` and optional `audio_1,question,criteria`.
+Use the publisher label field for target; Score targets must be converted to
+native levels. Audio paths resolve against the CSV directory. Then convert it:
+
+```bash
+python benchmark/prepare.py --task instrument --csv data/instrument/labels.csv \
+  --split test --output data/instrument/eval.jsonl
+```
+
+For streaming, write aligned target/mask arrays directly in labelled JSONL;
+scalar CSV cannot represent frame-aligned supervision. See the
+[data schema and examples](../../../finetune/README.md).
+
+
+## Infer and evaluate
+
+```bash
+python benchmark/run.py --data data/instrument/eval.jsonl --validate-only
+CUDA_VISIBLE_DEVICES=0 python benchmark/run.py --data data/instrument/eval.jsonl \
+  --checkpoint "$JEV_CHECKPOINT" --output runs/instrument/predictions.jsonl
+python benchmark/evaluate.py --data data/instrument/eval.jsonl \
+  --predictions runs/instrument/predictions.jsonl --output runs/instrument/metrics.json
+```
+
+Predictions must match example IDs exactly. Metrics are fractions, not
+percentages. Score errors are normalized by K−1. The runner stores dataset and
+checkpoint provenance with each completed run; see [the workflow](../../README.md).
+
+## Results
+
+[results.json](results.json) currently records **NOT_RUN**. Historical reported
+metrics in [docs/benchmarks.md](../../../docs/benchmarks.md) are separate reference
+measurements. New metrics depend on the exact split, prompts and checkpoint.
+
+See [the task tutorial](../../../examples/tasks/instrument/README.md) for five data
+format examples and fine-tuning commands. Keep test data out of real training.

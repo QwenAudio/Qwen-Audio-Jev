@@ -1,0 +1,80 @@
+{
+  "audio": {
+    "f95b6e8f9e3306e130a0e1e7": {
+      "dataset": "CochlScene",
+      "source_url": "https://zenodo.org/records/7080122",
+      "source_id": "Bus_user0017_14896147_000",
+      "license": "CC-BY-SA-3.0",
+      "attribution": "Il-Young Jeong and Jeongsoo Park, Cochl, Inc.",
+      "source_split": "test",
+      "sha256": "f95b6e8f9e3306e130a0e1e7b7029a61327dd5cdaba2e47d7a504c8117ebab30",
+      "bytes": 320044,
+      "frames": 160000,
+      "sample_rate": 16000,
+      "channels": 1,
+      "transform": "Converted to mono PCM16 WAV at 16 kHz",
+      "segment_start_seconds": 0
+    },
+    "58214a4226288b350732e6f7": {
+      "dataset": "CochlScene",
+      "source_url": "https://zenodo.org/records/7080122",
+      "source_id": "Bus_user0017_14896147_001",
+      "license": "CC-BY-SA-3.0",
+      "attribution": "Il-Young Jeong and Jeongsoo Park, Cochl, Inc.",
+      "source_split": "test",
+      "sha256": "58214a4226288b350732e6f7892a9ef9d319513bba185b79ef6154f3cee84c23",
+      "bytes": 320044,
+      "frames": 160000,
+      "sample_rate": 16000,
+      "channels": 1,
+      "transform": "Converted to mono PCM16 WAV at 16 kHz",
+      "segment_start_seconds": 0
+    },
+    "d1b44d3e8f191254b540a94f": {
+      "dataset": "CochlScene",
+      "source_url": "https://zenodo.org/records/7080122",
+      "source_id": "Bus_user0017_14896147_002",
+      "license": "CC-BY-SA-3.0",
+      "attribution": "Il-Young Jeong and Jeongsoo Park, Cochl, Inc.",
+      "source_split": "test",
+      "sha256": "d1b44d3e8f191254b540a94fa92ba856cd0ed7c4487710eb4dcdc3f4a2b0e3a7",
+      "bytes": 320044,
+      "frames": 160000,
+      "sample_rate": 16000,
+      "channels": 1,
+      "transform": "Converted to mono PCM16 WAV at 16 kHz",
+      "segment_start_seconds": 0
+    },
+    "9d0ed76f8e41367641a16599": {
+      "dataset": "CochlScene",
+      "source_url": "https://zenodo.org/records/7080122",
+      "source_id": "Bus_user0017_14896147_003",
+      "license": "CC-BY-SA-3.0",
+      "attribution": "Il-Young Jeong and Jeongsoo Park, Cochl, Inc.",
+      "source_split": "test",
+      "sha256": "9d0ed76f8e41367641a1659972d753c6992af4cdcebe15daa71e5353b2286d2d",
+      "bytes": 320044,
+      "frames": 160000,
+      "sample_rate": 16000,
+      "channels": 1,
+      "transform": "Converted to mono PCM16 WAV at 16 kHz",
+      "segment_start_seconds": 0
+    },
+    "d680e715600cd9b012677bd6": {
+      "dataset": "CochlScene",
+      "source_url": "https://zenodo.org/records/7080122",
+      "source_id": "Bus_user0017_14896147_004",
+      "license": "CC-BY-SA-3.0",
+      "attribution": "Il-Young Jeong and Jeongsoo Park, Cochl, Inc.",
+      "source_split": "test",
+      "sha256": "d680e715600cd9b012677bd6bd57b602cc09a92285d3d46bd486256fdc948457",
+      "bytes": 320044,
+      "frames": 160000,
+      "sample_rate": 16000,
+      "channels": 1,
+      "transform": "Converted to mono PCM16 WAV at 16 kHz",
+      "segment_start_seconds": 0
+    }
+  },
+  "publisher_audio_setup": null
+}

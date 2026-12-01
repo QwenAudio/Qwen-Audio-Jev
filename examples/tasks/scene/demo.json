@@ -1,0 +1,23 @@
+{
+  "task": "choice",
+  "question_id": "scene",
+  "question": "Listen to the audio and identify the acoustic scene?",
+  "criteria": {
+    "bus": null,
+    "cafe": null,
+    "car": null,
+    "crowdedindoor": null,
+    "elevator": null,
+    "kitchen": null,
+    "park": null,
+    "residentialarea": null,
+    "restaurant": null,
+    "restroom": null,
+    "street": null,
+    "subway": null,
+    "subwaystation": null
+  },
+  "audio": [
+    "../../audios/tasks/f95b6e8f9e3306e130a0e1e7.wav"
+  ]
+}

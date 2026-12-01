@@ -1,0 +1,17 @@
+{
+  "task": "choice",
+  "question_id": "non_speech_sound",
+  "question": "Listen to the audio and identify the type of non-speech human sound?",
+  "criteria": {
+    "breath": null,
+    "cough": null,
+    "crying": null,
+    "laugh": null,
+    "screaming": null,
+    "sneeze": null,
+    "yawn": null
+  },
+  "audio": [
+    "../../audios/tasks/c69572f5b4628b961ee02d75.wav"
+  ]
+}

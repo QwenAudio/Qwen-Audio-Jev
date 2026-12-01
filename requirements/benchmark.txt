@@ -1,0 +1,4 @@
+# Public HF parquet download only; base validation/evaluation use the stdlib.
+-r interface.txt
+huggingface_hub>=0.36,<2
+pyarrow>=18,<24

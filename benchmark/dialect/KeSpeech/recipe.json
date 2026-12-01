@@ -1,0 +1,9 @@
+{
+  "task_id": "dialect",
+  "benchmark": "KeSpeech",
+  "source": "https://github.com/tzyll/KeSpeech",
+  "local_data": "data/dialect",
+  "format": "labelled JSONL or CSV with local relative audio paths",
+  "protocol": "KeSpeech uses nine Mandarin/subdialect classes. The bundled two-variety FLEURS demo has a different label set.",
+  "result_status": "NOT_RUN"
+}

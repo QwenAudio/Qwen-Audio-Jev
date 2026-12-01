@@ -1,0 +1,8 @@
+{
+  "status": "NOT_RUN",
+  "task_id": "audio_qa",
+  "benchmark": "MMAU",
+  "historical_reference": "docs/benchmarks.md",
+  "fresh_metrics": null,
+  "note": "No formal benchmark inference was launched by this repository update."
+}

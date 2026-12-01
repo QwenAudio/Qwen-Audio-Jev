@@ -1,0 +1,20 @@
+{
+  "task": "choice",
+  "question_id": "urban_sound",
+  "question": "Which urban sound category best describes this audio?",
+  "criteria": {
+    "air_conditioner": null,
+    "car_horn": null,
+    "children_playing": null,
+    "dog_bark": null,
+    "drilling": null,
+    "engine_idling": null,
+    "gun_shot": null,
+    "jackhammer": null,
+    "siren": null,
+    "street_music": null
+  },
+  "audio": [
+    "../../audios/tasks/933564eaf493a3aa0d385041.wav"
+  ]
+}

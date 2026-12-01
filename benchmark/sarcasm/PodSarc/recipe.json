@@ -1,0 +1,9 @@
+{
+  "task_id": "sarcasm",
+  "benchmark": "PodSarc",
+  "source": "https://github.com/Abel1802/PodSarc",
+  "local_data": "data/sarcasm",
+  "format": "labelled JSONL or CSV with local relative audio paths",
+  "protocol": "Use publisher human-checked labels and document membership/class balance. PodSarc has no official test split.",
+  "result_status": "NOT_RUN"
+}

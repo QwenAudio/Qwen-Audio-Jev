@@ -1,0 +1,9 @@
+{
+  "task_id": "fluency",
+  "benchmark": "SpeechOcean762",
+  "source": "https://github.com/jimbozhang/speechocean762",
+  "local_data": "data/fluency",
+  "format": "labelled JSONL or CSV with local relative audio paths",
+  "protocol": "Use the fluency dimension and continuous human ratings. For ten native levels, target=9*original_0_to_10/10.",
+  "result_status": "NOT_RUN"
+}

@@ -1,0 +1,9 @@
+{
+  "task_id": "intent",
+  "benchmark": "MINDS-14",
+  "source": "https://huggingface.co/datasets/PolyAI/minds14",
+  "local_data": "data/intent",
+  "format": "labelled JSONL or CSV with local relative audio paths",
+  "protocol": "MINDS-14 provides a train split only. A frozen-model probe is not an official held-out test. Create a disjoint holdout before fine-tuning.",
+  "result_status": "NOT_RUN"
+}

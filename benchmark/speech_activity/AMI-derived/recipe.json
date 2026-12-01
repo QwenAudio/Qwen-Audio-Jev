@@ -1,0 +1,9 @@
+{
+  "task_id": "speech_activity",
+  "benchmark": "AMI-derived",
+  "source": "https://groups.inf.ed.ac.uk/ami/download/",
+  "local_data": "data/speech_activity",
+  "format": "labelled JSONL or CSV with local relative audio paths",
+  "protocol": "AMI-derived word activity uses annotated intervals and explicit windows. Report its protocol separately from diarization DER or streaming VAD.",
+  "result_status": "NOT_RUN"
+}

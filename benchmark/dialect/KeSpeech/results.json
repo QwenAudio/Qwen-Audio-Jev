@@ -1,0 +1,7 @@
+{
+  "status": "NOT_RUN",
+  "task_id": "dialect",
+  "benchmark": "KeSpeech",
+  "fresh_metrics": null,
+  "note": "Nine-way Mandarin/subdialect classification; do not reuse another workstream's predictions."
+}

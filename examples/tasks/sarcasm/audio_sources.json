@@ -1,0 +1,80 @@
+{
+  "audio": {
+    "c0fb57c988a7fc0fca3fe1bf": {
+      "dataset": "PodSarc",
+      "source_url": "https://github.com/Abel1802/PodSarc",
+      "source_id": "51_1",
+      "license": "CC-BY-NC-4.0",
+      "attribution": "Zhu Li, Yuqing Zhang, Xiyuan Gao, Shekhar Nayak and Matt Coler",
+      "source_split": "test",
+      "sha256": "c0fb57c988a7fc0fca3fe1bf7fad114ba5f6a62d9a3045e4e35b3a35087b9858",
+      "bytes": 456396,
+      "frames": 228176,
+      "sample_rate": 16000,
+      "channels": 1,
+      "transform": "Converted to mono PCM16 WAV at 16 kHz",
+      "segment_start_seconds": 0
+    },
+    "b1ced9bcd48942b42e450b6b": {
+      "dataset": "PodSarc",
+      "source_url": "https://github.com/Abel1802/PodSarc",
+      "source_id": "51_102",
+      "license": "CC-BY-NC-4.0",
+      "attribution": "Zhu Li, Yuqing Zhang, Xiyuan Gao, Shekhar Nayak and Matt Coler",
+      "source_split": "test",
+      "sha256": "b1ced9bcd48942b42e450b6b72cd835d7d6bf81d4dcc7e4b63c4ea8c37002975",
+      "bytes": 166828,
+      "frames": 83392,
+      "sample_rate": 16000,
+      "channels": 1,
+      "transform": "Converted to mono PCM16 WAV at 16 kHz",
+      "segment_start_seconds": 0
+    },
+    "b07018fb0b1ce7641977ac16": {
+      "dataset": "PodSarc",
+      "source_url": "https://github.com/Abel1802/PodSarc",
+      "source_id": "51_106",
+      "license": "CC-BY-NC-4.0",
+      "attribution": "Zhu Li, Yuqing Zhang, Xiyuan Gao, Shekhar Nayak and Matt Coler",
+      "source_split": "test",
+      "sha256": "b07018fb0b1ce7641977ac16490c65f94c459ab7c0b6acbe263384a957645610",
+      "bytes": 713388,
+      "frames": 356672,
+      "sample_rate": 16000,
+      "channels": 1,
+      "transform": "Converted to mono PCM16 WAV at 16 kHz",
+      "segment_start_seconds": 0
+    },
+    "b51c3bc3b9018942127409ea": {
+      "dataset": "PodSarc",
+      "source_url": "https://github.com/Abel1802/PodSarc",
+      "source_id": "51_114",
+      "license": "CC-BY-NC-4.0",
+      "attribution": "Zhu Li, Yuqing Zhang, Xiyuan Gao, Shekhar Nayak and Matt Coler",
+      "source_split": "test",
+      "sha256": "b51c3bc3b9018942127409ea30f39059e47957b928808920faa311457ce2e822",
+      "bytes": 238572,
+      "frames": 119264,
+      "sample_rate": 16000,
+      "channels": 1,
+      "transform": "Converted to mono PCM16 WAV at 16 kHz",
+      "segment_start_seconds": 0
+    },
+    "2c65cb6151e1d5c3e65fe0fd": {
+      "dataset": "PodSarc",
+      "source_url": "https://github.com/Abel1802/PodSarc",
+      "source_id": "51_118",
+      "license": "CC-BY-NC-4.0",
+      "attribution": "Zhu Li, Yuqing Zhang, Xiyuan Gao, Shekhar Nayak and Matt Coler",
+      "source_split": "test",
+      "sha256": "2c65cb6151e1d5c3e65fe0fdcbb9148e70277fe2d69212e3d6f6bcad10baa75a",
+      "bytes": 211372,
+      "frames": 105664,
+      "sample_rate": 16000,
+      "channels": 1,
+      "transform": "Converted to mono PCM16 WAV at 16 kHz",
+      "segment_start_seconds": 0
+    }
+  },
+  "publisher_audio_setup": null
+}

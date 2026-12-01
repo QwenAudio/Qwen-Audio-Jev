@@ -25,6 +25,8 @@
 !/examples/audios/noul-reference.wav
 !/examples/audios/noul-comparison.wav
 !/examples/audios/score.wav
+!/examples/audios/tasks/
+!/examples/audios/tasks/*.wav
 *.mp3
 *.flac
 *.ogg

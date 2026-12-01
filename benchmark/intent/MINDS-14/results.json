@@ -1,0 +1,8 @@
+{
+  "status": "NOT_RUN",
+  "task_id": "intent",
+  "benchmark": "MINDS-14",
+  "historical_reference": "docs/benchmarks.md",
+  "fresh_metrics": null,
+  "note": "No formal benchmark inference was launched by this repository update."
+}

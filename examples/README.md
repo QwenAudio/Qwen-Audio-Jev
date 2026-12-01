@@ -1,5 +1,9 @@
 # Inference Examples
 
+For a task-first tutorial, start with [31 tasks and five audio examples each](TASKS.md).
+Then follow [benchmark acquisition/evaluation](../benchmark/README.md) and
+[custom data/fine-tuning](../finetune/README.md).
+
 Complete the repository's [Quick Start](../README.md#quick-start) first. All
 commands and Python examples below run from the repository root, using
 `JEV_CHECKPOINT` and `CUDA_VISIBLE_DEVICES` from that setup.

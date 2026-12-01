@@ -1,0 +1,80 @@
+{
+  "audio": {
+    "537dec0ead1ee733122d195d": {
+      "dataset": "MMSU",
+      "source_url": "https://huggingface.co/datasets/ddwang2000/MMSU",
+      "source_id": "accent_identification_41693afa-2627-4e38-82de-f7659cd554c2",
+      "license": "MIT",
+      "attribution": "MMSU authors",
+      "source_split": "test",
+      "sha256": "537dec0ead1ee733122d195d98aff19c213c5380e0f03767e818cb5f865838aa",
+      "bytes": 110636,
+      "frames": 55296,
+      "sample_rate": 16000,
+      "channels": 1,
+      "transform": "Converted to mono PCM16 WAV at 16 kHz",
+      "segment_start_seconds": 0
+    },
+    "e0ec7a44a335165c59cf2ee5": {
+      "dataset": "MMSU",
+      "source_url": "https://huggingface.co/datasets/ddwang2000/MMSU",
+      "source_id": "accent_identification_54a482c5-7f75-4b2d-bb78-db7236d6b3cf",
+      "license": "MIT",
+      "attribution": "MMSU authors",
+      "source_split": "test",
+      "sha256": "e0ec7a44a335165c59cf2ee55d0ec4154f300372cac917283d2de6e02683f0df",
+      "bytes": 208172,
+      "frames": 104064,
+      "sample_rate": 16000,
+      "channels": 1,
+      "transform": "Converted to mono PCM16 WAV at 16 kHz",
+      "segment_start_seconds": 0
+    },
+    "4dd3b4b69d1aaa00e79a868f": {
+      "dataset": "MMSU",
+      "source_url": "https://huggingface.co/datasets/ddwang2000/MMSU",
+      "source_id": "accent_identification_0c8bd102-6c1c-4b35-a6b2-fc7990435618",
+      "license": "MIT",
+      "attribution": "MMSU authors",
+      "source_split": "test",
+      "sha256": "4dd3b4b69d1aaa00e79a868f49388070244e162de3e074ac780bd740bf729738",
+      "bytes": 166700,
+      "frames": 83328,
+      "sample_rate": 16000,
+      "channels": 1,
+      "transform": "Converted to mono PCM16 WAV at 16 kHz",
+      "segment_start_seconds": 0
+    },
+    "0233606a320d2eb1d5b819ad": {
+      "dataset": "MMSU",
+      "source_url": "https://huggingface.co/datasets/ddwang2000/MMSU",
+      "source_id": "accent_identification_ae7c5ff4-d2bb-46d4-913b-cb32b7814154",
+      "license": "MIT",
+      "attribution": "MMSU authors",
+      "source_split": "test",
+      "sha256": "0233606a320d2eb1d5b819ad1aceb19cac3fbe81d9876297037bf19d1ae43a7b",
+      "bytes": 214654,
+      "frames": 107305,
+      "sample_rate": 16000,
+      "channels": 1,
+      "transform": "Converted to mono PCM16 WAV at 16 kHz",
+      "segment_start_seconds": 0
+    },
+    "abeb5e5dc323ef33ef94d3e7": {
+      "dataset": "MMSU",
+      "source_url": "https://huggingface.co/datasets/ddwang2000/MMSU",
+      "source_id": "accent_identification_4f49a4b4-84ee-4a3f-887e-181688f20413",
+      "license": "MIT",
+      "attribution": "MMSU authors",
+      "source_split": "test",
+      "sha256": "abeb5e5dc323ef33ef94d3e789a7eb4eaf549e7783faa8c4e25d2f7eec6cf716",
+      "bytes": 202796,
+      "frames": 101376,
+      "sample_rate": 16000,
+      "channels": 1,
+      "transform": "Converted to mono PCM16 WAV at 16 kHz",
+      "segment_start_seconds": 0
+    }
+  },
+  "publisher_audio_setup": null
+}

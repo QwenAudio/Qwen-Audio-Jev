@@ -1,0 +1,9 @@
+{
+  "task_id": "coloration",
+  "benchmark": "NISQA",
+  "source": "https://github.com/gabrielmittag/NISQA",
+  "local_data": "data/coloration",
+  "format": "labelled JSONL or CSV with local relative audio paths",
+  "protocol": "Use the human coloration quality dimension; higher means less timbral degradation.",
+  "result_status": "NOT_RUN"
+}

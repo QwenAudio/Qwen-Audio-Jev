@@ -1,0 +1,9 @@
+{
+  "task_id": "synthetic_speech",
+  "benchmark": "In-the-Wild",
+  "source": "https://deepfake-total.com/in_the_wild",
+  "local_data": "data/synthetic_speech",
+  "format": "labelled JSONL or CSV with local relative audio paths",
+  "protocol": "Positive means synthetic/manipulated. Tutorial labels come from Smart Turn publisher synthesis metadata and are separate from In-the-Wild.",
+  "result_status": "NOT_RUN"
+}

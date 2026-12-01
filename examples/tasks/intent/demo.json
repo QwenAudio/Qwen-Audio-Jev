@@ -1,0 +1,24 @@
+{
+  "task": "choice",
+  "question_id": "intent",
+  "question": "What is the banking-service intent expressed in this speech?",
+  "criteria": {
+    "abroad": null,
+    "address": null,
+    "app_error": null,
+    "atm_limit": null,
+    "balance": null,
+    "business_loan": null,
+    "card_issues": null,
+    "cash_deposit": null,
+    "direct_debit": null,
+    "freeze": null,
+    "high_value_payment": null,
+    "joint_account": null,
+    "latest_transactions": null,
+    "pay_bill": null
+  },
+  "audio": [
+    "../../audios/tasks/8c646bd04a475f84b201ad0a.wav"
+  ]
+}

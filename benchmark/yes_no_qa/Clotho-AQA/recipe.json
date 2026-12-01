@@ -1,0 +1,9 @@
+{
+  "task_id": "yes_no_qa",
+  "benchmark": "Clotho-AQA",
+  "source": "https://zenodo.org/records/6473207",
+  "local_data": "data/yes_no_qa",
+  "format": "labelled JSONL or CSV with local relative audio paths",
+  "protocol": "Preserve question IDs and yes/no labels. Multiple questions may share audio. Bundled speech-presence examples are not Clotho-AQA trials.",
+  "result_status": "NOT_RUN"
+}

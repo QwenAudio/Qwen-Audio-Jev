@@ -1,0 +1,84 @@
+# Benchmarks: acquire → prepare → infer → evaluate
+
+Recipes are organized as `task / benchmark`. Each directory documents source
+acquisition, format conversion, inference, evaluation, protocol differences and
+the status of its `results.json`. Choose a task in
+[examples/TASKS.md](../examples/TASKS.md).
+
+## Start with language identification
+
+Install the HF environment described in the root README and set
+`JEV_CHECKPOINT`. For public downloads and conversion, also run
+`pip install -r requirements/benchmark.txt`. Validation and scoring of prepared
+JSONL use the Python standard library; real inference requires the HF environment.
+
+```bash
+# Download five records from one language to check acquisition and conversion.
+python benchmark/prepare.py --task language --hf --split test \
+  --language-configs en_us --limit 5 --output data/fleurs-smoke/eval.jsonl
+python benchmark/run.py --data data/fleurs-smoke/eval.jsonl --validate-only
+
+# Prepare the complete test split for the fixed 20-language task.
+# Each record stores the resolved source revision.
+python benchmark/prepare.py --task language --hf --split test \
+  --output data/fleurs20/eval.jsonl
+CUDA_VISIBLE_DEVICES=0 python benchmark/run.py \
+  --data data/fleurs20/eval.jsonl --checkpoint "$JEV_CHECKPOINT" \
+  --output runs/fleurs20/predictions.jsonl
+python benchmark/evaluate.py --data data/fleurs20/eval.jsonl \
+  --predictions runs/fleurs20/predictions.jsonl --output runs/fleurs20/metrics.json
+```
+
+FLEURS-20 is a derived task with a fixed candidate set. The complete public test
+split may have different membership from historical reported subsets. Record the
+exact membership of each new run.
+
+## Three data entry points
+
+| Entry point | Usage |
+| --- | --- |
+| Direct public download | `prepare.py --hf`: FLEURS, MINDS-14 and three SpeechOcean762 rating dimensions. Pins the HF parquet commit and reads embedded audio bytes without executing dataset scripts. |
+| Local labelled ChatML | `prepare.py --native source.jsonl`: converts questions, candidates, labels and audio segments from your local files. |
+| Your own or downloaded data | `prepare.py --csv labels.csv`, or prepare labelled JSONL directly using [the data guide](../finetune/README.md). |
+
+Other datasets have different acquisition requirements. Each recipe links to
+the publisher, including access requirements where applicable. Native conversion
+requires FFmpeg. Use `--audio-map` for an exact mapping from source attachment
+identifiers to local files. Conversion processes the complete
+input by default; `--limit` selects a smoke subset. Output files must be new.
+
+Streaming data requires aligned per-step targets and masks. Paired tasks retain
+reference/comparison order. Explicitly resolve concatenation semantics for
+multi-segment examples; the converter rejects unsupported attachments. Hidden
+gold records cannot produce a labelled evaluation set.
+
+To reproduce an old report, explicitly freeze its membership, label mapping and
+exclusion protocol. The generic scorer does not infer them from a dataset name.
+
+## Outputs and metrics
+
+`run.py` loads one resident HF model and runs examples sequentially. Each output
+line contains `id` and `response`; targets never enter the model inputs. On
+completion, `predictions.run.json` records the dataset hash, checkpoint identity,
+sequence length, software versions and elapsed time. A failed run may leave
+partial predictions. Scoring rejects missing, duplicate or extra IDs; choose a
+new output file when rerunning.
+
+| Task | Metrics |
+| --- | --- |
+| Fixed-label classification | Accuracy and macro-F1 over the complete candidate class set. |
+| QA with question-specific candidates | Accuracy; unrelated answer spaces are not combined into macro-F1. |
+| Binary Noul | Accuracy, F1, recall, ROC AUC, interpolated EER and Brier; default threshold=0.5. |
+| Continuous Score | MAE/RMSE after division by K−1, Pearson and Spearman. |
+| Streaming | Applies supervision masks first; SNR also reports expected-level MAE, argmax accuracy and accuracy within one level. |
+
+Accuracy, F1, AUC and EER are fractions in 0–1; multiply by 100 for percentages.
+Single-class binary sets have null AUC/EER, and constant rating arrays have null
+correlations. Select thresholds on independent validation data and fix them
+before test evaluation.
+
+New recipes initially mark `results.json` as **NOT_RUN**.
+[Previously reported metrics](../docs/benchmarks.md) remain historical
+references. Five tutorial records demonstrate the format and cannot establish
+full benchmark performance. These commands run locally and do not provision
+compute or resume existing training/evaluation tasks.

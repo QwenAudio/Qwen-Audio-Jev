@@ -1,0 +1,12 @@
+{
+  "task": "noul",
+  "question_id": "yes_no_qa",
+  "question": "Does audio_0 contain a person speaking?",
+  "criteria": {
+    "true": "Speech is present.",
+    "false": "No speech is present."
+  },
+  "audio": [
+    "../../audios/tasks/0b1785dba56f22af426ccb25.wav"
+  ]
+}

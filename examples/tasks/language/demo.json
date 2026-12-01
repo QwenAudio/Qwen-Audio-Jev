@@ -1,0 +1,30 @@
+{
+  "task": "choice",
+  "question_id": "language",
+  "question": "Which language is spoken in audio_0?",
+  "criteria": {
+    "Mandarin Chinese": null,
+    "Cantonese": null,
+    "English": null,
+    "Japanese": null,
+    "Korean": null,
+    "French": null,
+    "German": null,
+    "Spanish": null,
+    "Italian": null,
+    "Portuguese": null,
+    "Russian": null,
+    "Arabic": null,
+    "Hindi": null,
+    "Vietnamese": null,
+    "Thai": null,
+    "Indonesian": null,
+    "Malay": null,
+    "Turkish": null,
+    "Persian": null,
+    "Tamil": null
+  },
+  "audio": [
+    "../../audios/tasks/1b5c5fd5692b6bd3498997be.wav"
+  ]
+}

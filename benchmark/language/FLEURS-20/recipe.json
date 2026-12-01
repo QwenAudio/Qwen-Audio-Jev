@@ -1,0 +1,9 @@
+{
+  "task_id": "language",
+  "benchmark": "FLEURS-20",
+  "source": "https://huggingface.co/datasets/google/fleurs",
+  "local_data": "data/language",
+  "format": "labelled JSONL or CSV with local relative audio paths",
+  "protocol": "Fixed 20-language FLEURS task. Downloaded full splits may differ from historical reported memberships.",
+  "result_status": "NOT_RUN"
+}

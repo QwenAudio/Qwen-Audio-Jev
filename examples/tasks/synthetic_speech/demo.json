@@ -1,0 +1,12 @@
+{
+  "task": "noul",
+  "question_id": "synthetic_speech",
+  "question": "Is the speech in audio_0 synthetic or machine-generated?",
+  "criteria": {
+    "true": "Synthetic speech.",
+    "false": "Human recording."
+  },
+  "audio": [
+    "../../audios/tasks/f6bcaeb0ba76bc35d427c459.wav"
+  ]
+}

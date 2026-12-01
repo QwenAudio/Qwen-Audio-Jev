@@ -1,0 +1,46 @@
+# Spoken command classification / SpeechCommands-v2
+
+Use official testing_list.txt and the selected command mapping. A ten-command tutorial is not automatically the full benchmark.
+
+## Acquire and prepare
+
+Source and publisher terms: [SpeechCommands-v2](https://www.tensorflow.org/datasets/catalog/speech_commands). Follow the publisher's
+download instructions, preserve its annotations and split membership, and place
+local files under `data/speech_command/`. No organization-specific storage or account is required.
+
+Prepare a CSV with `id,audio_0,target` and optional `audio_1,question,criteria`.
+Use the publisher label field for target; Score targets must be converted to
+native levels. Audio paths resolve against the CSV directory. Then convert it:
+
+```bash
+python benchmark/prepare.py --task speech_command --csv data/speech_command/labels.csv \
+  --split test --output data/speech_command/eval.jsonl
+```
+
+For streaming, write aligned target/mask arrays directly in labelled JSONL;
+scalar CSV cannot represent frame-aligned supervision. See the
+[data schema and examples](../../../finetune/README.md).
+
+
+## Infer and evaluate
+
+```bash
+python benchmark/run.py --data data/speech_command/eval.jsonl --validate-only
+CUDA_VISIBLE_DEVICES=0 python benchmark/run.py --data data/speech_command/eval.jsonl \
+  --checkpoint "$JEV_CHECKPOINT" --output runs/speech_command/predictions.jsonl
+python benchmark/evaluate.py --data data/speech_command/eval.jsonl \
+  --predictions runs/speech_command/predictions.jsonl --output runs/speech_command/metrics.json
+```
+
+Predictions must match example IDs exactly. Metrics are fractions, not
+percentages. Score errors are normalized by K−1. The runner stores dataset and
+checkpoint provenance with each completed run; see [the workflow](../../README.md).
+
+## Results
+
+[results.json](results.json) currently records **NOT_RUN**. Historical reported
+metrics in [docs/benchmarks.md](../../../docs/benchmarks.md) are separate reference
+measurements. New metrics depend on the exact split, prompts and checkpoint.
+
+See [the task tutorial](../../../examples/tasks/speech_command/README.md) for five data
+format examples and fine-tuning commands. Keep test data out of real training.

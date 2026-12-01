@@ -1,0 +1,9 @@
+{
+  "task_id": "prosody",
+  "benchmark": "SpeechOcean762",
+  "source": "https://github.com/jimbozhang/speechocean762",
+  "local_data": "data/prosody",
+  "format": "labelled JSONL or CSV with local relative audio paths",
+  "protocol": "The SpeechOcean publisher field is prosodic. Preserve fractional means rather than rounding.",
+  "result_status": "NOT_RUN"
+}

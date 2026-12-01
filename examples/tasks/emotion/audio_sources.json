@@ -1,0 +1,80 @@
+{
+  "audio": {
+    "c6f94b2592487c7556bd86df": {
+      "dataset": "CREMA-D",
+      "source_url": "https://github.com/CheyneyComputerScience/CREMA-D",
+      "source_id": "1001_DFA_ANG_XX.wav",
+      "license": "ODbL-1.0 / DbCL-1.0",
+      "attribution": "Houwei Cao, David G. Cooper, Michael K. Keutmann, Ruben C. Gur, Ani Nenkova and Ragini Verma",
+      "annotation_protocol": "Actor prompted emotion, as encoded by publisher filename; not listener-majority ratings",
+      "sha256": "c6f94b2592487c7556bd86df7df6e8f4420d1b9c11414aeec9d8e5e640b51495",
+      "bytes": 72862,
+      "frames": 36409,
+      "sample_rate": 16000,
+      "channels": 1,
+      "transform": "Converted to mono PCM16 WAV at 16 kHz",
+      "segment_start_seconds": 0
+    },
+    "c992e624c48a6119b5635ef7": {
+      "dataset": "CREMA-D",
+      "source_url": "https://github.com/CheyneyComputerScience/CREMA-D",
+      "source_id": "1001_DFA_DIS_XX.wav",
+      "license": "ODbL-1.0 / DbCL-1.0",
+      "attribution": "Houwei Cao, David G. Cooper, Michael K. Keutmann, Ruben C. Gur, Ani Nenkova and Ragini Verma",
+      "annotation_protocol": "Actor prompted emotion, as encoded by publisher filename; not listener-majority ratings",
+      "sha256": "c992e624c48a6119b5635ef7b606aea28d45d02c397b9bd85f7e5a2c2656ac65",
+      "bytes": 74786,
+      "frames": 37371,
+      "sample_rate": 16000,
+      "channels": 1,
+      "transform": "Converted to mono PCM16 WAV at 16 kHz",
+      "segment_start_seconds": 0
+    },
+    "cc84aa476b106f71364c079a": {
+      "dataset": "CREMA-D",
+      "source_url": "https://github.com/CheyneyComputerScience/CREMA-D",
+      "source_id": "1001_DFA_FEA_XX.wav",
+      "license": "ODbL-1.0 / DbCL-1.0",
+      "attribution": "Houwei Cao, David G. Cooper, Michael K. Keutmann, Ruben C. Gur, Ani Nenkova and Ragini Verma",
+      "annotation_protocol": "Actor prompted emotion, as encoded by publisher filename; not listener-majority ratings",
+      "sha256": "cc84aa476b106f71364c079ac3cf08448d2bc0b5ac79deb7ec10cbe69c19d74c",
+      "bytes": 69446,
+      "frames": 34701,
+      "sample_rate": 16000,
+      "channels": 1,
+      "transform": "Converted to mono PCM16 WAV at 16 kHz",
+      "segment_start_seconds": 0
+    },
+    "91d63d7a792a37b2ff8ac626": {
+      "dataset": "CREMA-D",
+      "source_url": "https://github.com/CheyneyComputerScience/CREMA-D",
+      "source_id": "1001_DFA_HAP_XX.wav",
+      "license": "ODbL-1.0 / DbCL-1.0",
+      "attribution": "Houwei Cao, David G. Cooper, Michael K. Keutmann, Ruben C. Gur, Ani Nenkova and Ragini Verma",
+      "annotation_protocol": "Actor prompted emotion, as encoded by publisher filename; not listener-majority ratings",
+      "sha256": "91d63d7a792a37b2ff8ac6267d3e5364bc1b10d5b0e0be288c0af0534d4fdae5",
+      "bytes": 59836,
+      "frames": 29896,
+      "sample_rate": 16000,
+      "channels": 1,
+      "transform": "Converted to mono PCM16 WAV at 16 kHz",
+      "segment_start_seconds": 0
+    },
+    "c75f74e03ae5783830733519": {
+      "dataset": "CREMA-D",
+      "source_url": "https://github.com/CheyneyComputerScience/CREMA-D",
+      "source_id": "1001_DFA_SAD_XX.wav",
+      "license": "ODbL-1.0 / DbCL-1.0",
+      "attribution": "Houwei Cao, David G. Cooper, Michael K. Keutmann, Ruben C. Gur, Ani Nenkova and Ragini Verma",
+      "annotation_protocol": "Actor prompted emotion, as encoded by publisher filename; not listener-majority ratings",
+      "sha256": "c75f74e03ae5783830733519c806c85996ca0bd833e17b535f8830166bc002e9",
+      "bytes": 64108,
+      "frames": 32032,
+      "sample_rate": 16000,
+      "channels": 1,
+      "transform": "Converted to mono PCM16 WAV at 16 kHz",
+      "segment_start_seconds": 0
+    }
+  },
+  "publisher_audio_setup": null
+}

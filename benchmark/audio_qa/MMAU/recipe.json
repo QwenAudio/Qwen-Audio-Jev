@@ -1,0 +1,9 @@
+{
+  "task_id": "audio_qa",
+  "benchmark": "MMAU",
+  "source": "https://huggingface.co/datasets/gamma-lab-umd/MMAU",
+  "local_data": "data/audio_qa",
+  "format": "labelled JSONL or CSV with local relative audio paths",
+  "protocol": "Keep publisher questions and candidate order. Hidden test gold is prediction-only. Tutorial clips use UrbanSound8K labels and do not reproduce MMAU.",
+  "result_status": "NOT_RUN"
+}

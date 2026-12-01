@@ -1,0 +1,9 @@
+{
+  "task_id": "speaker_gender",
+  "benchmark": "LibriSpeech",
+  "source": "https://www.openslr.org/12/",
+  "local_data": "data/speaker_gender",
+  "format": "labelled JSONL or CSV with local relative audio paths",
+  "protocol": "Derived voice-category classification using publisher speaker metadata. This is not an ASR benchmark.",
+  "result_status": "NOT_RUN"
+}

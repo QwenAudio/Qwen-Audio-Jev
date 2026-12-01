@@ -1,0 +1,33 @@
+{
+  "audio": {
+    "103c3f15eb3715ebc6243d14": {
+      "dataset": "LibriSpeech",
+      "source_url": "https://www.openslr.org/12/",
+      "source_id": "6930-75918-0000",
+      "license": "CC-BY-4.0",
+      "attribution": "Vassil Panayotov, Guoguo Chen, Daniel Povey and Sanjeev Khudanpur",
+      "sha256": "103c3f15eb3715ebc6243d142244128a3ac39b6bfae315baa6b8dc4a8be14aa8",
+      "bytes": 112204,
+      "frames": 56080,
+      "sample_rate": 16000,
+      "channels": 1,
+      "transform": "Converted to mono PCM16 WAV at 16 kHz",
+      "segment_start_seconds": 0
+    },
+    "428b6bd1ef1f1bba4486d471": {
+      "dataset": "LibriSpeech",
+      "source_url": "https://www.openslr.org/12/",
+      "source_id": "6930-76324-0000",
+      "license": "CC-BY-4.0",
+      "attribution": "Vassil Panayotov, Guoguo Chen, Daniel Povey and Sanjeev Khudanpur",
+      "sha256": "428b6bd1ef1f1bba4486d4717ab9b3431b20330a97e2cf6690d5d2454d38dab7",
+      "bytes": 96844,
+      "frames": 48400,
+      "sample_rate": 16000,
+      "channels": 1,
+      "transform": "Converted to mono PCM16 WAV at 16 kHz",
+      "segment_start_seconds": 0
+    }
+  },
+  "publisher_audio_setup": null
+}

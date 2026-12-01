@@ -1,0 +1,9 @@
+{
+  "task_id": "instrument",
+  "benchmark": "NSynth",
+  "source": "https://magenta.tensorflow.org/datasets/nsynth",
+  "local_data": "data/instrument",
+  "format": "labelled JSONL or CSV with local relative audio paths",
+  "protocol": "Use the NSynth publisher test split and complete instrument-family mapping. The bundled notes are tutorial examples.",
+  "result_status": "NOT_RUN"
+}

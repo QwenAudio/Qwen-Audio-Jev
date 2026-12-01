@@ -1,0 +1,9 @@
+{
+  "task_id": "turn_completion",
+  "benchmark": "SmartTurn-v3.2",
+  "source": "https://huggingface.co/datasets/pipecat-ai/smart-turn-data-v3.2",
+  "local_data": "data/turn_completion",
+  "format": "labelled JSONL or CSV with local relative audio paths",
+  "protocol": "Use the publisher split. Completion at the end of a clip is separate from streaming speech activity.",
+  "result_status": "NOT_RUN"
+}

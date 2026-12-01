@@ -1,0 +1,17 @@
+{
+  "task": "noul",
+  "question_id": "speaker_verification",
+  "question": "Are audio_0 and audio_1 spoken by the same person?",
+  "criteria": {
+    "true": "Same speaker.",
+    "false": "Different speakers."
+  },
+  "audio": [
+    "../../audios/tasks/103c3f15eb3715ebc6243d14.wav",
+    "../../audios/tasks/428b6bd1ef1f1bba4486d471.wav"
+  ],
+  "audio_roles": [
+    "reference",
+    "comparison"
+  ]
+}

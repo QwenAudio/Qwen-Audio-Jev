@@ -1,0 +1,129 @@
+"""Metrics on exact IDs. No model dependencies; scores are fractions, not percent."""
+from collections import Counter
+import math
+from statistics import mean
+
+
+def ranks(values):
+    order = sorted(range(len(values)), key=values.__getitem__)
+    result = [0.0] * len(values)
+    i = 0
+    while i < len(order):
+        j = i + 1
+        while j < len(order) and values[order[j]] == values[order[i]]:
+            j += 1
+        for index in order[i:j]:
+            result[index] = (i + j - 1) / 2 + 1
+        i = j
+    return result
+
+
+def correlation(x, y):
+    mx, my = mean(x), mean(y)
+    numerator = sum((a-mx)*(b-my) for a, b in zip(x, y))
+    denominator = math.sqrt(sum((a-mx)**2 for a in x)*sum((b-my)**2 for b in y))
+    return numerator / denominator if denominator else None
+
+
+def binary_metrics(gold, probabilities, threshold=0.5):
+    if any(y not in (0, 1) for y in gold):
+        raise ValueError('Binary evaluation requires hard 0/1 gold labels')
+    predictions = [int(p >= threshold) for p in probabilities]
+    tp = sum(y == p == 1 for y, p in zip(gold, predictions))
+    fp = sum(y == 0 and p == 1 for y, p in zip(gold, predictions))
+    fn = sum(y == 1 and p == 0 for y, p in zip(gold, predictions))
+    result = {'accuracy': mean(y == p for y, p in zip(gold, predictions)),
+              'f1': 2*tp/(2*tp+fp+fn) if 2*tp+fp+fn else 0.0,
+              'recall': tp/(tp+fn) if tp+fn else None,
+              'brier': mean((p-y)**2 for y, p in zip(gold, probabilities)),
+              'threshold': threshold, 'roc_auc': None, 'eer': None}
+    positives, negatives = sum(gold), len(gold)-sum(gold)
+    if not positives or not negatives:
+        return result
+    rank = ranks(probabilities)
+    result['roc_auc'] = (sum(r for r,y in zip(rank,gold) if y) - positives*(positives+1)/2)/(positives*negatives)
+    grouped = {}
+    for p,y in zip(probabilities,gold):
+        group = grouped.setdefault(p, [0, 0]); group[y] += 1
+    tp = fp = 0
+    previous = (0.0, 1.0)
+    for p in sorted(grouped, reverse=True):
+        no, yes = grouped[p]; tp += yes; fp += no
+        current = (fp/negatives, 1-tp/positives)
+        if current[0] >= current[1]:
+            a = previous[0]-previous[1]; b = current[0]-current[1]
+            weight = -a/(b-a) if a != b else 0
+            result['eer'] = previous[0]+weight*(current[0]-previous[0])
+            break
+        previous = current
+    return result
+
+
+def evaluate(rows, predictions, *, threshold=0.5):
+    if not math.isfinite(threshold) or not 0 <= threshold <= 1:
+        raise ValueError('threshold must be in [0,1]')
+    ids = [p['id'] for p in predictions]
+    if len(set(ids)) != len(ids) or set(ids) != {r['id'] for r in rows}:
+        raise ValueError('Prediction IDs must match gold exactly: no missing, duplicate or extra IDs')
+    by_id = {p['id']:p['response'] for p in predictions}
+    tasks = {r['request']['task'] for r in rows}
+    streaming = {r['request'].get('streaming', False) for r in rows}
+    if len(tasks) != 1 or len(streaming) != 1:
+        raise ValueError('Evaluate one primitive and streaming mode at a time')
+    task = next(iter(tasks))
+    gold, values, guesses = [], [], []
+    from qwen_audio_jev.protocol import bundle_for, validate_response, validate_stream_response
+    for row in rows:
+        request = row['request']; qid = request['question_id']; response = by_id[row['id']]
+        bundle = bundle_for(request)
+        if request.get('streaming'):
+            validate_stream_response(bundle, response)
+            steps = response['steps']
+            if len(steps) != len(row['target']):
+                raise ValueError('Streaming prediction and target counts differ')
+            selected = []
+            for index, step in enumerate(steps):
+                selected.append((row['target'][index], step['response'], row['supervision_mask'][index]))
+        else:
+            selected = [(row['target'], response, 1)]
+        for target, answer, active in selected:
+            validate_response(bundle, answer)
+            if not active:
+                continue
+            answer = answer['answers'][qid]
+            gold.append(target)
+            if task == 'choice':
+                guesses.append(answer['choice'])
+            elif task == 'noul':
+                values.append(answer['noul'])
+            else:
+                # Native level expectations and targets share the same [0,K-1] scale.
+                width = len(request['criteria'])-1
+                values.append(answer['score']/width)
+                gold[-1] = target/width
+                levels = answer['probabilities']
+                guesses.append((answer['score'],target,max(range(len(levels)),key=lambda i: levels[str(i)])))
+    if task == 'choice':
+        classes = sorted({label for row in rows for label in row['request']['criteria']})
+        scores = []
+        for label in classes:
+            tp = sum(y == p == label for y,p in zip(gold,guesses))
+            fp = sum(y != label and p == label for y,p in zip(gold,guesses))
+            fn = sum(y == label and p != label for y,p in zip(gold,guesses))
+            scores.append(2*tp/(2*tp+fp+fn) if 2*tp+fp+fn else 0.0)
+        fixed_classes = all(set(r['request']['criteria']) == set(rows[0]['request']['criteria']) for r in rows)
+        result = {'accuracy':mean(y==p for y,p in zip(gold,guesses)), 'macro_f1':mean(scores) if fixed_classes else None,
+                  'macro_f1_classes':classes, 'gold_class_counts':dict(Counter(gold))}
+    elif task == 'noul':
+        result = binary_metrics(gold,values,threshold)
+    else:
+        result = {'mae_normalized':mean(abs(y-p) for y,p in zip(gold,values)),
+                  'rmse_normalized':math.sqrt(mean((y-p)**2 for y,p in zip(gold,values))),
+                  'pearson':correlation(gold,values), 'spearman':correlation(ranks(gold),ranks(values))}
+        if next(iter(streaming)):
+            result.update(ordinal_mae=mean(abs(y-p) for p,y,_ in guesses),
+                          exact_level_accuracy=mean(level==y for _,y,level in guesses),
+                          within_one_level=mean(abs(level-y)<=1 for _,y,level in guesses))
+    result.update(records=len(rows), decisions=len(gold), primitive=task,
+                  streaming=next(iter(streaming)), units='fractions; normalized Score errors in [0,1]')
+    return result

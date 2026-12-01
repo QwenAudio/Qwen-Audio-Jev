@@ -1,0 +1,14 @@
+{
+  "task": "choice",
+  "question_id": "speech_understanding",
+  "question": "What accent does the speaker's voice most likely correspond to?",
+  "criteria": {
+    "(A) Philippines": null,
+    "(B) Ireland": null,
+    "(C) India": null,
+    "(D) South Africa": null
+  },
+  "audio": [
+    "../../audios/tasks/537dec0ead1ee733122d195d.wav"
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "task_id": "streaming_vad",
+  "benchmark": "AMI-streaming",
+  "source": "https://groups.inf.ed.ac.uk/ami/download/",
+  "local_data": "data/streaming_vad",
+  "format": "labelled JSONL or CSV with local relative audio paths",
+  "protocol": "Create aligned 160 ms targets from public AMI manual word intervals. This derived protocol is separate from the historical AISHELL-4 result.",
+  "result_status": "NOT_RUN"
+}

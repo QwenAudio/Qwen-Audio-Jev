@@ -1,0 +1,9 @@
+{
+  "task_id": "speech_understanding",
+  "benchmark": "MMSU",
+  "source": "https://huggingface.co/datasets/ddwang2000/MMSU",
+  "local_data": "data/speech_understanding",
+  "format": "labelled JSONL or CSV with local relative audio paths",
+  "protocol": "Preserve each publisher question, candidate order and ground-truth answer. Record source revision and membership.",
+  "result_status": "NOT_RUN"
+}

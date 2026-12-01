@@ -15,6 +15,11 @@ answer generation or free-text answer parsing.
 [Model Weights](docs/huggingface.md#weight-downloads) ·
 [Task Demos](examples/TASKS.md) · [Roadmap](#roadmap) · [Citation](#citation)
 
+**Learn by task:** [31 tasks × 5 labelled audio examples](examples/TASKS.md) →
+[download, prepare, infer and evaluate](benchmark/README.md) →
+[prepare your own data and fine-tune](finetune/README.md).
+For coding agents, start with the [agent workflow](docs/agent-guide.md).
+
 <a href="https://qwenaudio.github.io/qwen-audio-jev/#demos">
   <img src="docs/assets/decision-demo.gif" alt="Four-task walkthrough: select Choice, Noul, Score, or Streaming decisions; type a prompt and answer criteria; add audio; inspect candidate probabilities, a proposition probability, a rating, or continuous decisions." width="960" />
 </a>

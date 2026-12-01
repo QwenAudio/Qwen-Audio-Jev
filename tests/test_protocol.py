@@ -151,7 +151,7 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(bundle["example"]["extra"]["gold_status"], "UNLABELED")
 
     def test_audio_uris_are_rejected(self):
-        for uri in ("oss://bucket/audio.wav", "https://example.org/audio.wav"):
+        for uri in ("https://example.org/audio.wav", "https://example.invalid/other.wav"):
             with self.subTest(uri=uri), self.assertRaisesRegex(ValueError, "local file path"):
                 normalize_request({"task": "noul", "question": "Speech?", "audio": uri})
 

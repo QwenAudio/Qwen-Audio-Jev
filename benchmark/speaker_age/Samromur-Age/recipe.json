@@ -1,0 +1,9 @@
+{
+  "task_id": "speaker_age",
+  "benchmark": "Samromur-Age",
+  "source": "https://www.openslr.org/112/",
+  "local_data": "data/speaker_age",
+  "format": "labelled JSONL or CSV with local relative audio paths",
+  "protocol": "Derived age4 groups: 7–14, 15–24, 25–54 and 55–80. Exclude age buckets spanning boundaries. Session IDs do not prove unique speakers.",
+  "result_status": "NOT_RUN"
+}

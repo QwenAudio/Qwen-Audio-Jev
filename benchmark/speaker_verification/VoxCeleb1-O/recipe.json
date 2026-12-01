@@ -1,0 +1,9 @@
+{
+  "task_id": "speaker_verification",
+  "benchmark": "VoxCeleb1-O",
+  "source": "https://www.robots.ox.ac.uk/~vgg/data/voxceleb/vox1.html",
+  "local_data": "data/speaker_verification",
+  "format": "labelled JSONL or CSV with local relative audio paths",
+  "protocol": "Use official ordered VoxCeleb1-O pairs. Noul is P(same speaker). Select the operating threshold on separate validation data.",
+  "result_status": "NOT_RUN"
+}

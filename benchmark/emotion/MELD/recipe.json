@@ -1,0 +1,9 @@
+{
+  "task_id": "emotion",
+  "benchmark": "MELD",
+  "source": "https://affective-meld.github.io/",
+  "local_data": "data/emotion",
+  "format": "labelled JSONL or CSV with local relative audio paths",
+  "protocol": "Use the MELD publisher emotion mapping and preserve dialogue groups. Tutorial clips use CREMA-D actor-intended labels, not MELD or listener-majority scores.",
+  "result_status": "NOT_RUN"
+}

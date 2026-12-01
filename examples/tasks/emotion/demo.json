@@ -1,0 +1,16 @@
+{
+  "task": "choice",
+  "question_id": "emotion",
+  "question": "Which emotion was the actor instructed to express in audio_0?",
+  "criteria": [
+    "anger",
+    "disgust",
+    "fear",
+    "joy",
+    "neutral",
+    "sadness"
+  ],
+  "audio": [
+    "../../audios/tasks/c6f94b2592487c7556bd86df.wav"
+  ]
+}

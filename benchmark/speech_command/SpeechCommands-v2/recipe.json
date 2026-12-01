@@ -1,0 +1,9 @@
+{
+  "task_id": "speech_command",
+  "benchmark": "SpeechCommands-v2",
+  "source": "https://www.tensorflow.org/datasets/catalog/speech_commands",
+  "local_data": "data/speech_command",
+  "format": "labelled JSONL or CSV with local relative audio paths",
+  "protocol": "Use official testing_list.txt and the selected command mapping. A ten-command tutorial is not automatically the full benchmark.",
+  "result_status": "NOT_RUN"
+}

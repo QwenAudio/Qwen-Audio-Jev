@@ -1,0 +1,9 @@
+{
+  "task_id": "noisiness",
+  "benchmark": "NISQA",
+  "source": "https://github.com/gabrielmittag/NISQA",
+  "local_data": "data/noisiness",
+  "format": "labelled JSONL or CSV with local relative audio paths",
+  "protocol": "Use the human noise-related quality dimension; higher means better quality, not more noise.",
+  "result_status": "NOT_RUN"
+}

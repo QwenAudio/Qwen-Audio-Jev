@@ -1,0 +1,12 @@
+{
+  "task": "choice",
+  "question_id": "dialect",
+  "question": "Which Chinese speech variety is spoken in audio_0?",
+  "criteria": [
+    "Mandarin Chinese",
+    "Cantonese"
+  ],
+  "audio": [
+    "../../audios/tasks/601158e75e991eeff3dface8.wav"
+  ]
+}

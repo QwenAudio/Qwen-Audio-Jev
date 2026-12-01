@@ -1,0 +1,80 @@
+{
+  "audio": {
+    "ac8865c1b69f5b703eccd3bf": {
+      "dataset": "Speech Commands v2",
+      "source_url": "https://www.tensorflow.org/datasets/catalog/speech_commands",
+      "source_id": "./_silence_/1024.wav",
+      "license": "CC-BY-4.0",
+      "attribution": "Pete Warden and the Speech Commands contributors",
+      "source_split": "test",
+      "sha256": "ac8865c1b69f5b703eccd3bf1fc4eaba186d72dc5589af29fcb2924e41065e16",
+      "bytes": 32044,
+      "frames": 16000,
+      "sample_rate": 16000,
+      "channels": 1,
+      "transform": "Converted to mono PCM16 WAV at 16 kHz",
+      "segment_start_seconds": 0
+    },
+    "f2f5c999044397ddaaa8d48d": {
+      "dataset": "Speech Commands v2",
+      "source_url": "https://www.tensorflow.org/datasets/catalog/speech_commands",
+      "source_id": "./_silence_/1037.wav",
+      "license": "CC-BY-4.0",
+      "attribution": "Pete Warden and the Speech Commands contributors",
+      "source_split": "test",
+      "sha256": "f2f5c999044397ddaaa8d48d566ffd7d72e9191590459c02e3d2e9cf1389e2e5",
+      "bytes": 32044,
+      "frames": 16000,
+      "sample_rate": 16000,
+      "channels": 1,
+      "transform": "Converted to mono PCM16 WAV at 16 kHz",
+      "segment_start_seconds": 0
+    },
+    "ecca9429480c1053c7016593": {
+      "dataset": "Speech Commands v2",
+      "source_url": "https://www.tensorflow.org/datasets/catalog/speech_commands",
+      "source_id": "./_silence_/1041.wav",
+      "license": "CC-BY-4.0",
+      "attribution": "Pete Warden and the Speech Commands contributors",
+      "source_split": "test",
+      "sha256": "ecca9429480c1053c7016593902250335edd4ce35aea2b7a2e24a7423086f264",
+      "bytes": 32044,
+      "frames": 16000,
+      "sample_rate": 16000,
+      "channels": 1,
+      "transform": "Converted to mono PCM16 WAV at 16 kHz",
+      "segment_start_seconds": 0
+    },
+    "ddfd08890c40c50195f9ea84": {
+      "dataset": "Speech Commands v2",
+      "source_url": "https://www.tensorflow.org/datasets/catalog/speech_commands",
+      "source_id": "./_silence_/1043.wav",
+      "license": "CC-BY-4.0",
+      "attribution": "Pete Warden and the Speech Commands contributors",
+      "source_split": "test",
+      "sha256": "ddfd08890c40c50195f9ea840f43b2a94260a9e5a3790f8a387446a61a0063e2",
+      "bytes": 32044,
+      "frames": 16000,
+      "sample_rate": 16000,
+      "channels": 1,
+      "transform": "Converted to mono PCM16 WAV at 16 kHz",
+      "segment_start_seconds": 0
+    },
+    "f761cdd5d82712d899ae8666": {
+      "dataset": "Speech Commands v2",
+      "source_url": "https://www.tensorflow.org/datasets/catalog/speech_commands",
+      "source_id": "./_silence_/1050.wav",
+      "license": "CC-BY-4.0",
+      "attribution": "Pete Warden and the Speech Commands contributors",
+      "source_split": "test",
+      "sha256": "f761cdd5d82712d899ae866601ea3870a7130e5a52170c8d264ddd24257a9970",
+      "bytes": 32044,
+      "frames": 16000,
+      "sample_rate": 16000,
+      "channels": 1,
+      "transform": "Converted to mono PCM16 WAV at 16 kHz",
+      "segment_start_seconds": 0
+    }
+  },
+  "publisher_audio_setup": null
+}

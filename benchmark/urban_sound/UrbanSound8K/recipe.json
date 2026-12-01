@@ -1,0 +1,9 @@
+{
+  "task_id": "urban_sound",
+  "benchmark": "UrbanSound8K",
+  "source": "https://urbansounddataset.weebly.com/urbansound8k.html",
+  "local_data": "data/urban_sound",
+  "format": "labelled JSONL or CSV with local relative audio paths",
+  "protocol": "UrbanSound8K uses ten publisher folds. Report a frozen-model probe separately from an official ten-fold trained result.",
+  "result_status": "NOT_RUN"
+}

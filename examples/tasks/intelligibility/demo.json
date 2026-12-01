@@ -1,0 +1,35 @@
+{
+  "task": "score",
+  "question_id": "intelligibility",
+  "question": "Rate the intelligibility of this Mandarin speech on the human-listener scale from 0 to 10 correctly recognized Chinese characters.",
+  "criteria": [
+    "0 on the original rating scale",
+    "1.11111 on the original rating scale",
+    "2.22222 on the original rating scale",
+    "3.33333 on the original rating scale",
+    "4.44444 on the original rating scale",
+    "5.55556 on the original rating scale",
+    "6.66667 on the original rating scale",
+    "7.77778 on the original rating scale",
+    "8.88889 on the original rating scale",
+    "10 on the original rating scale"
+  ],
+  "audio": [
+    "../../demo-audios/tmhint/DDAE_snr-2_babble_TMHINT_b2_21_06.wav"
+  ],
+  "audio_roles": [
+    "input"
+  ],
+  "score_values": [
+    0.0,
+    1.1111111111111112,
+    2.2222222222222223,
+    3.3333333333333335,
+    4.444444444444445,
+    5.555555555555555,
+    6.666666666666667,
+    7.777777777777778,
+    8.88888888888889,
+    10.0
+  ]
+}

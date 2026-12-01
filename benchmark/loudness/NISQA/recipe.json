@@ -1,0 +1,9 @@
+{
+  "task_id": "loudness",
+  "benchmark": "NISQA",
+  "source": "https://github.com/gabrielmittag/NISQA",
+  "local_data": "data/loudness",
+  "format": "labelled JSONL or CSV with local relative audio paths",
+  "protocol": "Use the human loudness-related quality dimension. It does not measure dB loudness.",
+  "result_status": "NOT_RUN"
+}

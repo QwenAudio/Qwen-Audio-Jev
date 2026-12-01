@@ -1,0 +1,12 @@
+{
+  "task": "choice",
+  "question_id": "speaker_gender",
+  "question": "Which speaker gender category applies to this audio?",
+  "criteria": {
+    "Male": null,
+    "Female": null
+  },
+  "audio": [
+    "../../audios/tasks/0b1785dba56f22af426ccb25.wav"
+  ]
+}

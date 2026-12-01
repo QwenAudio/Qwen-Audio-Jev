@@ -1,0 +1,80 @@
+{
+  "audio": {
+    "f6bcaeb0ba76bc35d427c459": {
+      "dataset": "Smart Turn v3.2",
+      "source_url": "https://huggingface.co/datasets/pipecat-ai/smart-turn-data-v3.2-train",
+      "source_id": "2e439ee8-6a67-4418-b98f-569e1fd9a885",
+      "license": "CC-BY-4.0",
+      "attribution": "Pipecat AI and dataset contributors",
+      "source_split": "train",
+      "sha256": "f6bcaeb0ba76bc35d427c45922a5081db67aa148e34771ab5862cb483daee9ea",
+      "bytes": 181804,
+      "frames": 90880,
+      "sample_rate": 16000,
+      "channels": 1,
+      "transform": "Converted to mono PCM16 WAV at 16 kHz",
+      "segment_start_seconds": 0
+    },
+    "1954ae4c3f2bab111ac99030": {
+      "dataset": "Smart Turn v3.2",
+      "source_url": "https://huggingface.co/datasets/pipecat-ai/smart-turn-data-v3.2-train",
+      "source_id": "1381978d-9dde-4253-bd26-114b3652d0e0",
+      "license": "CC-BY-4.0",
+      "attribution": "Pipecat AI and dataset contributors",
+      "source_split": "train",
+      "sha256": "1954ae4c3f2bab111ac9903080152a8a144b9a5d6649fc6c38deeaa8de8faf4f",
+      "bytes": 256044,
+      "frames": 128000,
+      "sample_rate": 16000,
+      "channels": 1,
+      "transform": "Converted to mono PCM16 WAV at 16 kHz",
+      "segment_start_seconds": 0
+    },
+    "825d60da328ce53116825efa": {
+      "dataset": "Smart Turn v3.2",
+      "source_url": "https://huggingface.co/datasets/pipecat-ai/smart-turn-data-v3.2-train",
+      "source_id": "d33db535-4b9f-4a06-807b-1e54510856a8",
+      "license": "CC-BY-4.0",
+      "attribution": "Pipecat AI and dataset contributors",
+      "source_split": "train",
+      "sha256": "825d60da328ce53116825efa022113319b23ddf4767fea60344010a657714e0c",
+      "bytes": 186924,
+      "frames": 93440,
+      "sample_rate": 16000,
+      "channels": 1,
+      "transform": "Converted to mono PCM16 WAV at 16 kHz",
+      "segment_start_seconds": 0
+    },
+    "813ba18035a576f00a056c7e": {
+      "dataset": "Smart Turn v3.2",
+      "source_url": "https://huggingface.co/datasets/pipecat-ai/smart-turn-data-v3.2-train",
+      "source_id": "2b70a961-3d38-40b3-bfbd-cddfa14e2ead",
+      "license": "CC-BY-4.0",
+      "attribution": "Pipecat AI and dataset contributors",
+      "source_split": "train",
+      "sha256": "813ba18035a576f00a056c7ecbdcbc33356887f455a66ac429478a56372cd777",
+      "bytes": 174124,
+      "frames": 87040,
+      "sample_rate": 16000,
+      "channels": 1,
+      "transform": "Converted to mono PCM16 WAV at 16 kHz",
+      "segment_start_seconds": 0
+    },
+    "2eefebf3d839810a1d9f0847": {
+      "dataset": "Smart Turn v3.2",
+      "source_url": "https://huggingface.co/datasets/pipecat-ai/smart-turn-data-v3.2-train",
+      "source_id": "2e99d3ba-8dbe-445d-abe3-644ff6c65edd",
+      "license": "CC-BY-4.0",
+      "attribution": "Pipecat AI and dataset contributors",
+      "source_split": "train",
+      "sha256": "2eefebf3d839810a1d9f084728de07eb083b4de3e508b1e6bd80c35c02387248",
+      "bytes": 212524,
+      "frames": 106240,
+      "sample_rate": 16000,
+      "channels": 1,
+      "transform": "Converted to mono PCM16 WAV at 16 kHz",
+      "segment_start_seconds": 0
+    }
+  },
+  "publisher_audio_setup": null
+}

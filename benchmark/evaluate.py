@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+"""Compute metrics, rejecting incomplete predictions and target scale errors."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+
+from qwen_audio_jev.data import load_examples
+from metrics import evaluate
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--data', type=Path, required=True)
+    p.add_argument('--predictions', type=Path, required=True)
+    p.add_argument('--output', type=Path, required=True)
+    p.add_argument('--threshold', type=float, default=0.5)
+    args = p.parse_args()
+    rows = load_examples(args.data)
+    predictions = [json.loads(line) for line in args.predictions.read_text().splitlines() if line.strip()]
+    result = evaluate(rows,predictions,threshold=args.threshold)
+    result.update(status='EVALUATED', data_sha256=hashlib.sha256(args.data.read_bytes()).hexdigest(),
+                  predictions_sha256=hashlib.sha256(args.predictions.read_bytes()).hexdigest())
+    args.output.parent.mkdir(parents=True,exist_ok=True)
+    with args.output.open('x',encoding='utf-8') as out:
+        json.dump(result,out,ensure_ascii=False,indent=2,allow_nan=False); out.write('\n')
+    print(json.dumps(result,ensure_ascii=False,indent=2,allow_nan=False))
+
+
+if __name__ == '__main__':
+    main()

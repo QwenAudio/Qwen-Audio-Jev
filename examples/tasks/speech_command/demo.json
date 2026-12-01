@@ -1,0 +1,22 @@
+{
+  "task": "choice",
+  "question_id": "speech_command",
+  "question": "Which command word is spoken? Choose silence if no speech is present, or unknown for a word outside the ten target commands.",
+  "criteria": {
+    "down": null,
+    "go": null,
+    "left": null,
+    "no": null,
+    "off": null,
+    "on": null,
+    "right": null,
+    "stop": null,
+    "up": null,
+    "yes": null,
+    "silence": null,
+    "unknown": null
+  },
+  "audio": [
+    "../../audios/tasks/ac8865c1b69f5b703eccd3bf.wav"
+  ]
+}

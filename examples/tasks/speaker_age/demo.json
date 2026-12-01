@@ -1,0 +1,14 @@
+{
+  "task": "choice",
+  "question_id": "speaker_age",
+  "question": "Which age group best matches the speaker voice?",
+  "criteria": {
+    "child": "7 to 14 years",
+    "young adult": "15 to 24 years",
+    "adult": "25 to 54 years",
+    "older adult": "55 to 80 years"
+  },
+  "audio": [
+    "../../audios/tasks/2fdb521fa454e8fac8f74af5.wav"
+  ]
+}

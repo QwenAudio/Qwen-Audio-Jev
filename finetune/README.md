@@ -1,0 +1,145 @@
+# Prepare your data and fine-tune
+
+Start with `examples/tasks/<task>/README.md`. Each task provides five real audio
+examples, inference commands and a labelled `samples.jsonl`. Inspect these
+examples, then prepare your own data in the same format. Run commands from the
+repository root. Follow the root README to install the HF environment and
+FFmpeg. Start with Tiny and `--trainable heads` to check the workflow.
+
+## One example per JSONL line
+
+Training, evaluation and demos share the same labelled JSONL format. `request`
+contains inference inputs; `target` is stored separately and never included in
+the model question. Relative audio paths resolve against the JSONL directory.
+
+```json
+{"id":"language-0001","task_id":"language","split":"train","request":{"task":"choice","question_id":"language","question":"Which language is spoken in audio_0?","criteria":{"English":null,"Mandarin Chinese":null,"Japanese":null},"audio":["audio/0001.wav"]},"target":"English","provenance":{"source":"my-labelled-data","speaker_id":"speaker-001"}}
+```
+
+| Field | How to prepare it |
+| --- | --- |
+| `id` | A unique, nonempty string. Predictions must match these IDs exactly. |
+| `task_id` | An application task such as `language` or `emotion`. |
+| `split` | `train`, `validation`, `test` or `demo`. Preserve the actual data split. |
+| `request.task` | The model output head: `choice`, `noul` or `score`. |
+| `request.question` | The question, including reference text, time window or proposition when needed. |
+| `request.criteria` | The answer options, true/false descriptions, or rating levels ordered from low to high. |
+| `request.audio` | One or two local audio paths, in the order used by the question. |
+| `target` | A human annotation or other documented supervision value. |
+| `provenance` | Source IDs, original split, speaker/recording groups, annotation source and license. |
+
+Use separate `train.jsonl`, `validation.jsonl` and `test.jsonl` files. Split by
+speaker, session or original recording as appropriate. Keep excerpts, augmented
+versions and related questions from the same source together. Reserve the test
+set for final evaluation.
+
+## Labels for the three heads
+
+**Choice:** `criteria` is an object or string list with 2–64 options. The target
+is the exact option key. Preserve candidate order during preparation and
+inference. Custom audio understanding uses a question and explicit candidates;
+the model returns a constrained decision.
+
+```json
+{"id":"scene-1","task_id":"scene","split":"train","request":{"task":"choice","question":"Which acoustic scene best describes audio_0?","criteria":{"park":"An outdoor park","bus":"Inside a bus","cafe":"Inside a cafe"},"audio":["audio/scene.wav"]},"target":"park"}
+```
+
+**Noul:** the target is a probability in 0–1 that the proposition in the question
+is true. Hard labels use `0` or `1`. For a synthetic-speech question, `1` means
+synthetic. For speaker verification, supply two clips and use `1` for the same
+speaker.
+
+```json
+{"id":"speaker-pair-1","task_id":"speaker_verification","split":"train","request":{"task":"noul","question":"Are audio_0 and audio_1 spoken by the same person?","criteria":{"true":"Same speaker.","false":"Different speakers."},"audio":["audio/reference.wav","audio/comparison.wav"],"audio_roles":["reference","comparison"]},"target":1}
+```
+
+**Score:** with K ordered levels, the native target is a continuous value in
+`0..K-1`. Training preserves fractional values through adjacent-level
+interpolation. `score_values` maps predictions back to human rating units. In
+the following example, MOS=4.25 corresponds to `target=3.25`.
+
+```json
+{"id":"quality-1","task_id":"quality","split":"train","request":{"task":"score","question":"Rate overall speech quality from 1 to 5.","criteria":["Very poor","Poor","Fair","Good","Excellent"],"score_values":[1,2,3,4,5],"audio":["audio/quality.wav"]},"target":3.25}
+```
+
+| Original scale | K | Native target | Output mapping |
+| --- | --- | --- | --- |
+| MOS 1–5 | 5 | MOS − 1 | `score_values=[1,2,3,4,5]` |
+| SpeechOcean/TMHINT human rating 0–10 | 10 | Original rating × 9 / 10 | `score_values=[0,10/9,...,10]`; write explicit numbers in JSON. |
+| SNR bins | 10 | Level 0–9 | Levels have no direct dB mapping unless a mapping is explicitly defined. |
+
+Score benchmark MAE/RMSE divide native predictions and targets by K−1 to obtain
+errors on the 0–1 scale. Each task's examples retain their source questions and
+rating conventions; tasks can use different values of K.
+
+## Tiny streaming labels
+
+Use a streaming-trained Tiny checkpoint and its matching tokenizer. Input audio
+must be 16 kHz mono. Every 2560 samples form one 160 ms decision step. Keep each
+continuous recording intact and align the `target` and `supervision_mask` arrays
+with its decision steps.
+
+```json
+{"id":"vad-stream-1","task_id":"streaming_vad","split":"train","request":{"task":"noul","question":"Is human speech active now?","audio":["audio/three-steps.wav"],"streaming":true,"pad_final_chunk":false},"target":[0,1,1],"supervision_mask":[1,1,1]}
+```
+
+This example requires exactly 480 ms of audio. For a partial final 160 ms step,
+explicitly enable `pad_final_chunk` and include its target. For rolling SNR, mask
+the initial 1.28 s warmup and windows without a defined speech/noise energy
+ratio using mask=0. A masked target can be -100. Masks are supervision metadata
+and are never provided to the model. See the real
+[streaming_vad](../examples/tasks/streaming_vad/README.md) and
+[streaming_snr](../examples/tasks/streaming_snr/README.md) examples.
+
+## Import CSV data
+
+Non-streaming CSV files need `id,audio_0,target`; add `audio_1` for paired audio.
+Paths resolve against the CSV directory. Optional `question` and `criteria`
+columns override the task template. Store criteria JSON using normal CSV
+escaping. Score targets in CSV must already use native level coordinates.
+
+```bash
+python benchmark/prepare.py --task language --csv my-data/train.csv \
+  --split train --output data/my-language/train.jsonl
+python finetune/train.py --data data/my-language/train.jsonl --validate-only
+```
+
+## Train and load the result
+
+```bash
+# Validate labels, paths and streaming alignment without weights or a GPU.
+python finetune/train.py --data data/my-language/train.jsonl --validate-only
+
+CUDA_VISIBLE_DEVICES=0 python finetune/train.py \
+  --data data/my-language/train.jsonl --checkpoint "$JEV_CHECKPOINT" \
+  --output runs/my-language-sft --trainable heads --epochs 3 --learning-rate 0.0001
+
+python examples/task_demo.py --task language --audio my-data/new-recording.wav \
+  --checkpoint runs/my-language-sft
+```
+
+The final command reuses the task demo's question and candidates. For custom
+candidates, pass `--question` and `--criteria`, or give the CLI your own request
+JSON. Compare checkpoints using the same independent test manifest and the
+benchmark inference/evaluation commands.
+
+| `--trainable` | Updated parameters | Use case |
+| --- | --- | --- |
+| `heads` (default) | Decision heads used by the data | Initial workflow checks and task adaptation. |
+| `adaptor` | Decision heads and audio adaptor | Adapt the alignment between audio and language representations. |
+| `all` | Entire model | Full-parameter example when one GPU has sufficient memory; Base is large. |
+
+Training uses a separate differentiable forward path while preserving the public
+inference interface's gradient restrictions. The output is a complete HF model
+directory with tokenizer/frontend resources, training logs, optimizer state and
+`TRAINING_COMPLETE.json`. Choose a new output directory outside the source
+checkpoint. This example uses one GPU, microbatch=1 and AdamW; it does not
+automatically resume training or reproduce the production distributed recipe.
+
+Five rows demonstrate the format and exercise the code. Publisher training
+records retain `split=train`; test-source and derived tutorial records use
+`split=demo`, with public source identity and attribution in provenance.
+Intelligibility audio requires a publisher download and verified local import.
+The trainer rejects demo records by default. Use `--allow-eval-examples`
+only for a throwaway format smoke test; a model trained on those records cannot
+be used to claim held-out performance on that test set.

@@ -1,0 +1,80 @@
+{
+  "audio": {
+    "9b2fc975dcc5c77ddeb2bad6": {
+      "dataset": "NSynth",
+      "source_url": "https://magenta.tensorflow.org/datasets/nsynth",
+      "source_id": "bass_electronic_028-051-075",
+      "license": "CC-BY-4.0",
+      "attribution": "Google Magenta; Jesse Engel et al.",
+      "source_split": "source note; original split not asserted",
+      "sha256": "9b2fc975dcc5c77ddeb2bad6c473ebc46742db9adeccc3d33ea363a044ecc030",
+      "bytes": 128044,
+      "frames": 64000,
+      "sample_rate": 16000,
+      "channels": 1,
+      "transform": "Converted to mono PCM16 WAV at 16 kHz",
+      "segment_start_seconds": 0
+    },
+    "7ce64e98d9eb1c6cb4f1b6ce": {
+      "dataset": "NSynth",
+      "source_url": "https://magenta.tensorflow.org/datasets/nsynth",
+      "source_id": "organ_electronic_003-045-050",
+      "license": "CC-BY-4.0",
+      "attribution": "Google Magenta; Jesse Engel et al.",
+      "source_split": "source note; original split not asserted",
+      "sha256": "7ce64e98d9eb1c6cb4f1b6ce4142d22d8a6389e7709f830562c48d0ea58f8fc6",
+      "bytes": 128044,
+      "frames": 64000,
+      "sample_rate": 16000,
+      "channels": 1,
+      "transform": "Converted to mono PCM16 WAV at 16 kHz",
+      "segment_start_seconds": 0
+    },
+    "f75082ad4fb750dd3f12bbcf": {
+      "dataset": "NSynth",
+      "source_url": "https://magenta.tensorflow.org/datasets/nsynth",
+      "source_id": "vocal_synthetic_013-066-127",
+      "license": "CC-BY-4.0",
+      "attribution": "Google Magenta; Jesse Engel et al.",
+      "source_split": "source note; original split not asserted",
+      "sha256": "f75082ad4fb750dd3f12bbcf64c9367953446df2ab22cf975c10449d4e54f191",
+      "bytes": 128044,
+      "frames": 64000,
+      "sample_rate": 16000,
+      "channels": 1,
+      "transform": "Converted to mono PCM16 WAV at 16 kHz",
+      "segment_start_seconds": 0
+    },
+    "95874f7e2aa26bfa7953f886": {
+      "dataset": "NSynth",
+      "source_url": "https://magenta.tensorflow.org/datasets/nsynth",
+      "source_id": "organ_electronic_107-048-025",
+      "license": "CC-BY-4.0",
+      "attribution": "Google Magenta; Jesse Engel et al.",
+      "source_split": "source note; original split not asserted",
+      "sha256": "95874f7e2aa26bfa7953f8860bfff4194aa79b12ea5e46e685bab83c38fb5449",
+      "bytes": 128044,
+      "frames": 64000,
+      "sample_rate": 16000,
+      "channels": 1,
+      "transform": "Converted to mono PCM16 WAV at 16 kHz",
+      "segment_start_seconds": 0
+    },
+    "1a0556e3faf5adb6cb6eb033": {
+      "dataset": "NSynth",
+      "source_url": "https://magenta.tensorflow.org/datasets/nsynth",
+      "source_id": "guitar_acoustic_027-048-127",
+      "license": "CC-BY-4.0",
+      "attribution": "Google Magenta; Jesse Engel et al.",
+      "source_split": "source note; original split not asserted",
+      "sha256": "1a0556e3faf5adb6cb6eb03327ba51cb373cdae9770467928eabe1b04eba2e9a",
+      "bytes": 128044,
+      "frames": 64000,
+      "sample_rate": 16000,
+      "channels": 1,
+      "transform": "Converted to mono PCM16 WAV at 16 kHz",
+      "segment_start_seconds": 0
+    }
+  },
+  "publisher_audio_setup": null
+}
