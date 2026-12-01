@@ -15,6 +15,7 @@ Qwen-Audio-Jev 将音频、自然语言问题和明确的答案空间转化为�
 [download, prepare, infer and evaluate](benchmark/README.md) →
 [prepare your own data and fine-tune](finetune/README.md).
 For a step-by-step walkthrough, see the [workflow guide](docs/agent-guide.md).
+[Calling Examples](examples/CALLING_EXAMPLES.md).
 
 <a href="https://qwenaudio.github.io/qwen-audio-jev/#demos">
   <img src="docs/assets/decision-demo.gif" alt="四类任务操作演示：选择任务类型，逐步填写提示词及答案规范，添加音频，查看 Choice、Noul、Score 和 Streaming decisions 的结构化输出。" width="960" />

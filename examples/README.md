@@ -20,6 +20,7 @@ JEV_RUN_DIR=$(mktemp -d "$PWD/runs/examples.XXXXXX")
 - [Streaming](#streaming-qwen-audio-31-jev-tiny): Qwen-Audio-3.1-Jev-Tiny.
 - [Task-by-task demos](TASKS.md): 31 task templates, including the official page's use cases.
 - [Audio sources and attribution](AUDIO_ATTRIBUTION.md).
+- [Calling Examples](CALLING_EXAMPLES.md): copy-ready Choice, Noul, Score and Streaming patterns.
 
 ## Bundled Audio
 
@@ -172,6 +173,7 @@ model = JevForAudioDecision.from_pretrained(
 session = JevStreamingSession(
     model, processor, task="noul",
     question="Is human speech active now?", question_id="vad",
+    criteria={"true": "Human speech is active now.", "false": "No human speech is active now."},
 )
 
 with sf.SoundFile("examples/audios/noul-reference.wav") as audio:

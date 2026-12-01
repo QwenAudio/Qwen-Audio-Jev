@@ -19,6 +19,7 @@ answer generation or free-text answer parsing.
 [download, prepare, infer and evaluate](benchmark/README.md) →
 [prepare your own data and fine-tune](finetune/README.md).
 For a step-by-step walkthrough, see the [workflow guide](docs/agent-guide.md).
+[Calling Examples](examples/CALLING_EXAMPLES.md).
 
 <a href="https://qwenaudio.github.io/qwen-audio-jev/#demos">
   <img src="docs/assets/decision-demo.gif" alt="Four-task walkthrough: select Choice, Noul, Score, or Streaming decisions; type a prompt and answer criteria; add audio; inspect candidate probabilities, a proposition probability, a rating, or continuous decisions." width="960" />

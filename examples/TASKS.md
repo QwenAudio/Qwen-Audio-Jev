@@ -6,6 +6,7 @@ attribution and licenses. Intelligibility audio requires a publisher download
 and verified local import. The examples are separate from formal benchmark runs.
 
 Complete the [Quick Start](../README.md#quick-start) and run commands from the repository root.
+For copy-ready question/criteria patterns, see [Calling Examples](CALLING_EXAMPLES.md).
 
 ## Run a demo
 
@@ -76,6 +77,10 @@ format conversion, inference, metrics and result status. See the
 
 ## Noul
 
+For custom calls, use fixed `true`/`false` protocol keys with descriptions in
+the question's language. The output is the probability of the `true` proposition;
+see the [Noul calling pattern](CALLING_EXAMPLES.md#noul).
+
 | Task and five examples | Task ID | Benchmark | Audio |
 | --- | --- | --- | --- |
 | [Speaker verification](tasks/speaker_verification/README.md) | `speaker_verification` | [VoxCeleb1-O](../benchmark/speaker_verification/VoxCeleb1-O/README.md) | Bundled public clips |
@@ -125,11 +130,11 @@ CUDA_VISIBLE_DEVICES=0 python finetune/train.py --data my-data/train.jsonl \
   --checkpoint "$JEV_CHECKPOINT" --output runs/my-task-sft --trainable heads
 ```
 
-## Agent index
+## Reference index
 
 - [Task catalog](tasks/catalog.json): machine-readable requests and audio availability.
 - `tasks/<task>/samples.jsonl`: five labelled records; `demo.json`: one inference request.
 - [Audio manifest](audio_manifest.json) and task `audio_sources.json`: public identity, licenses and hashes.
 - [Inference API](README.md) and [protocol](../docs/input-output.md).
-- [Agent workflow](../docs/agent-guide.md).
+- [Workflow guide](../docs/agent-guide.md).
 - [Audio attribution and source terms](AUDIO_ATTRIBUTION.md).

@@ -35,6 +35,7 @@ an output scale mapping.
 qwen-audio-jev --variant qwen-audio-3.1-jev-tiny --checkpoint /path/to/stream-trained-tiny-hf \
   --streaming --task noul --question-id vad \
   --question 'Is human speech active now?' --audio /path/to/audio.wav \
+  --criteria '{"true":"Human speech is active now.","false":"No human speech is active now."}' \
   --pad-final-chunk --output /path/to/new-stream-results.json
 ```
 
@@ -58,6 +59,7 @@ from qwen_audio_jev import JevModel
 
 result = JevModel('/path/to/stream-trained-tiny-hf', variant='qwen-audio-3.1-jev-tiny').predict(
     audio='/path/to/audio.wav', task='noul', question='Is human speech active now?',
+    criteria={'true': 'Human speech is active now.', 'false': 'No human speech is active now.'},
     streaming=True, pad_final_chunk=True,
 )
 for step in result['steps']:
@@ -84,8 +86,10 @@ processor = JevProcessor.from_pretrained(checkpoint, max_length=2048)
 model = JevForAudioDecision.from_pretrained(
     checkpoint, dtype=torch.bfloat16, device_map={'': 'cuda:0'}, local_files_only=True,
 )
-session = JevStreamingSession(model, processor, task='noul',
-                              question='Is human speech active now?', question_id='vad')
+session = JevStreamingSession(
+    model, processor, task='noul', question='Is human speech active now?', question_id='vad',
+    criteria={'true': 'Human speech is active now.', 'false': 'No human speech is active now.'},
+)
 for samples in incoming_mono_16khz_chunks:
     # One-dimensional float waveform at 16 kHz; arbitrary packet sizes.
     for result in session.push(samples):
