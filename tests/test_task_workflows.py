@@ -19,6 +19,13 @@ import test_hf as hf_fixture
 
 
 class TaskDataTests(unittest.TestCase):
+    def test_finetune_cli_uses_package_training_helpers(self):
+        from finetune import train
+        from qwen_audio_jev import training
+
+        self.assertIs(train.decision_states, training.decision_states)
+        self.assertIs(train.supervised_loss, training.supervised_loss)
+
     def test_all_tasks_have_five_valid_examples_and_verified_audio(self):
         catalog=json.loads((ROOT/'examples/tasks/catalog.json').read_text())
         assets=json.loads((ROOT/'examples/audio_manifest.json').read_text())['audio']
