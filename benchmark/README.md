@@ -2,7 +2,7 @@
 
 Recipes are organized as `task / benchmark`. Each directory documents source
 acquisition, format conversion, inference, evaluation, protocol differences and
-the status of its `results.json`. Choose a task in
+evaluation status. Choose a task in
 [examples/TASKS.md](../examples/TASKS.md).
 
 The benchmark runner loads a Hugging Face model and writes predictions keyed by
@@ -81,8 +81,8 @@ Single-class binary sets have null AUC/EER, and constant rating arrays have null
 correlations. Select thresholds on independent validation data and fix them
 before test evaluation.
 
-New recipes initially mark `results.json` as **NOT_RUN**.
+No new measured results are included with these recipes. Run inference and
+evaluation to generate metrics for the checkpoint and data you select.
 [Previously reported metrics](../docs/benchmarks.md) remain historical
 references. Five tutorial records demonstrate the format and cannot establish
-full benchmark performance. These commands run locally and do not provision
-compute or resume existing training/evaluation tasks.
+full benchmark performance.

@@ -1,8 +1,0 @@
-{
-  "status": "NOT_RUN",
-  "task_id": "speaker_age",
-  "benchmark": "Samromur-Age",
-  "historical_reference": "docs/benchmarks.md",
-  "fresh_metrics": null,
-  "note": "No formal benchmark inference was launched by this repository update."
-}

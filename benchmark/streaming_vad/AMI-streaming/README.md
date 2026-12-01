@@ -39,7 +39,8 @@ checkpoint provenance with each completed run; see [the workflow](../../README.m
 
 ## Results
 
-[results.json](results.json) currently records **NOT_RUN**. Historical reported
+No measured result is included for this recipe. Run the inference and
+evaluation commands above to generate metrics for your checkpoint. Previously reported
 metrics in [docs/benchmarks.md](../../../docs/benchmarks.md) are separate reference
 measurements. New metrics depend on the exact split, prompts and checkpoint.
 
