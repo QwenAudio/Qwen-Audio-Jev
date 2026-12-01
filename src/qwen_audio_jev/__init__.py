@@ -1,8 +1,9 @@
 """Inference-only tools for Qwen-Audio-Jev. Importing this package needs no CUDA."""
 
 from .hf_runner import JevModel
+from .vllm_runner import JevVLLMModel
 
-__all__ = ["JevModel", "JevConfig", "JevForAudioDecision", "JevProcessor", "JevStreamingSession"]
+__all__ = ["JevModel", "JevVLLMModel", "JevConfig", "JevForAudioDecision", "JevProcessor", "JevStreamingSession"]
 __version__ = "0.1.0"
 
 

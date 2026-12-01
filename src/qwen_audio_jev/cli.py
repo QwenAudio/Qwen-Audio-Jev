@@ -9,15 +9,19 @@ import sys
 from .protocol import normalize_request
 from .hf_runner import JevModel
 from .variants import VARIANTS, normalize_variant
+from .vllm_runner import JevVLLMModel
 
 
 def parser():
     result = argparse.ArgumentParser(
         description="Qwen-Audio-Jev audio decisions: Choice / Noul / Score.",
-        epilog="Batch mode reloads the model for each request; it is not a resident inference server.")
+        epilog="HF batches reload the model per request. vLLM batches share a resident pooling engine.")
     source = result.add_mutually_exclusive_group()
     source.add_argument("--input", type=Path, help="One simple request JSON; audio paths are relative to this file")
-    source.add_argument("--batch", type=Path, help="JSONL requests, executed sequentially; requires --output")
+    source.add_argument("--batch", type=Path, help="JSONL requests; requires --output")
+    result.add_argument("--backend", choices=["hf", "vllm"], default="hf", help="Inference backend (default: hf)")
+    result.add_argument("--gpu-memory-utilization", type=float,
+                        help="Fraction of GPU memory available to the vLLM engine (0 < value <= 1)")
     result.add_argument("--task", choices=["choice", "noul", "score"])
     result.add_argument("--question", help="Natural-language question; refer to audio_0/audio_1 when necessary")
     result.add_argument("--criteria", "--range", dest="criteria", help="JSON options/ordered levels; Noul defaults to [0,1]")
@@ -119,21 +123,37 @@ def main(argv=None):
         if args.batch and args.output is None:
             raise ValueError("--batch requires --output with a new JSONL filename")
         mode = _mode(args)
-        model = JevModel(args.checkpoint, variant=args.variant, work_dir=args.work_dir,
-                         gpus=args.gpus, seq_length=args.seq_length)
+        use_vllm = args.backend == "vllm" and mode == "infer"
+        if args.backend == "vllm" and mode not in ("infer", "validate-only"):
+            raise ValueError("The vLLM backend supports inference and --validate-only")
+        if use_vllm and args.work_dir is not None:
+            raise ValueError("--work-dir selects the HF worker directory; use --output with vLLM")
+        engine_args = {}
+        if args.gpu_memory_utilization is not None:
+            if args.backend != "vllm" or not 0 < args.gpu_memory_utilization <= 1:
+                raise ValueError("--gpu-memory-utilization requires --backend vllm and a value in (0, 1]")
+            engine_args["gpu_memory_utilization"] = args.gpu_memory_utilization
+        if use_vllm:
+            model = JevVLLMModel(args.checkpoint, variant=args.variant, seq_length=args.seq_length, **engine_args)
+        else:
+            model = JevModel(args.checkpoint, variant=args.variant, work_dir=args.work_dir,
+                             gpus=args.gpus, seq_length=args.seq_length)
         output = _ensure_new_output(args.output, model.checkpoint)
         if args.batch:
             requests = load_batch(args.batch)
-            # Catch missing weights/runtime before creating even an empty output.
-            model.preflight(mode)
+            if use_vllm:
+                results = iter(model.infer_batch([request for _, request in requests]))
+            else:
+                # Catch missing weights/runtime before creating even an empty output.
+                model.preflight(mode)
+                print("Sequential batch: each model request starts a worker and reloads the checkpoint. "
+                      "On failure, completed records remain in the output; existing output is never overwritten.",
+                      file=sys.stderr)
             output.parent.mkdir(parents=True, exist_ok=True)
-            print("Sequential batch: each model request starts a worker and reloads the checkpoint. "
-                  "On failure, completed records remain in the output; existing output is never overwritten.",
-                  file=sys.stderr)
             with output.open("x", encoding="utf-8") as stream:
                 for number, request in requests:
                     try:
-                        response = model.run_request(request, mode=mode)
+                        response = next(results) if use_vllm else model.run_request(request, mode=mode)
                     except Exception as error:
                         raise RuntimeError(f"Batch line {number} "
                                            f"(question_id={request['question_id']!r}): {error}. "
@@ -169,7 +189,7 @@ def main(argv=None):
                 except json.JSONDecodeError as error:
                     raise ValueError("--score-values must be valid JSON") from error
             request = normalize_request(data)
-        result = model.run_request(request, mode=mode)
+        result = model.infer(request) if use_vllm else model.run_request(request, mode=mode)
         if output is not None:
             _write_result(output, result)
         print(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False))

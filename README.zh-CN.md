@@ -47,6 +47,9 @@ Qwen-Audio-Jev 由音频编码器、音频到语言的适配器、语言骨干�
 
 支持 Hugging Face safetensors 检查点和单 GPU 推理。
 
+如需在一个 GPU 进程中复用权重并合批处理多个请求，请参阅
+[FunASR vLLM 安装指南和推理示例](docs/vllm.md)。
+
 | 接口 | 任务范围 | 使用示例 |
 | --- | --- | --- |
 | Choice | 音频问答、语音语义理解，以及意图、方言、场景、乐器、非语音声音、情绪、指令、语种、说话人性别和年龄分类 | [Choice 任务示例](examples/TASKS.md#choice) |
