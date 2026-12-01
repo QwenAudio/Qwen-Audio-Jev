@@ -20,6 +20,8 @@ def parser():
     source.add_argument("--input", type=Path, help="One simple request JSON; audio paths are relative to this file")
     source.add_argument("--batch", type=Path, help="JSONL requests; requires --output")
     result.add_argument("--backend", choices=["hf", "vllm"], default="hf", help="Inference backend (default: hf)")
+    result.add_argument("--vllm-precision", choices=["reference", "native"],
+                        help="Use release-compatible arithmetic (default) or optimized vLLM kernels")
     result.add_argument("--gpu-memory-utilization", type=float,
                         help="Fraction of GPU memory available to the vLLM engine (0 < value <= 1)")
     result.add_argument("--task", choices=["choice", "noul", "score"])
@@ -129,6 +131,10 @@ def main(argv=None):
         if use_vllm and args.work_dir is not None:
             raise ValueError("--work-dir selects the HF worker directory; use --output with vLLM")
         engine_args = {}
+        if args.vllm_precision is not None:
+            if args.backend != "vllm":
+                raise ValueError("--vllm-precision requires --backend vllm")
+            engine_args["jev_precision"] = args.vllm_precision
         if args.gpu_memory_utilization is not None:
             if args.backend != "vllm" or not 0 < args.gpu_memory_utilization <= 1:
                 raise ValueError("--gpu-memory-utilization requires --backend vllm and a value in (0, 1]")

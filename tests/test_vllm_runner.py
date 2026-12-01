@@ -59,7 +59,7 @@ class VLLMRunnerTests(unittest.TestCase):
             self.assertEqual([r["question_id"] for r in records], [r["question_id"] for r in requests])
             self.assertEqual([r["response"] for r in records], results)
 
-    def test_cli_forwards_the_engine_memory_fraction(self):
+    def test_cli_forwards_engine_memory_and_precision(self):
         from contextlib import redirect_stdout
         from io import StringIO
         from qwen_audio_jev.cli import main
@@ -67,10 +67,11 @@ class VLLMRunnerTests(unittest.TestCase):
         with patch("qwen_audio_jev.cli.JevVLLMModel") as runner, redirect_stdout(StringIO()):
             runner.return_value.checkpoint = "/local/jev"
             runner.return_value.infer.return_value = {"answers": {}}
-            rc = main(["--backend", "vllm", "--gpu-memory-utilization", "0.88",
+            rc = main(["--backend", "vllm", "--gpu-memory-utilization", "0.88", "--vllm-precision", "native",
                        "--input", str(EXAMPLES / "choice.json")])
         self.assertEqual(rc, 0)
-        runner.assert_called_once_with(None, variant=None, seq_length=2048, gpu_memory_utilization=0.88)
+        runner.assert_called_once_with(None, variant=None, seq_length=2048, gpu_memory_utilization=0.88,
+                                       jev_precision="native")
 
     def test_batch_and_single_call_share_the_funasr_engine(self):
         import types

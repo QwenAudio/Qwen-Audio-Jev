@@ -6,7 +6,7 @@ Install this checkout and a FunASR checkout that includes the Jev branch in `fun
 
 ```sh
 python -m pip install "vllm==0.19.1" "transformers==5.5.4" openai-whisper
-python -m pip install "funasr @ git+https://github.com/modelscope/FunASR.git@5421382a6dc96842dc1d887c71f16cc9df1c9917"
+python -m pip install "funasr @ git+https://github.com/modelscope/FunASR.git@bc715fb9aa291dc33216f7d4b90f9ae688828ce3"
 python -m pip install -e /path/to/Qwen-Audio-Jev
 qwen-audio-jev --backend vllm --input examples/choice.json
 qwen-audio-jev --backend vllm --batch examples/batch.jsonl --output decisions.jsonl
@@ -61,4 +61,20 @@ qwen-audio-jev --backend vllm --gpu-memory-utilization 0.88 --batch examples/bat
 
 In Python, use `JevVLLMModel(os.environ["JEV_CHECKPOINT"], gpu_memory_utilization=0.88, max_num_seqs=2)`.
 
-Across nine official requests and 126 decision positions, the class, binary decision, or most probable score level agreed with the Hugging Face reference throughout. Probabilities, raw logits and expected scores can differ. For the base score example, the reference expected index was 3.61118 and the split engine returned 3.85534. With the three-line CLI batch and default worker scheduling, the same base score index was 3.81954. Separate base engine runs can produce different probability values even with the same requested settings. The verification covered file-based requests, including the Tiny 160 ms format.
+The default `reference` precision mode uses the released model’s accumulation
+and rounding order inside the vLLM worker. Requests can share a scheduled
+batch. Each text prefix is evaluated in full, with its own attention and expert
+reductions. If your CUDA environment forces TF32 via
+`TORCH_ALLOW_TF32_CUBLAS_OVERRIDE=1`, unset that variable before starting
+Python.
+
+Across the nine published requests, single-request and two-request batches
+each matched the release reference at all 126 decision positions. The complete
+decoder inputs, BF16 decision hidden states, three raw logit tensors and final
+JSON responses matched exactly on the tested L20Z. The full model returned
+3.61118 for the expected index in the score example.
+
+For optimized vLLM attention and fused expert kernels, pass
+`--vllm-precision native` on the CLI or `jev_precision="native"` in the SDK.
+This mode shares the reference mode’s checkpoint cache and input format.
+Its raw logits, probabilities and expected scores can vary with batch formation.
