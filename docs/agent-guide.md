@@ -1,4 +1,4 @@
-# Agent task workflow
+# Task workflow
 
 Start with `examples/tasks/catalog.json`: keys are application task IDs, while
 `request.task` selects Choice, Noul or Score. Each entry's `samples` points to
