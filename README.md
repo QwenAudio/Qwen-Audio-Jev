@@ -67,6 +67,9 @@ a Choice, Noul, or Score result. Both variants omit the AR text output head.
 
 Supports Hugging Face safetensors checkpoints and single-GPU inference.
 
+For resident inference and batched requests on one GPU, see the
+[FunASR vLLM installation and examples](docs/vllm.md).
+
 | Interface | Task coverage | Usage demos |
 | --- | --- | --- |
 | Choice | Audio QA and spoken-language understanding; intent, dialect, scene, instrument, non-speech sound, emotion, command, language, speaker gender, and age classification | [Choice task demos](examples/TASKS.md#choice) |
