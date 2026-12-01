@@ -6,7 +6,7 @@ Install this checkout and a FunASR checkout that includes the Jev branch in `fun
 
 ```sh
 python -m pip install "vllm==0.19.1" "transformers==5.5.4" openai-whisper
-python -m pip install "funasr @ git+https://github.com/modelscope/FunASR.git@7a2a725692f10d1a36d383fcb4f46a3bfe75f9f4"
+python -m pip install "funasr @ git+https://github.com/modelscope/FunASR.git@5421382a6dc96842dc1d887c71f16cc9df1c9917"
 python -m pip install -e /path/to/Qwen-Audio-Jev
 qwen-audio-jev --backend vllm --input examples/choice.json
 qwen-audio-jev --backend vllm --batch examples/batch.jsonl --output decisions.jsonl
