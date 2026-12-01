@@ -5,6 +5,10 @@ acquisition, format conversion, inference, evaluation, protocol differences and
 the status of its `results.json`. Choose a task in
 [examples/TASKS.md](../examples/TASKS.md).
 
+The benchmark runner loads a Hugging Face model and writes predictions keyed by
+benchmark record ID for the evaluator. To try a task sample with the FunASR vLLM
+backend, use the [task demo instructions](../examples/TASKS.md#run-a-demo).
+
 ## Start with language identification
 
 Install the HF environment described in the root README and set

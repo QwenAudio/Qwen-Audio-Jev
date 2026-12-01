@@ -47,7 +47,8 @@ introduce the three interfaces and the Python API.
 ### Command line
 
 Each JSON file contains one question, its criteria, and one or two audio paths.
-Run the bundled Choice, Noul, and Score examples:
+The commands below use Hugging Face. In the [FunASR vLLM environment](../docs/vllm.md#installation),
+add `--backend vllm` to run the same Choice, Noul, and Score requests.
 
 ```bash
 # Choice: classify an instrument.
@@ -79,14 +80,23 @@ qwen-audio-jev --task noul \
 
 ### Batch requests
 
-Use one request per JSONL line. Batch execution is sequential and reloads the
-model for each request.
+Use one request per JSONL line. The default Hugging Face CLI starts a worker
+for each request. In the [vLLM environment](../docs/vllm.md#installation),
+all requests in one invocation share a resident FunASR engine. Both backends
+return one record per input line in the original order.
 
 ```bash
+# Hugging Face
 qwen-audio-jev --batch examples/batch.jsonl --output "$JEV_RUN_DIR/batch.jsonl"
+
+# FunASR vLLM
+qwen-audio-jev --backend vllm --batch examples/batch.jsonl --output "$JEV_RUN_DIR/batch-vllm.jsonl"
 ```
 
 ### Python
+
+For a resident FunASR engine, create one `JevVLLMModel` and use `infer()` for
+one request or `infer_batch()` for an ordered list. See the [vLLM SDK example](../docs/vllm.md#python-sdk).
 
 `JevModel()` reads `JEV_CHECKPOINT`. You can also pass
 `checkpoint="/path/to/jev-hf"` explicitly.
@@ -138,6 +148,9 @@ otherwise it raises an error. File inference evaluates all causal decision
 positions together and does not simulate audio arrival latency.
 
 ### Waveform packets in Python
+
+Use the Hugging Face environment for the `JevStreamingSession` packet API.
+The [vLLM streaming example](../docs/streaming.md#decode-an-audio-file) takes a complete audio file.
 
 This example feeds a bundled mono 16 kHz WAV in packets. For microphone or
 network input, replace `audio.blocks(...)` with your incoming waveform iterator.

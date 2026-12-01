@@ -1,35 +1,75 @@
 # FunASR vLLM inference
 
-The Jev CLI and Python SDK use the engine in [the FunASR Jev integration](https://github.com/modelscope/FunASR/pull/3989). FunASR loads the audio encoder, adaptor and decision heads from the official checkpoint and runs the Qwen3.5 text backbone through vLLM. Several requests can share one engine.
+The Jev CLI and Python SDK share FunASR’s `AutoModelVLLM` engine. FunASR loads
+the audio encoder, adaptor and three decision heads from the official checkpoint.
+vLLM runs the Qwen3.5 text backbone. Both variants support Choice, Noul and Score
+on complete audio. Tiny also returns one decision per 160 ms step in a file.
 
-Install this checkout and a FunASR checkout that includes the Jev branch in `funasr.auto.auto_model_vllm.AutoModelVLLM`. The split integration targets vLLM 0.19.1 and PyTorch 2.10.0. Install the matching Transformers and audio dependencies shown below. Keep FFmpeg on your path and select a single CUDA GPU. Set `JEV_CHECKPOINT` to the complete, local Tiny or base checkpoint.
+## Installation
+
+Use Linux with one BF16-capable NVIDIA GPU, a compatible CUDA driver and FFmpeg
+on `PATH`. From the root of the Qwen-Audio-Jev checkout, create a separate
+Python 3.12 environment for the tested vLLM and Transformers versions. The
+FunASR pin below contains the Jev engine on `main`.
 
 ```sh
-python -m pip install "vllm==0.19.1" "transformers==5.5.4" openai-whisper
-python -m pip install "funasr @ git+https://github.com/modelscope/FunASR.git@bc715fb9aa291dc33216f7d4b90f9ae688828ce3"
-python -m pip install -e /path/to/Qwen-Audio-Jev
+python3.12 -m venv .venv-vllm
+. .venv-vllm/bin/activate
+python -m pip install "vllm==0.19.1" "torch==2.10.0" "torchaudio==2.10.0" \
+  "transformers==5.5.4" openai-whisper \
+  "funasr @ git+https://github.com/modelscope/FunASR.git@bc715fb9aa291dc33216f7d4b90f9ae688828ce3" -e .
+```
+
+Download a complete [Tiny or base checkpoint](huggingface.md#weight-downloads).
+The first run prepares a reusable text-backbone cache. Allow about 1.4 GiB of
+additional space for Tiny or 63.6 GiB for the base model. By default this cache is under
+`$XDG_CACHE_HOME/funasr/jev-backbone` or `~/.cache/funasr/jev-backbone`.
+The SDK accepts `backbone_cache_dir` to select a directory outside the checkpoint.
+
+## Command line
+
+Set the checkpoint path and visible GPU. These examples use Tiny. For the base
+model, see the [tested memory settings](#validation-on-one-gpu).
+
+```sh
+export CUDA_VISIBLE_DEVICES=0
+export JEV_CHECKPOINT=/path/to/Qwen-Audio-3.1-Jev-Tiny
 qwen-audio-jev --backend vllm --input examples/choice.json
 qwen-audio-jev --backend vllm --batch examples/batch.jsonl --output decisions.jsonl
 ```
 
-From the root of this repository, the same request can be passed to the SDK or directly to FunASR.
+The JSONL command loads the engine once for the batch. Choose a new output path
+for each run. For per-step decisions on a file, see the
+[Tiny streaming example](streaming.md#decode-an-audio-file).
+
+## Python SDK
+
+Keep one `JevVLLMModel` for successive calls. `infer()` returns one decision and
+`infer_batch()` returns decisions in input order. `base_dir` resolves relative
+audio paths in the request objects.
 
 ```python
 import json
-import os
 from pathlib import Path
 
 from qwen_audio_jev import JevVLLMModel
 
 if __name__ == "__main__":
     examples = Path("examples")
-    request = json.loads((examples / "choice.json").read_text())
-    model = JevVLLMModel(os.environ["JEV_CHECKPOINT"])
-    response = model.infer(request, base_dir=examples)
-    print(response["answers"][request["question_id"]])
+    choice = json.loads((examples / "choice.json").read_text())
+    model = JevVLLMModel()  # reads JEV_CHECKPOINT
+    decision = model.infer(choice, base_dir=examples)
+    print(decision["answers"][choice["question_id"]])
+
+    requests = [json.loads((examples / name).read_text()) for name in ("noul.json", "score.json")]
+    decisions = model.infer_batch(requests, base_dir=examples)
+    for request, decision in zip(requests, decisions):
+        print(decision["answers"][request["question_id"]])
 ```
 
-For the FunASR entry point, pass the same local checkpoint to `AutoModelVLLM`. The optional `jev_base_dir` resolves relative audio paths. FunASR returns one record per request containing its key and the official decision response.
+## FunASR Python API
+
+For the FunASR entry point, pass the same local checkpoint to `AutoModelVLLM`. The optional `jev_base_dir` resolves relative audio paths. FunASR returns one record per request containing its key and the official decision response. See the [FunASR Jev example](https://github.com/modelscope/FunASR/blob/bc715fb9aa291dc33216f7d4b90f9ae688828ce3/examples/qwen_audio_jev/README.md) for the engine configuration.
 
 ```python
 import json
@@ -46,12 +86,13 @@ if __name__ == "__main__":
     print(rows[0]["decision"]["answers"][request["question_id"]])
 ```
 
-Choice, Noul and Score use the released Jev decision heads. The Tiny streaming-file format produces one decision per 160 ms chunk. See the [official examples](../examples/README.md) for request fields, supported variants and handling of the last chunk.
-
-
 ## Validation on one GPU
 
-On a single L20Z with 81,559 MiB of device memory, the FunASR split engine ran the official Tiny and base examples with `max_model_len=2048` and `max_num_seqs=2`. The vLLM GPU memory fractions were 0.30 for Tiny and 0.88 for the base model. The prepared base text weights use 63.61 GiB of additional cache space.
+On a single L20Z with 81,559 MiB of device memory, the FunASR engine ran the
+official examples with `max_model_len=2048` and `max_num_seqs=2`. The GPU
+memory fractions were 0.30 for Tiny and 0.88 for base. The tested checkpoint
+revisions are [Tiny `63057b7`](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny/tree/63057b786f90c0faf5a98ffaa285e05c9bb76a5d)
+and [base `b75807f`](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev/tree/b75807fcec42050ab711902df7d75e9ecf4c0f95).
 
 For the base checkpoint, select it via `JEV_CHECKPOINT` and allow the engine to use the tested GPU memory fraction.
 

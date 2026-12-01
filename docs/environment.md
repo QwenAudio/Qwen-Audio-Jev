@@ -1,16 +1,15 @@
-# HF Runtime and Model Weights
+# Inference Environments and Model Weights
 
-Inference uses one process and one GPU with a complete Jev checkpoint in the
-Hugging Face safetensors format.
+Both backends read the same complete local Hugging Face checkpoint and use one
+visible BF16-capable CUDA GPU. Choose an environment for the backend you intend to run.
 
-| Component | Requirement |
-| --- | --- |
-| Operating system | Linux. The reference environment uses x86_64. |
-| Python | 3.10–3.12. The GPU reference environment uses 3.12. |
-| PyTorch and TorchAudio | Matching CUDA builds. Transformers requires PyTorch 2.4 or later. |
-| Transformers | 5.3.0 |
-| Model | A complete HF Jev checkpoint with its configuration, safetensors, tokenizer, mel filters, and decision heads. |
-| GPU | One visible CUDA GPU per inference process. |
+| Backend | GPU environment | Setup |
+| --- | --- | --- |
+| Hugging Face (CLI default) | Linux, Python 3.10–3.12, matching CUDA builds of PyTorch and TorchAudio, Transformers 5.3.0 | [HF dependency installation](dependencies.md) |
+| FunASR vLLM | Tested on Linux with Python 3.12, PyTorch and TorchAudio 2.10.0, vLLM 0.19.1 and Transformers 5.5.4 | [vLLM installation and cache](vllm.md#installation) |
+
+The HF reference environment used x86_64 Linux and Python 3.12. Transformers
+5.3.0 requires PyTorch 2.4 or later.
 
 ## BF16 Weight Sizes
 
@@ -36,8 +35,8 @@ See [HF Models and Loading](huggingface.md) for the Qwen-Audio-3.1-Jev and Qwen-
 links and checkpoint layout. Prepare the complete checkpoint directory
 for your chosen variant before running inference.
 
-Install PyTorch as described in [Dependency Installation](dependencies.md), then
-run `scripts/setup_hf.py`. Keep the source checkout and install it in editable
-mode. The audio frontend uses the bundled FunASR source and reads the tokenizer
-and mel filters from the HF checkpoint. Start with a local WAV file. Compressed
+Keep the source checkout available to the installed SDK. The HF audio frontend
+uses the bundled FunASR source. The vLLM backend loads the installed FunASR
+engine and caches an extracted copy of the text backbone. Both use the tokenizer
+and mel filters from the checkpoint. Start with a local WAV file. Compressed
 audio formats require FFmpeg. Keep private audio and requests out of source control.

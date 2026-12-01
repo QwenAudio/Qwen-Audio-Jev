@@ -178,6 +178,9 @@ Each nonempty input line is one request. Each output record contains the
 original line number, question ID, and response. All requests in a batch use
 the same checkpoint, runtime, GPU, and sequence length.
 
-The CLI validates the full batch before inference, then processes requests
-sequentially and reloads the model for each one. Choose a new output path for
-each run. A partial output file contains the completed responses.
+The CLI validates all input lines before inference. The default Hugging Face
+backend processes requests sequentially and writes each completed response.
+With `--backend vllm`, one FunASR engine processes the requests in batches.
+The CLI opens the output after batch inference returns and writes the responses
+in input order. Choose a new output path for each run. See the
+[batch commands for both backends](../examples/README.md#batch-requests).

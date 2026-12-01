@@ -13,7 +13,7 @@ or a rating in one question-conditioned forward pass, without autoregressive
 answer generation or free-text answer parsing.
 
 [Model Weights](docs/huggingface.md#weight-downloads) ·
-[Task Demos](examples/TASKS.md) · [Roadmap](#roadmap) · [Citation](#citation)
+[FunASR vLLM inference](docs/vllm.md) · [Task Demos](examples/TASKS.md) · [Roadmap](#roadmap) · [Citation](#citation)
 
 **Learn by task:** [31 tasks × 5 labelled audio examples](examples/TASKS.md) →
 [download, prepare, infer and evaluate](benchmark/README.md) →
@@ -72,9 +72,6 @@ a Choice, Noul, or Score result. Both variants omit the AR text output head.
 
 Supports Hugging Face safetensors checkpoints and single-GPU inference.
 
-For resident inference and batched requests on one GPU, see the
-[FunASR vLLM installation and examples](docs/vllm.md).
-
 | Interface | Task coverage | Usage demos |
 | --- | --- | --- |
 | Choice | Audio QA and spoken-language understanding; intent, dialect, scene, instrument, non-speech sound, emotion, command, language, speaker gender, and age classification | [Choice task demos](examples/TASKS.md#choice) |
@@ -106,7 +103,7 @@ quality, and streaming metrics and their scale definitions.
 
 ### 1. Choose a model
 
-Both models use the same repository, installation, and API.
+Both checkpoints support the default Hugging Face backend and FunASR vLLM.
 
 | Model | `--variant` | Non-streaming | Streaming |
 | --- | --- | --- | --- |
@@ -119,15 +116,19 @@ configuration, safetensors, tokenizer, and mel filters. See
 
 ### 2. Install
 
-Requirements: Linux, Python 3.10–3.12, and matching CUDA builds of PyTorch and
-TorchAudio. Install those first; the setup script installs Transformers 5.3.0
+```bash
+git clone https://github.com/QwenAudio/Qwen-Audio-Jev.git
+cd Qwen-Audio-Jev
+```
+
+For a resident engine that processes multiple requests on one GPU, follow the
+[FunASR vLLM installation](docs/vllm.md#installation) in a separate environment, then continue at step 3.
+
+For the default Hugging Face backend, start on Linux with Python 3.10–3.12 and matching
+CUDA builds of PyTorch and TorchAudio. The setup script installs Transformers 5.3.0
 and the audio dependencies, and prepares FFmpeg if needed.
 
 ```bash
-JEV_REPOSITORY_URL="https://github.com/QwenAudio/Qwen-Audio-Jev.git"
-git clone "$JEV_REPOSITORY_URL" Qwen-Audio-Jev
-cd Qwen-Audio-Jev
-
 python scripts/setup_hf.py --venv .venv
 source .venv/bin/activate
 ```
@@ -154,12 +155,17 @@ directory when repeating them; existing output files are never overwritten.
 
 ### 4. Run inference
 
-Run one request with the selected Qwen-Audio-3.1-Jev or Qwen-Audio-3.1-Jev-Tiny checkpoint:
+Run the bundled Choice request with the backend you installed.
 
 ```bash
+# Hugging Face
 qwen-audio-jev --input examples/choice.json --output "$JEV_RUN_DIR/choice.json"
+
+# FunASR vLLM
+qwen-audio-jev --backend vllm --input examples/choice.json --output "$JEV_RUN_DIR/choice-vllm.json"
 ```
 
+For the base checkpoint with vLLM, see the [tested GPU memory settings](docs/vllm.md#validation-on-one-gpu).
 For additional inference patterns, see [batch requests](examples/README.md#batch-requests),
 the [Python API](examples/README.md#python), and
 [waveform-packet input](examples/README.md#waveform-packets-in-python).

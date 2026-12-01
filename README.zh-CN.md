@@ -9,7 +9,7 @@
 
 Qwen-Audio-Jev 将音频、自然语言问题和明确的答案空间转化为结构化决策。专用决策头在一次问题条件化的前向计算中，直接输出概率或评分，无需自回归生成答案或解析自由文本。
 
-[模型权重](docs/huggingface.md#weight-downloads) · [任务示例](examples/TASKS.md) · [后续计划](#后续计划) · [引用](#引用)
+[模型权重](docs/huggingface.md#weight-downloads) · [FunASR vLLM 推理](docs/vllm.md) · [任务示例](examples/TASKS.md) · [后续计划](#后续计划) · [引用](#引用)
 
 **Learn by task:** [31 tasks × 5 labelled audio examples](examples/TASKS.md) →
 [download, prepare, infer and evaluate](benchmark/README.md) →
@@ -52,9 +52,6 @@ Qwen-Audio-Jev 由音频编码器、音频到语言的适配器、语言骨干�
 
 支持 Hugging Face safetensors 检查点和单 GPU 推理。
 
-如需在一个 GPU 进程中复用权重并合批处理多个请求，请参阅
-[FunASR vLLM 安装指南和推理示例](docs/vllm.md)。
-
 | 接口 | 任务范围 | 使用示例 |
 | --- | --- | --- |
 | Choice | 音频问答、语音语义理解，以及意图、方言、场景、乐器、非语音声音、情绪、指令、语种、说话人性别和年龄分类 | [Choice 任务示例](examples/TASKS.md#choice) |
@@ -83,7 +80,7 @@ Qwen-Audio-Jev 由音频编码器、音频到语言的适配器、语言骨干�
 
 ### 1. 选择模型
 
-两种模型共用本仓库、安装流程和 API。
+两种检查点都支持默认的 Hugging Face 后端和 FunASR vLLM 后端。
 
 | 模型 | `--variant` | 非流式 | 流式 |
 | --- | --- | --- | --- |
@@ -94,12 +91,16 @@ Qwen-Audio-Jev 由音频编码器、音频到语言的适配器、语言骨干�
 
 ### 2. 安装
 
-要求 Linux、Python 3.10–3.12，以及与 CUDA 匹配的 PyTorch 和 TorchAudio。请先安装 PyTorch 和 TorchAudio；安装脚本会安装 Transformers 5.3.0 和音频依赖，并在需要时准备 FFmpeg。
-
 ```bash
 git clone https://github.com/QwenAudio/Qwen-Audio-Jev.git
 cd Qwen-Audio-Jev
+```
 
+如需在单张 GPU 上复用同一引擎处理多个请求，请在独立环境中按 [FunASR vLLM 安装步骤](docs/vllm.md#installation) 配置，然后继续第 3 步。
+
+使用默认 Hugging Face 后端时，请在 Linux 上准备 Python 3.10–3.12 和与 CUDA 匹配的 PyTorch、TorchAudio。以下脚本会安装 Transformers 5.3.0 和音频依赖，并在需要时准备 FFmpeg。
+
+```bash
 python scripts/setup_hf.py --venv .venv
 source .venv/bin/activate
 ```
@@ -122,12 +123,17 @@ JEV_RUN_DIR=$(mktemp -d "$PWD/runs/inference.XXXXXX")
 
 ### 4. 执行推理
 
-使用所选 Qwen-Audio-3.1-Jev 或 Qwen-Audio-3.1-Jev-Tiny 检查点执行一条请求：
+按已安装的后端选择一条命令，运行仓库自带的 Choice 请求。
 
 ```bash
+# Hugging Face
 qwen-audio-jev --input examples/choice.json --output "$JEV_RUN_DIR/choice.json"
+
+# FunASR vLLM
+qwen-audio-jev --backend vllm --input examples/choice.json --output "$JEV_RUN_DIR/choice-vllm.json"
 ```
 
+用 vLLM 运行完整版时，请参考[实测的 GPU 显存参数](docs/vllm.md#validation-on-one-gpu)。
 更多调用方式见[批量请求](examples/README.md#batch-requests)、[Python API](examples/README.md#python) 和[波形数据包输入](examples/README.md#waveform-packets-in-python)。
 
 [运行环境](docs/environment.md) · [HF 模型与加载](docs/huggingface.md) · [第三方声明](THIRD_PARTY_NOTICES.md)
