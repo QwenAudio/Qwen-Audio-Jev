@@ -129,6 +129,18 @@ benchmark inference/evaluation commands.
 | `adaptor` | Decision heads and audio adaptor | Adapt the alignment between audio and language representations. |
 | `all` | Entire model | Full-parameter example when one GPU has sufficient memory; Base is large. |
 
+External training loops can import the same differentiable forward and loss
+functions used by the CLI. For a normalized labelled example, pass the packed
+processor inputs and the row's target to the matching head:
+
+```python
+from qwen_audio_jev.training import decision_states, supervised_loss
+
+states = decision_states(model, inputs)
+logits = getattr(model.jev_decision_head, row["request"]["task"])(states)
+loss = supervised_loss(logits, row["request"], row["target"], row.get("supervision_mask"))
+```
+
 Training uses a separate differentiable forward path while preserving the public
 inference interface's gradient restrictions. The output is a complete HF model
 directory with tokenizer/frontend resources, training logs, optimizer state and
