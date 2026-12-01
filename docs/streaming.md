@@ -38,13 +38,20 @@ qwen-audio-jev --variant qwen-audio-3.1-jev-tiny --checkpoint /path/to/stream-tr
   --pad-final-chunk --output /path/to/new-stream-results.json
 ```
 
+In the [FunASR vLLM environment](vllm.md#installation), select the local Tiny
+checkpoint via `JEV_CHECKPOINT` and run the bundled VAD request from the repository root.
+
+```bash
+qwen-audio-jev --backend vllm --input examples/streaming_vad.json
+```
+
 JSON/JSONL requests may instead set `"streaming":true` and
 `"pad_final_chunk":true`. FFmpeg decodes the file to mono 16 kHz. Results
 include each step's `response`, `end_sample`, and `time_seconds`, plus
 `audio_samples` and `padded_samples` for the stream. A partial final chunk
 raises an error unless padding is explicitly enabled. The final timestamp
 refers to the real audio end and the padding count is recorded.
-`--check-inputs` checks tokenization, mel features, and query positions on CPU.
+In the Hugging Face environment, `--check-inputs` checks tokenization, mel features, and query positions on CPU.
 
 ```python
 from qwen_audio_jev import JevModel
@@ -65,6 +72,8 @@ which use different batch and sequence shapes. Check thresholds and score
 calibration with the same inference path used in your application.
 
 ## Receive Waveform Chunks with a Resident Model
+
+Use the Hugging Face environment for the `JevStreamingSession` packet API.
 
 ```python
 import torch

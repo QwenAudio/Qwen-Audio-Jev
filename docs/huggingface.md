@@ -14,6 +14,9 @@ for the three decision heads.
 | Qwen-Audio-3.1-Jev | [FunAudioLLM/Qwen-Audio-3.1-Jev](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev) |
 | Qwen-Audio-3.1-Jev-Tiny | [FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny) |
 
+The FunASR vLLM backend reads these same checkpoints. Download the complete
+directory for your chosen variant, then follow the [vLLM installation and examples](vllm.md).
+
 ### Checkpoint Directory
 
 Both variants use a complete HF Jev directory with `config.json`, tokenizer
@@ -73,7 +76,7 @@ tiny = JevModel(checkpoint="/path/to/jev-tiny-hf", variant="qwen-audio-3.1-jev-t
 tiny_result = tiny.infer(request, base_dir=path.parent)
 ```
 
-See [HF Runtime and Model Weights](environment.md) for BF16 weight sizes and
+See [Inference Environments and Model Weights](environment.md) for BF16 weight sizes and
 [Input and Output](input-output.md) for request fields.
 
 ## Using `from_pretrained()`

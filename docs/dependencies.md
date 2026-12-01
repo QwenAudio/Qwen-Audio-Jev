@@ -1,5 +1,9 @@
 # HF Dependency Installation
 
+This setup installs the default Hugging Face backend with Transformers 5.3.0.
+For `--backend vllm`, use the separate [FunASR vLLM installation](vllm.md#installation),
+which pins Transformers 5.5.4.
+
 Follow the [official PyTorch installation instructions](https://pytorch.org/get-started/locally/)
 to install matching PyTorch and TorchAudio builds compatible with your CUDA driver. Then run:
 

@@ -5,7 +5,7 @@ commands. Audio for 30 tasks is bundled from public sources with per-file
 attribution and licenses. Intelligibility audio requires a publisher download
 and verified local import. The examples are separate from formal benchmark runs.
 
-Complete the root README environment setup and run commands from the repository root.
+Complete the [Quick Start](../README.md#quick-start) and run commands from the repository root.
 
 ## Run a demo
 
@@ -20,6 +20,16 @@ Select `--sample 1..5`. Each task README links to its audio, `demo.json` and
 `samples.jsonl`. `--print-request` shows inputs; `--validate-only` checks their
 format and local files without running a model. Inference returns predictions
 from your selected checkpoint rather than the stored source labels.
+
+The task helper uses Hugging Face for inference. To run the same sample with
+FunASR vLLM, activate the [vLLM environment](../docs/vllm.md#installation) and
+export its request. The helper resolves the audio paths before printing the JSON.
+
+```bash
+JEV_DEMO_DIR=$(mktemp -d)
+python examples/task_demo.py --task language --sample 1 --print-request > "$JEV_DEMO_DIR/language.json"
+qwen-audio-jev --backend vllm --input "$JEV_DEMO_DIR/language.json"
+```
 
 For custom audio understanding, provide your question and candidates:
 
