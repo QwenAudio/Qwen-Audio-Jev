@@ -14,7 +14,7 @@ Qwen-Audio-Jev 将音频、自然语言问题和明确的答案空间转化为�
 **Learn by task:** [31 tasks × 5 labelled audio examples](examples/TASKS.md) →
 [download, prepare, infer and evaluate](benchmark/README.md) →
 [prepare your own data and fine-tune](finetune/README.md).
-For a step-by-step walkthrough, see the [workflow guide](docs/agent-guide.md).
+For a step-by-step walkthrough, see the [workflow guide](docs/workflow-guide.md).
 [Calling Examples](examples/CALLING_EXAMPLES.md).
 
 <a href="https://qwenaudio.github.io/qwen-audio-jev/#demos">

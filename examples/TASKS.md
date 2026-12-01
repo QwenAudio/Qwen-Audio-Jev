@@ -136,5 +136,5 @@ CUDA_VISIBLE_DEVICES=0 python finetune/train.py --data my-data/train.jsonl \
 - `tasks/<task>/samples.jsonl`: five labelled records; `demo.json`: one inference request.
 - [Audio manifest](audio_manifest.json) and task `audio_sources.json`: public identity, licenses and hashes.
 - [Inference API](README.md) and [protocol](../docs/input-output.md).
-- [Workflow guide](../docs/agent-guide.md).
+- [Workflow guide](../docs/workflow-guide.md).
 - [Audio attribution and source terms](AUDIO_ATTRIBUTION.md).
