@@ -41,6 +41,20 @@ class VLLMRunnerTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Streaming requires"):
                 model.infer(request("streaming_vad"), base_dir=EXAMPLES)
 
+    def test_live_session_selects_tiny_native_and_delegates_to_loaded_engine(self):
+        with self.assertRaisesRegex(ValueError, "native"):
+            JevVLLMModel().streaming_session(task="noul", question="Speech?")
+        model = JevVLLMModel(jev_precision="native")
+        model._engine = Mock()
+        question = dict(task="noul", question="Speech?", question_id="vad")
+        with patch("qwen_audio_jev.vllm_runner.inspect_hf_checkpoint", return_value={"variant": JEV_TINY}):
+            session = model.streaming_session(**question)
+        self.assertIs(session, model._engine.streaming_session.return_value)
+        model._engine.streaming_session.assert_called_once_with(**question)
+        model._checkpoint_info = {"variant": JEV}
+        with self.assertRaisesRegex(ValueError, "Streaming requires"):
+            model.streaming_session(**question)
+
     def test_cli_batch_writes_ordered_results_from_one_call(self):
         from contextlib import redirect_stdout
         from io import StringIO

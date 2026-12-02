@@ -105,6 +105,34 @@ causal prefix at each step. Context overflow raises an error without silently cr
 Start a new session at an application-defined boundary. Do not mix recordings
 or questions in one session.
 
+## Receive waveform chunks with native vLLM
+
+Install the [FunASR vLLM environment](vllm.md#installation). Create a native Tiny engine,
+then start one session for each recording and question. The input iterator supplies
+mono 16 kHz floating-point waveform packets as they arrive.
+
+```python
+import os
+from qwen_audio_jev import JevVLLMModel
+
+model = JevVLLMModel(os.environ["JEV_CHECKPOINT"], jev_precision="native",
+                     seq_length=2048, gpu_memory_utilization=0.30)
+
+
+def detect_speech(packets):
+    session = model.streaming_session(task="noul", question="Is human speech active now?",
+                                      question_id="vad")
+    for packet in packets:
+        yield from session.push(packet)
+    yield from session.finish(pad_final_chunk=True)
+```
+
+Each 160 ms decision uses the same packet and timestamp contract described above.
+The native engine reuses previous acoustic embeddings and evaluates the growing
+text prefix through vLLM for each decision. Native BF16 probabilities can cross
+classification thresholds differently from the reference backend. Calibrate on
+the session implementation you deploy.
+
 ## Task Examples
 
 See `examples/streaming_vad.json` and `examples/streaming_snr.json`.
