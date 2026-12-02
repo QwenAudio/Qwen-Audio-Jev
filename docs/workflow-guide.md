@@ -15,9 +15,10 @@ audio path or ground-truth label.
 4. For evaluation choose `benchmark/<task>/<benchmark>/README.md`. Acquire data,
    convert the entire selected split, infer, and score exact matching IDs. Keep
    source revision, split, prompts, checkpoint and metric units with the result.
-5. For a user's own data follow `finetune/README.md`. Build separate train,
-   validation and test manifests. Validate before launching training. Start with
-   head-only training; evaluate the resulting HF directory on untouched test data.
+5. For your own data, [choose a training entry point](../finetune/README.md#choose-a-training-entry-point)
+   and build separate train, validation and test manifests. Start with head-only
+   training. If you use FunASR, export the selected checkpoint to an HF directory.
+   Evaluate the original and trained HF directories on the same untouched test data.
 
 Choice is constrained audio understanding with user-supplied alternatives; this
 model does not produce free-form transcriptions. Noul is the probability of the
