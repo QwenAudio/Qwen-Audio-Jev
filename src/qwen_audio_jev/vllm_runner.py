@@ -35,19 +35,32 @@ class JevVLLMModel:
             return []
 
         with self._engine_lock:
-            if self._checkpoint_info is None:
-                self._checkpoint_info = inspect_hf_checkpoint(self.checkpoint, variant=self.variant)
-            if self._checkpoint_info["variant"] != JEV_TINY and any(r.get("streaming") for r in requests):
-                raise ValueError("Streaming requires the Qwen-Audio-3.1-Jev-Tiny checkpoint")
-            if self._engine is None:
-                try:
-                    from funasr.auto.auto_model_vllm import AutoModelVLLM
-                except ModuleNotFoundError as exc:
-                    if (exc.name or "").split(".")[0] != "funasr":
-                        raise
-                    raise ImportError("Install FunASR with Jev support as described in docs/vllm.md") from exc
-                self._engine = AutoModelVLLM(
-                    model=self._checkpoint_info["path"], max_model_len=self.seq_length, **self.engine_kwargs
-                )
+            self._load_engine(streaming=any(r.get("streaming") for r in requests))
             rows = self._engine.generate(inputs=requests)
         return [row["decision"] for row in rows]
+
+    def _load_engine(self, *, streaming):
+        if self._checkpoint_info is None:
+            self._checkpoint_info = inspect_hf_checkpoint(self.checkpoint, variant=self.variant)
+        if self._checkpoint_info["variant"] != JEV_TINY and streaming:
+            raise ValueError("Streaming requires the Qwen-Audio-3.1-Jev-Tiny checkpoint")
+        if self._engine is None:
+            try:
+                from funasr.auto.auto_model_vllm import AutoModelVLLM
+            except ModuleNotFoundError as exc:
+                if (exc.name or "").split(".")[0] != "funasr":
+                    raise
+                raise ImportError("Install FunASR with Jev support as described in docs/vllm.md") from exc
+            self._engine = AutoModelVLLM(
+                model=self._checkpoint_info["path"], max_model_len=self.seq_length, **self.engine_kwargs
+            )
+
+    def streaming_session(self, **question):
+        """Open a resident Jev-Tiny native vLLM session for incoming waveform packets."""
+        if self.engine_kwargs.get("jev_precision", "reference") != "native":
+            raise ValueError("Live vLLM sessions require jev_precision='native'")
+        with self._engine_lock:
+            self._load_engine(streaming=True)
+            if not hasattr(self._engine, "streaming_session"):
+                raise RuntimeError("Install FunASR with Jev-Tiny live vLLM session support")
+            return self._engine.streaming_session(**question)

@@ -4,6 +4,7 @@ The Jev CLI and Python SDK share FunASR’s `AutoModelVLLM` engine. FunASR loads
 the audio encoder, adaptor and three decision heads from the official checkpoint.
 vLLM runs the Qwen3.5 text backbone. Both variants support Choice, Noul and Score
 on complete audio. Tiny also returns one decision per 160 ms step in a file.
+For incoming waveforms, use a [native live session](streaming.md#receive-waveform-chunks-with-native-vllm).
 
 ## Installation
 
@@ -17,7 +18,7 @@ python3.12 -m venv .venv-vllm
 . .venv-vllm/bin/activate
 python -m pip install "vllm==0.19.1" "torch==2.10.0" "torchaudio==2.10.0" \
   "transformers==5.5.4" openai-whisper \
-  "funasr @ git+https://github.com/modelscope/FunASR.git@bc715fb9aa291dc33216f7d4b90f9ae688828ce3" -e .
+  "funasr @ git+https://github.com/modelscope/FunASR.git@7829cde85b46e82dff472da3dc21b03eb99d7ace" -e .
 ```
 
 Download a complete [Tiny or base checkpoint](huggingface.md#weight-downloads).
@@ -69,7 +70,7 @@ if __name__ == "__main__":
 
 ## FunASR Python API
 
-For the FunASR entry point, pass the same local checkpoint to `AutoModelVLLM`. The optional `jev_base_dir` resolves relative audio paths. FunASR returns one record per request containing its key and the official decision response. See the [FunASR Jev example](https://github.com/modelscope/FunASR/blob/bc715fb9aa291dc33216f7d4b90f9ae688828ce3/examples/qwen_audio_jev/README.md) for the engine configuration.
+For the FunASR entry point, pass the same local checkpoint to `AutoModelVLLM`. The optional `jev_base_dir` resolves relative audio paths. FunASR returns one record per request containing its key and the official decision response. See the [FunASR Jev example](https://github.com/modelscope/FunASR/blob/7829cde85b46e82dff472da3dc21b03eb99d7ace/examples/qwen_audio_jev/README.md) for the engine configuration.
 
 ```python
 import json
