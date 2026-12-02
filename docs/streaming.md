@@ -99,9 +99,9 @@ for result in session.finish(pad_final_chunk=True):
 ```
 
 The model stays in memory; each session owns separate history. Every completed
-2560-sample chunk emits one result. The reference implementation recomputes
-the causal decoder prefix and does not yet use a KV cache or claim real-time
-latency. Context overflow raises an error without silently cropping history.
+2560-sample chunk emits one result. Each session reuses completed batches of audio embeddings. The current audio
+batch is encoded at its original shape, and the text decoder recomputes the
+causal prefix at each step. Context overflow raises an error without silently cropping history.
 Start a new session at an application-defined boundary. Do not mix recordings
 or questions in one session.
 
