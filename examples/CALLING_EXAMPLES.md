@@ -2,8 +2,9 @@
 
 Run from the repository root. The Python patterns use the
 [Hugging Face environment](../docs/huggingface.md#dependencies) and `JevModel`.
-Set `JEV_CHECKPOINT` to a complete HF checkpoint. The WAV files used below are
-bundled in [audios/](audios/), with credits in [audio attribution](AUDIO_ATTRIBUTION.md).
+Set `JEV_CHECKPOINT` to a complete HF checkpoint. The WAV files in the basic
+examples are bundled in [audios/](audios/), with credits in
+[audio attribution](AUDIO_ATTRIBUTION.md).
 
 Copy one pattern, choose `language = "en"` or `"zh"`, then replace the audio,
 question and criteria as needed. Each selected prompt uses one language for
@@ -200,6 +201,164 @@ initial 1.28-second warmup. Use the labelled task's masks when evaluating
 rolling windows. For incoming waveform packets, see the
 [resident streaming session](../docs/streaming.md#receive-waveform-chunks-with-a-resident-model).
 File-based streaming calls do not simulate audio-arrival latency.
+
+## Composed calling example
+
+Reuse one recording across three non-streaming calls: Noul checks for regional
+Chinese dialect features, Choice selects a dialect family, and a second Choice
+selects a local label within Southwestern Mandarin. This is an application's
+annotation scheme; adapt the labels to your dataset.
+
+Use the Hugging Face environment described above and replace
+`my-data/dialect.wav` with your own recording. No verified Chongqing dialect
+recording is bundled for this example. Choose `language = "en"` or `"zh"` to
+switch the questions and criteria together.
+
+```python
+import json
+from qwen_audio_jev import JevModel
+
+language = "zh"  # "en" or "zh"
+audio = ["my-data/dialect.wav"]
+model = JevModel()
+
+prompts = {
+    "en": {
+        "gate": {
+            "question": "Does audio_0 contain recognizable regional Chinese dialect features?",
+            "criteria": {
+                "true": "Recognizable regional Chinese dialect features are present.",
+                "false": "Recognizable regional Chinese dialect features are absent.",
+            },
+        },
+        "family": {
+            "question": "Which label best describes audio_0 under this dialect annotation scheme?",
+            "criteria": [
+                "Southwestern Mandarin", "Other Mandarin variety",
+                "Cantonese", "Wu", "Min", "Other", "Insufficient evidence",
+            ],
+        },
+        "local": {
+            "question": "Within Southwestern Mandarin, which local label best fits audio_0?",
+            "criteria": [
+                "Chongqing variety", "Chengdu variety",
+                "Guiyang variety", "Kunming variety",
+                "Other", "Insufficient evidence",
+            ],
+        },
+    },
+    "zh": {
+        "gate": {
+            "question": "audio_0 是否具有可辨识的中文地域方言特征？",
+            "criteria": {
+                "true": "具有可辨识的中文地域方言特征。",
+                "false": "不具有可辨识的中文地域方言特征。",
+            },
+        },
+        "family": {
+            "question": "按当前方言标注体系，哪个标签最符合 audio_0？",
+            "criteria": [
+                "西南官话", "其他官话", "粤语", "吴语",
+                "闽语", "其他", "证据不足",
+            ],
+        },
+        "local": {
+            "question": "在西南官话分支内，audio_0 更符合哪个地方标签？",
+            "criteria": [
+                "重庆话", "成都话", "贵阳话", "昆明话", "其他", "证据不足",
+            ],
+        },
+    },
+}
+
+selected = prompts[language]
+stop_labels = {
+    "en": {"Other", "Insufficient evidence"},
+    "zh": {"其他", "证据不足"},
+}[language]
+
+
+def ask(task, stage):
+    prompt = selected[stage]
+    result = model.predict(
+        task=task,
+        question_id=stage,
+        audio=audio,
+        streaming=False,
+        **prompt,
+    )
+    answer = result["answers"][stage]
+
+    # Print each actual request and model answer.
+    print(json.dumps({
+        "stage": stage,
+        "task": task,
+        "question_id": stage,
+        "audio": audio,
+        "streaming": False,
+        **prompt,
+        "answer": answer,
+    }, ensure_ascii=False, indent=2))
+
+    return answer
+
+
+def accepted(answer):
+    name = answer["choice"]
+    return (
+        name not in stop_labels
+        and answer["probabilities"][name] >= 0.6
+    )
+
+
+def annotate():
+    gate = ask("noul", "gate")
+    if gate["noul"] < 0.8:
+        return []
+
+    path = ["方言" if language == "zh" else "Dialect"]
+
+    family = ask("choice", "family")
+    if not accepted(family):
+        return path
+
+    path.append(family["choice"])
+    southwest = "西南官话" if language == "zh" else "Southwestern Mandarin"
+    if family["choice"] != southwest:
+        return path
+
+    local = ask("choice", "local")
+    if accepted(local):
+        path.append(local["choice"])
+
+    return path
+
+
+print(json.dumps(
+    {"label_path": annotate()},
+    ensure_ascii=False,
+    indent=2,
+))
+```
+
+The thresholds `0.8` (Noul) and `0.6` (Choice) are illustrative acceptance
+settings; calibrate them on validation data. A rejected Noul gate returns an
+empty path. An uncertain Choice or an `Other` label keeps the accepted parent
+path and stops further calls. Other accepted families, such as Cantonese, also
+stop after the family stage because this example only defines local candidates
+for Southwestern Mandarin.
+
+Each visited stage prints its question, criteria and actual model answer.
+The final JSON object contains the accepted label path. Illustrative output for
+`language = "zh"` (not a measured inference result):
+
+```json
+{"label_path": ["方言", "西南官话", "重庆话"]}
+```
+
+With `language = "en"`, the corresponding labels are `Dialect`,
+`Southwestern Mandarin` and `Chongqing variety`. Evaluate recognition accuracy
+on labelled recordings before using this annotation scheme.
 
 ## Command-line calls
 
