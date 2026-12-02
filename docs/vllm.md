@@ -18,7 +18,7 @@ python3.12 -m venv .venv-vllm
 . .venv-vllm/bin/activate
 python -m pip install "vllm==0.19.1" "torch==2.10.0" "torchaudio==2.10.0" \
   "transformers==5.5.4" openai-whisper \
-  "funasr @ git+https://github.com/modelscope/FunASR.git@7829cde85b46e82dff472da3dc21b03eb99d7ace" -e .
+  "funasr @ git+https://github.com/modelscope/FunASR.git@9d3e62bc052fbcb4121caf80394806eef35622ca" -e .
 ```
 
 Download a complete [Tiny or base checkpoint](huggingface.md#weight-downloads).
@@ -70,7 +70,7 @@ if __name__ == "__main__":
 
 ## FunASR Python API
 
-For the FunASR entry point, pass the same local checkpoint to `AutoModelVLLM`. The optional `jev_base_dir` resolves relative audio paths. FunASR returns one record per request containing its key and the official decision response. See the [FunASR Jev example](https://github.com/modelscope/FunASR/blob/7829cde85b46e82dff472da3dc21b03eb99d7ace/examples/qwen_audio_jev/README.md) for the engine configuration.
+For the FunASR entry point, pass the same local checkpoint to `AutoModelVLLM`. The optional `jev_base_dir` resolves relative audio paths. FunASR returns one record per request containing its key and the official decision response. See the [FunASR Jev example](https://github.com/modelscope/FunASR/blob/9d3e62bc052fbcb4121caf80394806eef35622ca/examples/qwen_audio_jev/README.md) for the engine configuration.
 
 ```python
 import json
@@ -120,3 +120,5 @@ For optimized vLLM attention and fused expert kernels, pass
 `--vllm-precision native` on the CLI or `jev_precision="native"` in the SDK.
 This mode shares the reference mode’s checkpoint cache and input format.
 Its raw logits, probabilities and expected scores can vary with batch formation.
+Repeated live sessions on the same waveform can also produce different native VAD
+decisions or SNR levels. Validate thresholds and calibration on representative recordings.
