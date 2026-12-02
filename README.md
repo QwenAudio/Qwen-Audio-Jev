@@ -87,19 +87,112 @@ and two streaming decision cases.
 
 ## Performance
 
-Selected benchmark results:
+### Benchmark Results
+
+Results across Choice, Noul, Score and streaming decisions.
 
 | Task / benchmark | Metric | Qwen-Audio-3.1-Jev | Qwen-Audio-3.1-Jev-Tiny |
 | --- | --- | --- | --- |
 | Audio QA / MMAU Full | Accuracy ↑ | 79.23% | 71.79% |
 | Spoken-language understanding / MMSU | Accuracy ↑ | 82.38% | 66.58% |
+| Audio reasoning / MMAR | Accuracy ↑ | 67.70% | 52.90% |
+| Acoustic scene classification / CochlScene | Accuracy ↑ | 79.16% | 78.24% |
+| Instrument classification / NSynth | Accuracy ↑ | 73.44% | 77.20% |
+| Language identification / FLEURS-20 | Accuracy ↑ | 99.10% | 40.10% |
+| Speech emotion recognition / MELD | Accuracy ↑ | 56.85% | 53.93% |
+| Speech commands / Speech Commands v2 | Accuracy ↑ | 93.48% | 83.15% |
 | Speaker verification / VoxCeleb1-O | Accuracy ↑ | 94.20% | 93.23% |
+| Yes/no audio QA / Clotho-AQA | Accuracy ↑ | 77.14% | 69.67% |
+| Turn completion / Smart Turn v3.2 | Accuracy ↑ | 96.39% | 95.49% |
+| Synthetic speech detection / In-the-Wild | Accuracy ↑ | 69.04% | 69.46% |
 | Overall speech quality / NISQA | Pearson ↑ | 0.8164 | 0.8057 |
+| Overall speech quality / VoiceMOS/BVCC | Pearson ↑ | 0.8673 | 0.8785 |
+| Pronunciation accuracy / SpeechOcean762 | Pearson ↑ | 0.4117 | 0.3291 |
+| Speech intelligibility / TMHINT-QI | Pearson ↑ | 0.6085 | 0.6415 |
 | Streaming speech activity / AISHELL-4 | Accuracy ↑ | — | 92.03% |
 | Streaming rolling SNR | Ordinal MAE ↓ | — | 0.6348 levels |
 
 See [Benchmark Results](docs/benchmarks.md) for all classification, judgment,
 quality, and streaming metrics and their scale definitions.
+
+### Inference Latency
+
+#### Non-streaming Tasks
+
+For the examples below, Jev and Jev-Tiny complete audio decision tasks with
+lower calling latency than Gemini 3.1 Pro. Values are **median latency in
+seconds** for resident Jev inference and end-to-end Gemini API calls, including
+network overhead.
+
+<table>
+<thead>
+<tr>
+<th rowspan="2">Audio / task</th>
+<th rowspan="2">Question</th>
+<th rowspan="2">Options / criteria</th>
+<th rowspan="2">Jev</th>
+<th rowspan="2">Jev-Tiny</th>
+<th colspan="3">Gemini 3.1 Pro</th>
+</tr>
+<tr>
+<th>LOW</th>
+<th>MEDIUM</th>
+<th>HIGH</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong><a href="examples/tasks/audio_qa/README.md">Audio question answering (Choice)</a></strong><br>Sample 2<br><a href="examples/audios/tasks/d5830ca2119098263922490c.wav">audio_0 (4.000 s)</a></td>
+<td>Which sound is present in audio_0?</td>
+<td><code>[&quot;air_conditioner&quot;, &quot;car_horn&quot;, &quot;children_playing&quot;, &quot;dog_bark&quot;, &quot;drilling&quot;, &quot;engine_idling&quot;, &quot;gun_shot&quot;, &quot;jackhammer&quot;, &quot;siren&quot;, &quot;street_music&quot;]</code></td>
+<td>0.320</td>
+<td>0.046</td>
+<td>4.372</td>
+<td>4.522</td>
+<td>12.772</td>
+</tr>
+<tr>
+<td><strong><a href="examples/tasks/language/README.md">Language identification (Choice)</a></strong><br>Sample 1<br><a href="examples/audios/tasks/1b5c5fd5692b6bd3498997be.wav">audio_0 (10.560 s)</a></td>
+<td>Which language is spoken in audio_0?</td>
+<td><code>[&quot;Mandarin Chinese&quot;, &quot;Cantonese&quot;, &quot;English&quot;, &quot;Japanese&quot;, &quot;Korean&quot;, &quot;French&quot;, &quot;German&quot;, &quot;Spanish&quot;, &quot;Italian&quot;, &quot;Portuguese&quot;, &quot;Russian&quot;, &quot;Arabic&quot;, &quot;Hindi&quot;, &quot;Vietnamese&quot;, &quot;Thai&quot;, &quot;Indonesian&quot;, &quot;Malay&quot;, &quot;Turkish&quot;, &quot;Persian&quot;, &quot;Tamil&quot;]</code></td>
+<td>0.340</td>
+<td>0.047</td>
+<td>4.555</td>
+<td>5.606</td>
+<td>8.559</td>
+</tr>
+<tr>
+<td><strong><a href="examples/tasks/speaker_verification/README.md">Speaker verification (Noul)</a></strong><br>Sample 1<br><a href="examples/audios/tasks/103c3f15eb3715ebc6243d14.wav">audio_0 (3.505 s) / reference</a><br><a href="examples/audios/tasks/428b6bd1ef1f1bba4486d471.wav">audio_1 (3.025 s) / comparison</a></td>
+<td>Are audio_0 and audio_1 spoken by the same person?</td>
+<td><code>{&quot;true&quot;: &quot;Same speaker.&quot;, &quot;false&quot;: &quot;Different speakers.&quot;}</code></td>
+<td>0.336</td>
+<td>0.048</td>
+<td>7.044</td>
+<td>15.718</td>
+<td>11.155</td>
+</tr>
+<tr>
+<td><strong><a href="examples/tasks/turn_completion/README.md">Smart Turn / turn completion (Noul)</a></strong><br>Sample 1<br><a href="examples/audios/tasks/f6bcaeb0ba76bc35d427c459.wav">audio_0 (5.680 s)</a></td>
+<td>Has the speaker finished their current conversational turn by the end of this audio?</td>
+<td><code>{&quot;true&quot;: &quot;The speaker has finished their turn.&quot;, &quot;false&quot;: &quot;The speaker has not finished their turn.&quot;}</code></td>
+<td>0.322</td>
+<td>0.046</td>
+<td>6.282</td>
+<td>7.087</td>
+<td>10.015</td>
+</tr>
+<tr>
+<td><strong><a href="examples/tasks/quality/README.md">Speech quality (Score)</a></strong><br>Sample 1<br><a href="examples/audios/tasks/2e24e465731963e98d81f4b2.wav">audio_0 (11.610 s)</a></td>
+<td>Rate the overall perceptual speech quality from 1 to 5.</td>
+<td><code>[&quot;Very poor (1)&quot;, &quot;Poor (2)&quot;, &quot;Fair (3)&quot;, &quot;Good (4)&quot;, &quot;Excellent (5)&quot;]</code><br><code>score_values = [1, 2, 3, 4, 5]</code></td>
+<td>0.346</td>
+<td>0.047</td>
+<td>4.967</td>
+<td>5.917</td>
+<td>4.965</td>
+</tr>
+</tbody>
+</table>
 
 ## Quick Start
 
