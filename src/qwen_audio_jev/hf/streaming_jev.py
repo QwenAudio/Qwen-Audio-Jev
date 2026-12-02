@@ -4,6 +4,7 @@ from transformers.feature_extraction_utils import BatchFeature
 
 from qwen_audio_jev.protocol import (STREAMING_DECISION_TOKEN, bundle_for, normalize_request,
                                      _prompt_bundle, score_values_for, stream_step_for)
+from .modeling_jev import JevForAudioDecision
 from .tokenization_jev import decision_token_id
 
 SAMPLE_RATE = 16000
@@ -108,6 +109,18 @@ class JevStreamingSession:
         self.buffer = torch.empty(0)
         self.speech = []
         self.closed = False
+        self._audio_groups = [] if type(model) is JevForAudioDecision else None
+        self._audio_context = None
+
+    def _encoder_context(self):
+        config = self.model.config.audio_config
+        size = config["max_windows_per_batch"]
+        if type(size) is not int or size <= 0 or config["window_size"] < 16 or config["bin_threshold"] < 0:
+            return None
+        weight = self.model.audio_encoder.conv1.conv.weight
+        device = weight.device
+        amp_dtype = torch.get_autocast_dtype(device.type) if torch.is_autocast_enabled(device.type) else None
+        return size, config["window_size"], config["bin_threshold"], device, weight.dtype, amp_dtype
 
     def push(self, samples):
         if self.closed:
@@ -121,19 +134,35 @@ class JevStreamingSession:
             raise ValueError("Streaming context exceeds sequence length; start a new session")
         results = []
         speech = list(self.speech)
+        # Commit only after the entire push succeeds, including multi-window packets.
+        groups = self._audio_groups.copy() if self._audio_groups is not None else None
+        context = self._audio_context
+        if groups is not None and pending.numel() >= CHUNK_SAMPLES:
+            context = self._encoder_context()
+            if context is None or (self._audio_context is not None and context != self._audio_context):
+                # Existing batches were computed with a different grouping or arithmetic.
+                groups = None
         while pending.numel() >= CHUNK_SAMPLES:
             chunk, pending = pending[:CHUNK_SAMPLES], pending[CHUNK_SAMPLES:]
             speech.extend(chunk_features(self.processor, chunk))
             inputs = packed_stream(self.prefix, self.marker, speech,
                                    self.processor.max_length, all_positions=False)
             with torch.inference_mode():
-                output = self.model(**inputs.to(next(self.model.parameters()).device))
+                device = next(self.model.parameters()).device
+                if groups is None:
+                    output = self.model(**inputs.to(device))
+                else:
+                    # encode_audio transfers only the active group to its own device.
+                    inputs["input_ids"] = inputs["input_ids"].to(device)
+                    output = self.model(**inputs, _stream_audio_groups=groups)
             question = self.bundle["request"]["questions"][self.request["question_id"]]
             probability = probabilities_for(output, self.request["task"], len(question["criteria"]))
             step = len(speech)
             results.append(stream_step_for(self.bundle, probability, step, step * CHUNK_SAMPLES))
         self.buffer = pending.clone()
         self.speech = speech
+        self._audio_groups = groups
+        self._audio_context = context
         return results
 
     def finish(self, *, pad_final_chunk=False):
@@ -151,4 +180,5 @@ class JevStreamingSession:
             results[-1].update(end_sample=valid_samples, time_seconds=valid_samples / SAMPLE_RATE,
                                padded_samples=padding)
         self.closed = True
+        self._audio_groups = None
         return results
