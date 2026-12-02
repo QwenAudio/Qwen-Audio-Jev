@@ -89,7 +89,7 @@ if __name__ == "__main__":
 
 ## Validation on one GPU
 
-On a single L20Z with 81,559 MiB of device memory, the FunASR engine ran the
+On a single GPU with 81,559 MiB of device memory, the FunASR engine ran the
 official examples with `max_model_len=2048` and `max_num_seqs=2`. The GPU
 memory fractions were 0.30 for Tiny and 0.88 for base. The tested checkpoint
 revisions are [Tiny `63057b7`](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny/tree/63057b786f90c0faf5a98ffaa285e05c9bb76a5d)
@@ -113,7 +113,7 @@ Python.
 Across the nine published requests, single-request and two-request batches
 each matched the release reference at all 126 decision positions. The complete
 decoder inputs, BF16 decision hidden states, three raw logit tensors and final
-JSON responses matched exactly on the tested L20Z. The full model returned
+JSON responses matched exactly on the tested GPU. The full model returned
 3.61118 for the expected index in the score example.
 
 For optimized vLLM attention and fused expert kernels, pass

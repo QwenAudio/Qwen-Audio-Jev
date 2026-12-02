@@ -267,55 +267,15 @@ For additional inference patterns, see [batch requests](examples/README.md#batch
 the [Python API](examples/README.md#python), and
 [waveform-packet input](examples/README.md#waveform-packets-in-python).
 
+### FunASR AutoModel
+
+For applications built with FunASR, use `funasr.AutoModel` to load a local Jev
+checkpoint and return structured decisions. Follow the
+[FunASR installation guide](https://github.com/modelscope/FunASR/blob/694a931c2080a94f5f65b795f979899f64d8ded1/examples/qwen_audio_jev/README.md#prepare-the-environment-and-checkpoint) and the
+[speech-quality calling example](examples/CALLING_EXAMPLES.md#funasr-automodel).
+
 [Environment](docs/environment.md) · [HF Models and Loading](docs/huggingface.md) ·
 [Third-Party Notices](THIRD_PARTY_NOTICES.md)
-
-<a id="funasr-automodel"></a>
-
-## Rate a recording with FunASR AutoModel
-
-How clear does this speech recording sound? Ask Jev-Tiny to rate it on five
-ordered levels. This is a local Python example for an application that already
-uses FunASR. It does not transcribe the recording or need a vLLM server.
-
-First complete the [FunASR source installation and checkpoint setup](https://github.com/modelscope/FunASR/blob/694a931c2080a94f5f65b795f979899f64d8ded1/examples/qwen_audio_jev/README.md#prepare-the-environment-and-checkpoint).
-Use its dedicated Linux/Python 3.12 environment with FFmpeg, CUDA PyTorch and
-matching torchaudio, and exactly one visible BF16-capable GPU. In the same
-shell, `JEV_SOURCE` must be the absolute path to the official Jev checkout and
-`JEV_CHECKPOINT` the directory of a complete local Tiny export. Installing
-the toolkit alone does not install weights; obtain permission before any
-download. The following example uses the [bundled audio and its attribution](examples/AUDIO_ATTRIBUTION.md)
-and needs no network once those prerequisites are in place.
-
-```bash
-python - <<'PY'
-import json
-import os
-from pathlib import Path
-
-from funasr import AutoModel
-
-examples = Path(os.environ["JEV_SOURCE"]).expanduser().resolve(strict=True) / "examples"
-request = json.loads((examples / "score.json").read_text(encoding="utf-8"))
-model = AutoModel(
-    model="Qwen-Audio-Jev", jev_checkpoint=os.environ["JEV_CHECKPOINT"],
-    device="cuda:0", disable_update=True, disable_pbar=True,
-)
-row, = model.generate(input=request, key="quality-demo", jev_base_dir=str(examples))
-print(json.dumps(row, ensure_ascii=False, allow_nan=False))
-PY
-```
-
-On success the last line is a JSON object with `key: "quality-demo"` and an
-answer under `decision.answers.speech_quality`. Read `mapped_score` for the
-probability-weighted rating on the requested 1–5 scale. The separate `score`
-is the expected **zero-based level index** (0–4); neither is a human listener's
-rating. To rate your own authorized WAV, set `request["audio"]` to a list
-containing its absolute path before calling `generate`. A missing path or
-worker exception means no result: fix the path, checkpoint or CUDA environment
-before retrying. No audio is uploaded.
-
-For this bundled clip, [Tiny revision 63057b7](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny/tree/63057b786f90c0faf5a98ffaa285e05c9bb76a5d) returned **4.13/5** on one NVIDIA L20Z. This is one example prediction, not an accuracy measure or a required exact value.
 
 ## Roadmap
 

@@ -137,38 +137,11 @@ qwen-audio-jev --backend vllm --input examples/choice.json --output "$JEV_RUN_DI
 用 vLLM 运行完整版时，请参考[实测的 GPU 显存参数](docs/vllm.md#validation-on-one-gpu)。
 更多调用方式见[批量请求](examples/README.md#batch-requests)、[Python API](examples/README.md#python) 和[波形数据包输入](examples/README.md#waveform-packets-in-python)。
 
+### FunASR AutoModel
+
+在已有 FunASR 应用中，可通过 `funasr.AutoModel` 加载本地 Jev 检查点并返回结构化决策。环境准备见 [FunASR 安装指南](https://github.com/modelscope/FunASR/blob/694a931c2080a94f5f65b795f979899f64d8ded1/examples/qwen_audio_jev/README_zh.md)，完整代码见[音质评分调用示例](examples/CALLING_EXAMPLES.md#funasr-automodel)。
+
 [运行环境](docs/environment.md) · [HF 模型与加载](docs/huggingface.md) · [第三方声明](THIRD_PARTY_NOTICES.md)
-
-<a id="funasr-automodel"></a>
-
-## 用 FunASR AutoModel 给一段录音打分
-
-这段人声听起来清楚吗？如果你的 Python 应用已经在用 FunASR，可以让 Jev-Tiny 按从“很差”到“很好”的五档标准给出评分。它回答的是音质问题，不会生成转写文本，也不需要启动 vLLM 服务。
-
-先完成 [FunASR 源码安装和权重准备](https://github.com/modelscope/FunASR/blob/694a931c2080a94f5f65b795f979899f64d8ded1/examples/qwen_audio_jev/README_zh.md)。沿用同一个 Linux / Python 3.12 虚拟环境，准备好 FFmpeg、CUDA 版 PyTorch 和匹配的 torchaudio，只暴露一张支持 BF16 的 GPU。在同一终端里，`JEV_SOURCE` 是官方 Jev 源码目录的绝对路径，`JEV_CHECKPOINT` 是完整 Tiny 权重所在的本地目录。安装工具包不等于下载权重；下载前需取得授权。下面使用[仓库自带并注明来源的录音](examples/AUDIO_ATTRIBUTION.md)，材料齐备后可离线运行。
-
-```bash
-python - <<'PY'
-import json
-import os
-from pathlib import Path
-
-from funasr import AutoModel
-
-examples = Path(os.environ["JEV_SOURCE"]).expanduser().resolve(strict=True) / "examples"
-request = json.loads((examples / "score.json").read_text(encoding="utf-8"))
-model = AutoModel(
-    model="Qwen-Audio-Jev", jev_checkpoint=os.environ["JEV_CHECKPOINT"],
-    device="cuda:0", disable_update=True, disable_pbar=True,
-)
-row, = model.generate(input=request, key="quality-demo", jev_base_dir=str(examples))
-print(json.dumps(row, ensure_ascii=False, allow_nan=False))
-PY
-```
-
-成功时，最后一行是 JSON 对象，`key` 为 `quality-demo`，答案在 `decision.answers.speech_quality` 中。`mapped_score` 是按五档概率加权得到的 **1–5 分**；另一个字段 `score` 是从零开始的档位下标期望值（0–4）。两者都不是听众实打的分数。要换自己的录音，在调用 `generate` 前将 `request["audio"]` 改为只含一个已授权 WAV 绝对路径的列表。路径缺失或推理进程报错时，不应记录评分；先修正路径、权重或 CUDA 环境再重试。录音不会上传。
-
-[Tiny 修订 63057b7](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny/tree/63057b786f90c0faf5a98ffaa285e05c9bb76a5d) 在一张 NVIDIA L20Z 上给这段示例录音打了 **4.13/5 分**。这只是一次预测，不是准确率，也不是其他环境必须逐位复现的数值。
 
 ## 后续计划
 

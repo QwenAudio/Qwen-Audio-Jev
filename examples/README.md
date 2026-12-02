@@ -98,8 +98,7 @@ qwen-audio-jev --backend vllm --batch examples/batch.jsonl --output "$JEV_RUN_DI
 
 ### Python
 
-Using `funasr.AutoModel` in your application? [Rate a local recording with Jev-Tiny](../README.md#funasr-automodel).
-The result is a structured decision, not a transcript.
+For `funasr.AutoModel`, see the [FunASR calling example](CALLING_EXAMPLES.md#funasr-automodel).
 
 For a resident FunASR engine, create one `JevVLLMModel` and use `infer()` for
 one request or `infer_batch()` for an ordered list. See the [vLLM SDK example](../docs/vllm.md#python-sdk).

@@ -1,7 +1,8 @@
 # Calling Examples
 
-Run from the repository root. The Python patterns use the
-[Hugging Face environment](../docs/huggingface.md#dependencies) and `JevModel`.
+Run from the repository root. The `JevModel` patterns use the
+[Hugging Face environment](../docs/huggingface.md#dependencies).
+The [FunASR AutoModel example](#funasr-automodel) uses its linked FunASR environment.
 Set `JEV_CHECKPOINT` to a complete HF checkpoint. The WAV files in the basic
 examples are bundled in [audios/](audios/), with credits in
 [audio attribution](AUDIO_ATTRIBUTION.md).
@@ -119,6 +120,38 @@ Here `mapped_score` is on the 1–5 scale; the native `score` is an expected lev
 index in 0–4. When changing the rating scale, update the question, ordered
 criteria and `score_values` together. Pronunciation-related tasks retain their
 reference utterance verbatim; see the [task tutorials](TASKS.md) for those inputs.
+
+### FunASR AutoModel
+
+Use `funasr.AutoModel` to rate speech quality in a FunASR application. Complete
+[FunASR installation and checkpoint setup](https://github.com/modelscope/FunASR/blob/694a931c2080a94f5f65b795f979899f64d8ded1/examples/qwen_audio_jev/README.md#prepare-the-environment-and-checkpoint) first.
+Set `JEV_SOURCE` to this repository's local directory and `JEV_CHECKPOINT` to a
+complete local Jev-Tiny checkpoint. The example loads the bundled
+[Score request](score.json).
+
+```python
+import json
+import os
+from pathlib import Path
+
+from funasr import AutoModel
+
+examples = Path(os.environ["JEV_SOURCE"]).expanduser().resolve(strict=True) / "examples"
+request = json.loads((examples / "score.json").read_text(encoding="utf-8"))
+model = AutoModel(
+    model="Qwen-Audio-Jev", jev_checkpoint=os.environ["JEV_CHECKPOINT"],
+    device="cuda:0", disable_update=True, disable_pbar=True,
+)
+row, = model.generate(input=request, key="quality-demo", jev_base_dir=str(examples))
+print(json.dumps(row, ensure_ascii=False, allow_nan=False))
+```
+
+Read `row["decision"]["answers"]["speech_quality"]["mapped_score"]` for the
+probability-weighted 1–5 rating. The separate `score` is the expected zero-based
+level index (0–4).
+
+To rate your own recording, set `request["audio"] = ["/path/to/recording.wav"]`
+before calling `generate()`.
 
 ## Streaming
 
