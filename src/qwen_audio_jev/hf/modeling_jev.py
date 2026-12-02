@@ -121,7 +121,7 @@ class JevForAudioDecision(PreTrainedModel):
                 for index in range(len(speech))]
 
     def forward(self, input_ids, speech, feature_beg, fake_token_len, decision_position=None,
-                attention_mask=None, position_ids=None, decision_positions=None, **kwargs):
+                attention_mask=None, position_ids=None, decision_positions=None, _stream_audio_groups=None, **kwargs):
         if self.training or torch.is_grad_enabled():
             raise RuntimeError("Jev inference requires eval() and disabled gradients")
         if kwargs or input_ids.ndim != 2 or input_ids.shape[0] != 1:
@@ -136,14 +136,29 @@ class JevForAudioDecision(PreTrainedModel):
             raise ValueError("Streaming requires Qwen-Audio-3.1-Jev-Tiny and strictly increasing decision positions")
         mask_token = input_ids == -60
         embeds = self.get_input_embeddings()(input_ids.clamp(min=0)).masked_fill(mask_token[..., None], 0)
-        acoustic = self.encode_audio(speech)
-        if not len(acoustic) == len(feature_beg) == len(fake_token_len):
-            raise ValueError("Audio spans do not match the attachments")
-        for value, begin, count in zip(acoustic, feature_beg, fake_token_len):
-            begin, count = int(begin), int(count)
-            if len(value) != count or begin < 0 or begin + count > input_ids.shape[1]:
-                raise ValueError("Audio embedding length does not match the token placeholders")
-            embeds[0, begin:begin + count] = value
+        if _stream_audio_groups is None:
+            acoustic = self.encode_audio(speech)
+            if not len(acoustic) == len(feature_beg) == len(fake_token_len):
+                raise ValueError("Audio spans do not match the attachments")
+            for value, begin, count in zip(acoustic, feature_beg, fake_token_len):
+                begin, count = int(begin), int(count)
+                if len(value) != count or begin < 0 or begin + count > input_ids.shape[1]:
+                    raise ValueError("Audio embedding length does not match the token placeholders")
+                embeds[0, begin:begin + count] = value
+        else:
+            # The resident session interleaves one acoustic vector and one marker per window.
+            # Preserve the encoder's original batch shapes, including the changing last group.
+            group_size = self.config.audio_config["max_windows_per_batch"]
+            start = len(_stream_audio_groups) * group_size
+            active = self.encode_audio(speech[start:])
+            block = torch.cat(active)
+            spans = embeds[0, feature_beg[0]::2]
+            values = torch.cat([*_stream_audio_groups, block]) if _stream_audio_groups else block
+            if spans.shape != values.shape or len(active) > group_size:
+                raise ValueError("Unexpected streaming audio batch or embedding shape")
+            spans.copy_(values)
+            if len(active) == group_size:
+                _stream_audio_groups.append(block)
         hidden = self._decoder(inputs_embeds=embeds, attention_mask=attention_mask,
                                position_ids=position_ids, use_cache=False).last_hidden_state
         state = hidden[:, positions] if decision_positions is not None else hidden[:, positions[0]]

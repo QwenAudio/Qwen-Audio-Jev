@@ -128,6 +128,82 @@ class NativeStreamingTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "closed"):
                     session.push(torch.zeros(2560))
 
+    def test_session_reuses_only_complete_audio_batches_and_retries_atomically(self):
+        import torch
+        from qwen_audio_jev.hf.streaming_jev import JevStreamingSession, chunk_features, packed_stream, probabilities_for
+        from qwen_audio_jev.protocol import stream_step_for
+
+        windows = torch.randn(5, 2560)
+        session = JevStreamingSession(self.model, self.processor, task="noul", question="Speech?")
+        encode = self.model.encode_audio
+        batch_sizes = []
+
+        def counting(speech):
+            batch_sizes.append(len(speech))
+            if len(batch_sizes) == 3:
+                raise RuntimeError("interrupted push")
+            return encode(speech)
+
+        with mock.patch.dict(self.model.config.audio_config, max_windows_per_batch=2):
+            with mock.patch.object(self.model, "encode_audio", side_effect=counting):
+                with self.assertRaisesRegex(RuntimeError, "interrupted push"):
+                    session.push(-windows[:3].flatten())
+                actual = session.push(windows.flatten())
+            self.assertEqual(batch_sizes, [1, 2, 1, 1, 2, 1, 2, 1])
+            self.assertEqual(session.finish(), [])
+            features = []
+            with torch.inference_mode():
+                for index, window in enumerate(windows, 1):
+                    features.extend(chunk_features(self.processor, window))
+                    batch = packed_stream(session.prefix, session.marker, features, 2048, all_positions=False)
+                    output = self.model(**batch)
+                    probability = probabilities_for(output, "noul", 2)
+                    self.assertEqual(actual[index-1], stream_step_for(session.bundle, probability, index, index*2560))
+
+    def test_original_forward_contract_for_custom_models_and_audio_batch_sizes(self):
+        import torch
+        from qwen_audio_jev.hf import JevForAudioDecision
+        from qwen_audio_jev.hf.streaming_jev import JevStreamingSession
+
+        class CustomModel(JevForAudioDecision):
+            def forward(self, input_ids, speech, feature_beg, fake_token_len, decision_position):
+                return super().forward(input_ids, speech, feature_beg, fake_token_len, decision_position)
+
+        custom = CustomModel(self.model.config).eval()
+        with mock.patch.dict(self.model.config.audio_config, max_windows_per_batch=2.0):
+            for model in (self.model, custom):
+                with self.subTest(model=type(model).__name__):
+                    session = JevStreamingSession(model, self.processor, task="noul", question="Speech?")
+                    self.assertEqual(len(session.push(torch.randn(3 * 2560))), 3)
+        session = JevStreamingSession(custom, self.processor, task="noul", question="Speech?")
+        self.assertEqual(len(session.push(torch.randn(2560))), 1)
+
+    def test_open_session_recomputes_history_when_encoder_settings_change(self):
+        from contextlib import nullcontext
+        import torch
+        from qwen_audio_jev.hf.streaming_jev import JevStreamingSession
+
+        windows = torch.randn(4, 2560)
+        for setting in ("batch size", "dtype", "autocast"):
+            with self.subTest(setting=setting):
+                model = copy.deepcopy(self.model)
+                model.config.audio_config["max_windows_per_batch"] = 2
+                cached = JevStreamingSession(model, self.processor, task="noul", question="Speech?")
+                original = JevStreamingSession(model, self.processor, task="noul", question="Speech?")
+                original._audio_groups = None  # Run the complete-prefix model on identical frontend features.
+                before = windows[:2].flatten()
+                self.assertEqual(cached.push(before), original.push(before))
+                if setting == "batch size":
+                    model.config.audio_config["max_windows_per_batch"] = 3
+                elif setting == "dtype":
+                    model.bfloat16()
+                amp = torch.autocast("cpu", dtype=torch.bfloat16) if setting == "autocast" else nullcontext()
+                with amp:
+                    with mock.patch.object(model, "encode_audio", wraps=model.encode_audio) as encode:
+                        actual = cached.push(windows[2:].flatten())
+                        self.assertEqual([len(args[0]) for args, _ in encode.call_args_list], [3, 4])
+                    self.assertEqual(actual, original.push(windows[2:].flatten()))
+
     def test_file_padding_and_context_overflow_are_explicit(self):
         import torch
         from qwen_audio_jev.hf.streaming_jev import streaming_inputs, JevStreamingSession
