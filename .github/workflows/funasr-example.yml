@@ -1,0 +1,34 @@
+name: FunASR documentation example
+
+on:
+  push:
+    branches: [main]
+    paths: &example_paths
+      - 'README*.md'
+      - 'examples/score.json'
+      - 'examples/audios/score.wav'
+      - 'src/qwen_audio_jev/**'
+      - 'tests/test_funasr_example.py'
+      - 'tests/test_protocol.py'
+      - '.github/workflows/funasr-example.yml'
+  pull_request:
+    paths: *example_paths
+
+permissions:
+  contents: read
+
+jobs:
+  score-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Run protocol and README contracts (no model inference)
+        env:
+          PYTHONPATH: src
+        run: |
+          python3 -m unittest discover -s tests -p test_protocol.py
+          python3 -m unittest discover -s tests -p test_funasr_example.py
