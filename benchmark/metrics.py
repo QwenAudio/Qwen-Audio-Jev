@@ -28,6 +28,7 @@ def correlation(x, y):
 def binary_metrics(gold, probabilities, threshold=0.5):
     if any(y not in (0, 1) for y in gold):
         raise ValueError('Binary evaluation requires hard 0/1 gold labels')
+    gold = [int(y) for y in gold]
     predictions = [int(p >= threshold) for p in probabilities]
     tp = sum(y == p == 1 for y, p in zip(gold, predictions))
     fp = sum(y == 0 and p == 1 for y, p in zip(gold, predictions))
