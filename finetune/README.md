@@ -6,6 +6,17 @@ examples, then prepare your own data in the same format. Run commands from the
 repository root. Follow the root README to install the HF environment and
 FFmpeg. Start with Tiny and `--trainable heads` to check the workflow.
 
+## Choose a training entry point
+
+Both trainers accept the labelled JSONL format below and use Jev's processor, decision heads and supervised loss.
+
+| Entry point | Data and checkpoints |
+| --- | --- |
+| [Jev's single-GPU trainer](train.py) | Pass the training manifest with `--data`. The run writes a complete HF model directory and `TRAINING_COMPLETE.json` when training finishes. |
+| [FunASR recipe](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/README.md) · [中文版](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/README_zh.md) | Pass separate `--train` and `--validation` manifests. FunASR saves and validates each epoch, can resume from the last completed epoch and can export the best checkpoint as an HF directory. |
+
+Score the original HF checkpoint and the trained HF directory against the same held-out test manifest. [Jev benchmark](../benchmark/README.md) · [Using your own data with FunASR](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/task-guide.md)
+
 ## One example per JSONL line
 
 Training, evaluation and demos share the same labelled JSONL format. `request`

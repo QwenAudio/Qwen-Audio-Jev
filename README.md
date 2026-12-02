@@ -18,6 +18,7 @@ answer generation or free-text answer parsing.
 **Learn by task:** [31 tasks × 5 labelled audio examples](examples/TASKS.md) →
 [download, prepare, infer and evaluate](benchmark/README.md) →
 [prepare your own data and fine-tune](finetune/README.md).
+For epoch-level validation, resume and best-checkpoint export, use the [FunASR fine-tuning recipe](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/README.md).
 For a step-by-step walkthrough, see the [workflow guide](docs/workflow-guide.md).
 [Calling Examples](examples/CALLING_EXAMPLES.md).
 
