@@ -3,6 +3,9 @@
 [![Technical Report](https://img.shields.io/badge/Technical_Report-PDF-b31b1b?style=flat-square)](docs/technical_report.pdf)
 [![Hugging Face Jev](https://img.shields.io/badge/Hugging%20Face-Jev-FFD21E?style=flat-square&logo=huggingface&logoColor=black)](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev)
 [![Hugging Face Jev-Tiny](https://img.shields.io/badge/Hugging%20Face-Jev--Tiny-FFD21E?style=flat-square&logo=huggingface&logoColor=black)](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny)
+[![ModelScope Jev](https://img.shields.io/badge/ModelScope-Jev-624AFF?style=flat-square)](https://modelscope.cn/models/FunAudioLLM/Qwen-Audio-3.1-Jev)
+[![ModelScope Jev-Tiny](https://img.shields.io/badge/ModelScope-Jev--Tiny-624AFF?style=flat-square)](https://modelscope.cn/models/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny)
+[![ZeroGPU Demo](https://img.shields.io/badge/ZeroGPU-Try%20it%20online-2EA44F?style=flat-square&logo=huggingface&logoColor=white)](https://huggingface.co/spaces/hugging-apps/qwen-audio-jev)
 [![Demo](https://img.shields.io/badge/Demo-Try%20it%20online-2EA44F?style=flat-square)](https://qwenaudio.github.io/qwen-audio-jev/)
 
 [English](README.md) | [简体中文](README.zh-CN.md)
