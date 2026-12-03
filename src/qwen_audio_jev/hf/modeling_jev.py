@@ -89,6 +89,12 @@ class JevForAudioDecision(PreTrainedModel):
                     if (name.endswith(expert_weights) and weight.device.type == "cpu"
                             and weight.data_ptr() % 16):
                         weight.set_(weight.detach().clone())
+        # Match the CPU allocator alignment of freshly constructed decision
+        # heads: some CPU linear kernels reduce unaligned weights differently.
+        with torch.no_grad():
+            for weight in model.jev_decision_head.parameters():
+                if weight.device.type == "cpu" and weight.data_ptr() % 64:
+                    weight.set_(weight.detach().clone())
         model.eval().requires_grad_(False)
         return (model, info) if wants_info else model
 
