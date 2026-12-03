@@ -80,6 +80,21 @@ class JevForAudioDecision(PreTrainedModel):
         model, info = super().from_pretrained(*args, output_loading_info=True, **kwargs)
         if any(info.get(k) for k in ("missing_keys", "unexpected_keys", "mismatched_keys", "error_msgs")):
             raise ValueError("Incomplete or incompatible HF Jev weights: " + str(info))
+        if model.config.variant == "base":
+            # CPU grouped_mm requires 16-byte alignment; a safetensors view
+            # need not start on that boundary. Keep already aligned storage.
+            expert_weights = (".mlp.experts.gate_up_proj", ".mlp.experts.down_proj")
+            with torch.no_grad():
+                for name, weight in model.language_model.named_parameters():
+                    if (name.endswith(expert_weights) and weight.device.type == "cpu"
+                            and weight.data_ptr() % 16):
+                        weight.set_(weight.detach().clone())
+        # Match the CPU allocator alignment of freshly constructed decision
+        # heads: some CPU linear kernels reduce unaligned weights differently.
+        with torch.no_grad():
+            for weight in model.jev_decision_head.parameters():
+                if weight.device.type == "cpu" and weight.data_ptr() % 64:
+                    weight.set_(weight.detach().clone())
         model.eval().requires_grad_(False)
         return (model, info) if wants_info else model
 

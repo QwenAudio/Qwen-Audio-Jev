@@ -125,6 +125,30 @@ class MetricTests(unittest.TestCase):
         self.assertEqual(perfect['roc_auc'],1);self.assertEqual(perfect['eer'],0)
         self.assertIsNone(binary_metrics([1,1],[0.6,0.7])['roc_auc'])
 
+    def test_binary_labels_may_be_serialized_as_floats(self):
+        # validate_target accepts int or float, and the bundled Noul tutorials use both.
+        probabilities=[0.1,0.2,0.8,0.9]
+        expected=binary_metrics([0,0,1,1],probabilities)
+        for gold in [[0.0,0.0,1.0,1.0],[0,0.0,1,1.0]]:
+            with self.subTest(gold=gold):self.assertEqual(binary_metrics(gold,probabilities),expected)
+        self.assertEqual(expected['roc_auc'],1);self.assertEqual(expected['eer'],0)
+        with self.assertRaisesRegex(ValueError,'hard 0/1'):binary_metrics([0,0.5,1],probabilities[:3])
+
+    def test_every_bundled_noul_tutorial_is_scoreable(self):
+        catalog=json.loads((ROOT/'examples/tasks/catalog.json').read_text())
+        for task,entry in catalog['tasks'].items():
+            if entry['request']['task']!='noul' or entry['audio_availability']!='bundled':continue
+            rows=load_examples(ROOT/'examples'/entry['samples']);predictions=[]
+            for row in rows:
+                bundle=bundle_for(row['request'])
+                if row['request'].get('streaming'):
+                    response=stream_response_for(bundle,[0.9 if y else 0.1 for y in row['target']],2560*len(row['target']))
+                else:
+                    response=response_for(bundle,0.9 if row['target'] else 0.1)
+                predictions.append({'id':row['id'],'response':response})
+            with self.subTest(task=task):
+                self.assertEqual(evaluate(rows,predictions)['accuracy'],1)
+
     def test_score_normalization_ids_and_streaming_mask(self):
         source=load_examples(ROOT/'examples/tasks/quality/samples.jsonl')[:1]
         row=copy.deepcopy(source[0]);row['target']=1.0

@@ -173,7 +173,9 @@ class NativeHFTests(unittest.TestCase):
                 self.assertFalse(any("lm_head" in name for name in model.state_dict()))
                 model.save_pretrained(directory)
                 path = Path(directory) / "model.safetensors"
-                state = load_file(path)
+                # load_file tensors keep the file's memory mapping alive; clone so
+                # save_file can rewrite the same path on Windows (os error 1224).
+                state = {k: v.clone() for k, v in load_file(path).items()}
                 state["language_model.lm_head.weight"] = torch.zeros(64, 16)
                 save_file(state, path, metadata={"format": "pt"})
                 with self.assertRaisesRegex(ValueError, "without an AR output head"):
@@ -188,7 +190,8 @@ class NativeHFTests(unittest.TestCase):
             model = JevForAudioDecision(self.config()).eval()
             model.save_pretrained(directory)
             path = Path(directory) / "model.safetensors"
-            state = load_file(path)
+            # Clone for the same reason as in test_ar_output_weights_are_rejected_for_both_variants.
+            state = {k: v.clone() for k, v in load_file(path).items()}
             del state["jev_decision_head.score.bias"]
             save_file(state, path, metadata={"format": "pt"})
             with self.assertRaisesRegex(ValueError, "decision heads"):
