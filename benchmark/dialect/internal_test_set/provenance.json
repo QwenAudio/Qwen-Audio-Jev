@@ -1,0 +1,265 @@
+{
+  "model": "Qwen-Audio-3.1-Jev-Tiny",
+  "collected_on": "2026-12-03",
+  "usage": "selected correct calling examples; not a benchmark performance estimate",
+  "distribution": "internal Alicode repository; original audio usage terms apply",
+  "model_metadata": {
+    "checkpoint": "/cpfs_speech/users/gq544413/qwen_audio_jev_261201/qwen-audio-3.1-jev-tiny_hf",
+    "checkpoint_pins": {
+      "config.json": "38819fdc93e35ffbb210afe36e24683843549ac0ae160b7fc86f4a2b01d78abd",
+      "model.safetensors.index.json": "110ad565aa2e5acb7b0095d758ad78fd86b46a7daced52278630044778658670",
+      "modeling_jev.py": "a75f5069083c839f49b072272e16317b0c42fbd9da2c8fb0f866982234d5b7d7",
+      "part-00001.safetensors": "72fbe9eac8c61e70bbb814a6cce835de8ce0e4f0a2b98d03f414bd2166f17560"
+    },
+    "torch": "2.7.0a0+ecf3bae40a.nv25.02",
+    "transformers": "5.3.0",
+    "gpu": "NVIDIA L20Z",
+    "gpu_count": 1,
+    "dtype": "bfloat16",
+    "binary_threshold": 0.5,
+    "coarse_candidates": [
+      "东北官话",
+      "冀鲁官话",
+      "胶辽官话",
+      "中原官话",
+      "兰银官话",
+      "江淮官话",
+      "西南官话",
+      "吴语",
+      "赣语",
+      "闽语",
+      "粤语",
+      "客家话",
+      "北京官话",
+      "晋语",
+      "湘语",
+      "unknown"
+    ],
+    "wu_candidates": [
+      "上海话",
+      "苏州话",
+      "宁波话",
+      "杭州话",
+      "温州话"
+    ],
+    "independent_tasks": true,
+    "evaluate_sha256": "f893a0e2ee88bbea076ade1ccfe5aba082d2d83a26484b34a3ba1def8eedc86e"
+  },
+  "source_predictions_sha256": "0df280065a821dcbfd6f316c8c6e0ee6800320240ff91db0f869e68be25a99c6",
+  "source_summary_sha256": "f47bbb45ab1088f34159cbbdecce8b5ab8635410a53dc1faf06e9f053aed4ba6",
+  "source_labels_sha256": "0d3caaa9ccf104d2f3fcf09e4d723eb074804f4c3d9ee0ab6d39213c574ce813",
+  "protocol": {
+    "questions": {
+      "binary": "这段音频中的语音是否为方言？",
+      "coarse": "提供的音频是方言音频，请识别方言大类。",
+      "wu_fine": "提供的音频是吴语方言音频，请识别具体的子类方言。"
+    },
+    "binary_criteria": {
+      "true": "音频中的语音使用方言，不是普通话。",
+      "false": "音频中的语音使用普通话，包括带有地方口音的普通话。"
+    },
+    "coarse_candidates": [
+      "东北官话",
+      "冀鲁官话",
+      "胶辽官话",
+      "中原官话",
+      "兰银官话",
+      "江淮官话",
+      "西南官话",
+      "吴语",
+      "赣语",
+      "闽语",
+      "粤语",
+      "客家话",
+      "北京官话",
+      "晋语",
+      "湘语",
+      "unknown"
+    ],
+    "wu_candidates": [
+      "上海话",
+      "苏州话",
+      "宁波话",
+      "杭州话",
+      "温州话"
+    ],
+    "scope": "independent binary, true-dialect coarse, and true-Wu fine; not an end-to-end cascade",
+    "historical_coarse_extension": [
+      "北京官话",
+      "晋语",
+      "湘语"
+    ]
+  },
+  "selection": {
+    "duration_seconds": [
+      3,
+      12
+    ],
+    "minimum_noul_probability": 0.95,
+    "coarse_prediction_matches_reference": true,
+    "wu_subtype_also_correct": true,
+    "ranking": [
+      "choice_probability descending",
+      "noul_probability descending",
+      "source_id ascending"
+    ]
+  },
+  "samples": [
+    {
+      "id": "northeastern",
+      "dialect": "东北官话",
+      "source_record_id": "dialect_eval_000233.wav",
+      "source_label": "方言-东北官话",
+      "audio": "audio/northeastern.wav",
+      "audio_sha256": "cde4e761f899cff2a5f961a1c6e302c5af903d8d1508235b8a2869dbc762bfbd",
+      "duration_seconds": 9.958625,
+      "prediction": "东北官话",
+      "probability": 0.9616355895996094,
+      "probability_dialect": 0.9998511075973511,
+      "original_audio": "oss://fun-resource-shanghai/ni.chongjia/data/open_source_data/KeSpeech/Audio/1029012/phase1/1029012_ed822b30.wav",
+      "source_cohorts": [
+        "开源方言_KeSpeech-Northeastern_ast"
+      ],
+      "fine_reference": null,
+      "wu_fine": null
+    },
+    {
+      "id": "jiao-liao",
+      "dialect": "胶辽官话",
+      "source_record_id": "dialect_eval_000828.wav",
+      "source_label": "方言-胶辽官话-青岛话",
+      "audio": "audio/jiao-liao.wav",
+      "audio_sha256": "83ed2a663493b9fa15d7d7e7fa427f579d3c7c9a207b1fa18417b9ce51ecb63f",
+      "duration_seconds": 8.855,
+      "prediction": "胶辽官话",
+      "probability": 0.9944882988929749,
+      "probability_dialect": 0.9992445707321167,
+      "original_audio": "oss://fun-resource-shanghai/audio_raw/aidata/20260420/asr_eval_dialect/非聚集语系_山东_青岛_市南_53.wav",
+      "source_cohorts": [
+        "AIDATA方言_青岛_asr"
+      ],
+      "fine_reference": "青岛话",
+      "wu_fine": null
+    },
+    {
+      "id": "wu",
+      "dialect": "吴语",
+      "source_record_id": "dialect_eval_001147.wav",
+      "source_label": "方言-吴语-苏州话",
+      "audio": "audio/wu.wav",
+      "audio_sha256": "459a57389c0181e34e97be82aff4d0502641f9594fe0112199e26e5ffa812530",
+      "duration_seconds": 9.9995625,
+      "prediction": "吴语",
+      "probability": 0.9999905824661255,
+      "probability_dialect": 1.0,
+      "original_audio": "oss://fun-resource-shanghai/audio_raw/aidata/20260420/asr_eval_dialect/非聚集语系_江苏_苏州_姑苏_206.wav",
+      "source_cohorts": [
+        "AIDATA方言_苏州_asr",
+        "通用方言_方言-苏州_asr"
+      ],
+      "fine_reference": "苏州话",
+      "wu_fine": {
+        "prediction": "苏州话",
+        "probabilities": {
+          "上海话": 0.00382427079603076,
+          "苏州话": 0.9961200952529907,
+          "宁波话": 4.4083394641347695e-06,
+          "杭州话": 1.5474728343178867e-06,
+          "温州话": 4.966860797139816e-05
+        },
+        "input_tokens": 171
+      }
+    },
+    {
+      "id": "gan",
+      "dialect": "赣语",
+      "source_record_id": "dialect_eval_001336.wav",
+      "source_label": "方言-赣语-南昌话",
+      "audio": "audio/gan.wav",
+      "audio_sha256": "046cc0f2192da946227cf82a871eceadcf4a41f6f76e57000865dc279736dd71",
+      "duration_seconds": 8.1595625,
+      "prediction": "赣语",
+      "probability": 0.9985159039497375,
+      "probability_dialect": 0.9999974966049194,
+      "original_audio": "oss://fun-resource-shanghai/audio_raw/aidata/20260420/asr_eval_dialect/非聚集语系_江西_南昌_南昌_709.wav",
+      "source_cohorts": [
+        "AIDATA方言_南昌_asr",
+        "通用方言_方言-南昌_asr"
+      ],
+      "fine_reference": "南昌话",
+      "wu_fine": null
+    },
+    {
+      "id": "cantonese",
+      "dialect": "粤语",
+      "source_record_id": "dialect_eval_001501.wav",
+      "source_label": "方言-粤语",
+      "audio": "audio/cantonese.wav",
+      "audio_sha256": "933a03dd6db43bfd91d7cd8eae33826def472378c77d396c3ffed62aac154c55",
+      "duration_seconds": 5.888,
+      "prediction": "粤语",
+      "probability": 1.0,
+      "probability_dialect": 1.0,
+      "original_audio": "oss://fun-resource-shanghai/audio_raw/open_source/WSYue-ASR-eval/Short/wav/gd0052317_399740_405410.wav",
+      "source_cohorts": [
+        "开源方言_WSYue-short_粤语_asr"
+      ],
+      "fine_reference": null,
+      "wu_fine": null
+    },
+    {
+      "id": "southwestern",
+      "dialect": "西南官话",
+      "source_record_id": "dialect_eval_000976.wav",
+      "source_label": "方言-西南官话-四川话",
+      "audio": "audio/southwestern.wav",
+      "audio_sha256": "128295cca7984f1e639ee5d9858086a35fd2f3410897fd82c7b20a4affc3fd96",
+      "duration_seconds": 7.1253125,
+      "prediction": "西南官话",
+      "probability": 0.9989782571792603,
+      "probability_dialect": 0.9999998807907104,
+      "original_audio": "oss://fun-resource-shanghai/audio_raw/aidata/20260420/asr_eval_dialect/四川方言_四川_宜宾_叙州_32.wav",
+      "source_cohorts": [
+        "AIDATA方言_四川_asr"
+      ],
+      "fine_reference": "四川话",
+      "wu_fine": null
+    },
+    {
+      "id": "min",
+      "dialect": "闽语",
+      "source_record_id": "dialect_eval_001467.wav",
+      "source_label": "方言-闽语-闽南话",
+      "audio": "audio/min.wav",
+      "audio_sha256": "83c8e2d36483f15a292ad8f0c88a0347ee5af8defc4f42c85234c10be9f27291",
+      "duration_seconds": 6.42,
+      "prediction": "闽语",
+      "probability": 0.9999792575836182,
+      "probability_dialect": 1.0,
+      "original_audio": "oss://fun-resource-shanghai/wangpeiyao.wpy/data/test_data/qwen_app/dialect_testset/dialect_260428/方言P1/闽南语/wav_16k/hokkien_04.wav",
+      "source_cohorts": [
+        "qwen方言_0429闽南语_ast"
+      ],
+      "fine_reference": "闽南话",
+      "wu_fine": null
+    },
+    {
+      "id": "hakka",
+      "dialect": "客家话",
+      "source_record_id": "dialect_eval_001786.wav",
+      "source_label": "方言-客家话",
+      "audio": "audio/hakka.wav",
+      "audio_sha256": "0cac8d1995a20b0c27480a5210bce3ed68193035391d9158ff0e179f3928e502",
+      "duration_seconds": 6.7053125,
+      "prediction": "客家话",
+      "probability": 0.9999945163726807,
+      "probability_dialect": 1.0,
+      "original_audio": "oss://fun-resource-shanghai/wangpeiyao.wpy/data/test_data/qwen_app/dialect_testset/dialect_260428/方言P1/客家话/wav_16k/hakka_111.wav",
+      "source_cohorts": [
+        "qwen方言_0429客家话_ast"
+      ],
+      "fine_reference": null,
+      "wu_fine": null
+    }
+  ]
+}

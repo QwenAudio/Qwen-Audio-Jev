@@ -9,6 +9,12 @@ The benchmark runner loads a Hugging Face model and writes predictions keyed by
 benchmark record ID for the evaluator. To try a task sample with the FunASR vLLM
 backend, use the [task demo instructions](../examples/TASKS.md#run-a-demo).
 
+For bundled, verified dialect calls, see the
+[internal dialect test-set examples](dialect/internal_test_set/README.md): one
+recorded correct Jev-Tiny example for each of eight dialects, with audio,
+copy-ready calls and the original 16-candidate probabilities. These selected
+examples demonstrate calling conventions rather than full-test performance.
+
 ## Start with language identification
 
 Install the HF environment described in the root README and set
@@ -81,7 +87,9 @@ Single-class binary sets have null AUC/EER, and constant rating arrays have null
 correlations. Select thresholds on independent validation data and fix them
 before test evaluation.
 
-No new measured results are included with these recipes. Run inference and
+The dataset recipes do not include new full-test measurements. The internal
+dialect examples include explicitly selected, archived per-record predictions.
+Run inference and
 evaluation to generate metrics for the checkpoint and data you select.
 [Previously reported metrics](../docs/benchmarks.md) remain historical
 references. Five tutorial records demonstrate the format and cannot establish

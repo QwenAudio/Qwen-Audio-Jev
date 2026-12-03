@@ -1,0 +1,8 @@
+{"id": "northeastern", "response": {"model": "qwen-audio-jev", "answers": {"binary": {"type": "noul", "noul": 0.9998511075973511}}}}
+{"id": "jiao-liao", "response": {"model": "qwen-audio-jev", "answers": {"binary": {"type": "noul", "noul": 0.9992445707321167}}}}
+{"id": "wu", "response": {"model": "qwen-audio-jev", "answers": {"binary": {"type": "noul", "noul": 1.0}}}}
+{"id": "gan", "response": {"model": "qwen-audio-jev", "answers": {"binary": {"type": "noul", "noul": 0.9999974966049194}}}}
+{"id": "cantonese", "response": {"model": "qwen-audio-jev", "answers": {"binary": {"type": "noul", "noul": 1.0}}}}
+{"id": "southwestern", "response": {"model": "qwen-audio-jev", "answers": {"binary": {"type": "noul", "noul": 0.9999998807907104}}}}
+{"id": "min", "response": {"model": "qwen-audio-jev", "answers": {"binary": {"type": "noul", "noul": 1.0}}}}
+{"id": "hakka", "response": {"model": "qwen-audio-jev", "answers": {"binary": {"type": "noul", "noul": 1.0}}}}
