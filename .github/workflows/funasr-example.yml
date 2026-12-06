@@ -12,6 +12,9 @@ on:
       - 'src/qwen_audio_jev/**'
       - 'tests/test_funasr_example.py'
       - 'tests/test_packet_example.py'
+      - 'docs/tiny-cpu-gguf.md'
+      - 'examples/tasks/instrument/demo.json'
+      - 'tests/test_tiny_cpu_guide.py'
       - 'tests/test_protocol.py'
       - '.github/workflows/funasr-example.yml'
   pull_request:
@@ -36,3 +39,7 @@ jobs:
           python3 -m unittest discover -s tests -p test_protocol.py
           python3 -m unittest discover -s tests -p test_funasr_example.py
           python3 -m unittest discover -s tests -p test_packet_example.py
+      - name: Check Tiny CPU guide output handling (no weights)
+        run: |
+          jq --version
+          python3 -m unittest discover -s tests -p test_tiny_cpu_guide.py
