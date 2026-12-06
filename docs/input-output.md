@@ -34,7 +34,7 @@ question text in `question`.
 | `score_values` | Optional for Score. A numeric value for each level. Providing it adds `mapped_score` to the response. |
 | `audio` | One or two local audio file paths. |
 | `audio_roles` | Optional. The role of each attachment: `input`, `reference`, or `comparison`. |
-| `question_id` | Optional. The question identifier in the response. |
+| `question_id` | Defaults to `q1`. The model reads this key in the system prompt’s `questions` object and returns the answer under the same key in `answers`. Changing it can change the probabilities. |
 | `streaming` | Optional boolean, default false. Qwen-Audio-3.1-Jev-Tiny emits one decision every 160 ms. |
 | `pad_final_chunk` | Optional boolean, default false. Explicitly zero-pad a final partial streaming chunk. |
 
