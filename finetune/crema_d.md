@@ -50,9 +50,11 @@ Export the best validation checkpoint. For each checkpoint, run inference on the
 python "$RECIPE/export.py" --run "$JEV_SOURCE/runs/crema-joy-fit" --weights model.pt.best \
   --output "$JEV_SOURCE/runs/crema-joy-export"
 export PYTHONPATH="$JEV_SOURCE/src${PYTHONPATH:+:$PYTHONPATH}"
-for version in original tuned. do
+for version in original tuned; do
   ckpt="$JEV_CHECKPOINT"
-  if [ "$version" = tuned ]. then ckpt="$JEV_SOURCE/runs/crema-joy-export". fi
+  if [ "$version" = tuned ]; then
+    ckpt="$JEV_SOURCE/runs/crema-joy-export"
+  fi
   python benchmark/run.py --gpus 1 --seq-length 2048 --checkpoint "$ckpt" \
     --data "$DATA/test.jsonl" --output "$DATA/$version.predictions.jsonl"
   python benchmark/evaluate.py --data "$DATA/test.jsonl" \
