@@ -15,7 +15,7 @@ space into a structured decision. A dedicated decision head returns probabilitie
 or a rating in one question-conditioned forward pass, without autoregressive
 answer generation or free-text answer parsing.
 
-**Try the full model in your browser.** Use the [official Hugging Face Space](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev) to ask a multiple-choice question (Choice), test a yes/no proposition (Noul), or rate a clip on an ordered scale (Score).
+**Try Jev and Jev-Tiny in your browser.** With the full Jev model, ask a multiple-choice question (Choice), test a yes/no proposition (Noul), or rate a clip on an ordered scale (Score). In **Speech activity (Tiny)**, upload your own recording to see the original Jev-Tiny model’s speech probability for each 160 ms window. [Open the official Hugging Face Space](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev)
 
 [Model Weights](docs/huggingface.md#weight-downloads) · [FunASR AutoModel](#funasr-automodel) ·
 [FunASR vLLM inference](docs/vllm.md) · [Task Demos](examples/TASKS.md) · [Roadmap](#roadmap) · [Citation](#citation)

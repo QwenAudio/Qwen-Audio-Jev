@@ -22,6 +22,10 @@ record includes public dataset identity, source ID, attribution and terms.
 
 ## Run a demo
 
+Open **Speech activity (Tiny)** in the Jev Space (under **More tabs** on narrow
+screens). Upload a recording or try the example, then select **Analyze speech
+activity** to view the completed recording’s speech probabilities in 160 ms windows. [Try it in the Jev Space](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev)
+
 ```bash
 python examples/task_demo.py --task streaming_vad --sample 1 --print-request
 python examples/task_demo.py --task streaming_vad --sample 1 --validate-only
