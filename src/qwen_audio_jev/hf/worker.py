@@ -1,6 +1,5 @@
 """Run one native HF Jev inference request."""
 import argparse
-from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
 import sys
@@ -11,7 +10,7 @@ import transformers
 
 from qwen_audio_jev.hf import JevForAudioDecision
 from qwen_audio_jev.hf.processing_jev import JevProcessor
-from qwen_audio_jev.hf_runner import atomic_json, digest_file, inspect_hf_checkpoint
+from qwen_audio_jev.hf_runner import atomic_json, inspect_hf_checkpoint, verify_export_receipt
 from qwen_audio_jev.protocol import response_for, stream_response_for
 from qwen_audio_jev.variants import JEV_TINY
 
@@ -56,17 +55,7 @@ def main():
     if gpus == 1 and (torch.cuda.device_count() != 1 or not torch.cuda.is_available()):
         raise RuntimeError("HF Jev GPU inference requires one visible GPU")
     device = "cuda:0" if gpus else "cpu"
-    receipt = checkpoint / "HF_EXPORT_COMPLETE.json"
-    if receipt.exists():
-        manifest = json.loads(receipt.read_text())
-        if manifest.get("status") != "PASS" or manifest.get("format") != "huggingface_qwen_audio_jev_v1":
-            raise ValueError("Incomplete HF export")
-        def verify(record):
-            path = checkpoint / record["file"]
-            if Path(record["file"]).name != record["file"] or path.stat().st_size != record["bytes"] or digest_file(path) != record["sha256"]:
-                raise ValueError("HF export integrity check failed: " + record["file"])
-        with ThreadPoolExecutor(max_workers=4) as pool:
-            list(pool.map(verify, manifest["files"]))
+    if verify_export_receipt(checkpoint):
         print("JEV_HF_EXPORT_SHA256_VERIFIED", flush=True)
     started = time.monotonic()
     model = JevForAudioDecision.from_pretrained(checkpoint, dtype=torch.bfloat16 if gpus else torch.float32,

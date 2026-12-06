@@ -1,6 +1,7 @@
 """HF release contracts and inference for both model variants."""
 import importlib.util
 from importlib import metadata
+import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -9,7 +10,7 @@ import unittest
 import wave
 from unittest.mock import patch
 
-from qwen_audio_jev.hf_runner import JevModel, inspect_hf_checkpoint
+from qwen_audio_jev.hf_runner import JevModel, inspect_hf_checkpoint, verify_export_receipt
 from qwen_audio_jev.variants import normalize_variant
 
 
@@ -46,6 +47,47 @@ class HFCheckpointTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaisesRegex(ValueError, "config.json"):
                 inspect_hf_checkpoint(directory)
+
+    @staticmethod
+    def write_export_receipt(root, files):
+        records = []
+        for name in files:
+            content = (root / name).read_bytes()
+            records.append({"file": name, "bytes": len(content),
+                            "sha256": hashlib.sha256(content).hexdigest()})
+        (root / "HF_EXPORT_COMPLETE.json").write_text(json.dumps({
+            "status": "PASS", "format": "huggingface_qwen_audio_jev_v1", "files": records}))
+
+    def test_legacy_receipt_accepts_edited_or_missing_model_card(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.assertFalse(verify_export_receipt(root))
+            card = root / "README.md"
+            card.write_text("original model card")
+            (root / "config.json").write_text("{}")
+            self.write_export_receipt(root, ["README.md", "config.json"])
+            self.assertTrue(verify_export_receipt(root))
+            card.write_text("updated model card with evaluation results")
+            self.assertTrue(verify_export_receipt(root))
+            card.unlink()
+            self.assertTrue(verify_export_receipt(root))
+
+    def test_receipt_checks_every_other_listed_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            names = ["model.safetensors.index.json", "part-00001.safetensors", "config.json",
+                     "tokenizer.json", "chat_template.jinja", "mel_filters.npz", "modeling_jev.py",
+                     "THIRD_PARTY_NOTICES.md"]
+            for name in names:
+                (root / name).write_bytes(b"A")
+            self.write_export_receipt(root, names)
+            self.assertTrue(verify_export_receipt(root))
+            for name in names:
+                with self.subTest(name=name):
+                    (root / name).write_bytes(b"B")
+                    with self.assertRaisesRegex(ValueError, "integrity check failed"):
+                        verify_export_receipt(root)
+                    (root / name).write_bytes(b"A")
 
     def test_multigpu_profile_rejected_before_checkpoint_access(self):
         for count in (-1, 2, 8):

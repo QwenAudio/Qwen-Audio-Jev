@@ -1,4 +1,5 @@
 """Single-process HF inference. Checkpoints and model libraries load only on demand."""
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -50,6 +51,28 @@ def digest_file(path):
         for block in iter(lambda: stream.read(8 * 1024 * 1024), b""):
             digest.update(block)
     return digest.hexdigest()
+
+
+def verify_export_receipt(checkpoint):
+    """Verify the optional v1 receipt, excluding the editable root model card."""
+    receipt = checkpoint / "HF_EXPORT_COMPLETE.json"
+    if not receipt.exists():
+        return False
+    manifest = json.loads(receipt.read_text())
+    if manifest.get("status") != "PASS" or manifest.get("format") != "huggingface_qwen_audio_jev_v1":
+        raise ValueError("Incomplete HF export")
+
+    def verify(record):
+        name = record["file"]
+        if name == "README.md":
+            return
+        path = checkpoint / name
+        if Path(name).name != name or path.stat().st_size != record["bytes"] or digest_file(path) != record["sha256"]:
+            raise ValueError("HF export integrity check failed: " + name)
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        list(pool.map(verify, manifest["files"]))
+    return True
 
 
 def inspect_hf_checkpoint(path, *, variant=None):
