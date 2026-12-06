@@ -22,6 +22,20 @@ A dash means not reported.
 | FLEURS-20 | 99.10 | 40.10 | 99.10 | 36.34 |
 | Samrómur-Age | 67.50 | 55.50 | 68.17 | 52.91 |
 
+### ESC-50 with 50 candidate labels
+
+With the original Tiny checkpoint, each of the 2,000 recordings was classified
+twice using the same English question and the same 50 sound labels. Order A
+shuffled the labels deterministically for each file. Order B moved its first 25
+labels to the end. The top prediction stayed the same on **117/2,000
+recordings (5.9%)**. Top-1 accuracy was 426/2,000 (21.3%)
+in order A and 484/2,000 (24.2%) in order B.
+
+The evaluation used all five original folds with 40 recordings per class and
+no task-specific fitting. Pretraining overlap is unknown. The downloadable
+manifests run with the [standard benchmark runner](../benchmark/README.md).
+[Per-recording results, candidate orders and source credits](https://huggingface.co/datasets/FunAudioLLM/Jev-Tiny-ESC50-Option-Order)
+
 ## Noul
 
 Accuracy, ROC AUC, and EER are percentages. Brier scores use probabilities
