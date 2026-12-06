@@ -21,6 +21,24 @@ Both trainers accept the labelled JSONL format below and use Jev's processor, de
 
 Score the original HF checkpoint and the trained HF directory against the same held-out test manifest. [Compare Tiny checkpoints on a CPU](../benchmark/README.md#compare-tiny-checkpoints-on-a-cpu) · [Jev benchmark](../benchmark/README.md) · [Using your own data with FunASR](https://github.com/modelscope/FunASR/blob/ff240b7fc524417e867f77a5a29b816e724583d1/examples/qwen_audio_jev/finetune/task-guide.md)
 
+## Calibrate a supervised checkpoint
+
+The optional RLCD stage uses the trained decision head and the same labelled audio
+manifests as SFT. Each question takes one model forward. From its valid outputs
+the trainer draws 32 actions, with 5% uniform exploration, and uses a leave-one-out
+baseline for the policy-gradient update. Choice and Noul optimize the Brier
+discrepancy. Score also includes 0.25 times the normalized ranked probability
+score, which takes the order of the rating levels into account. [Jev report, section 3.2](https://arxiv.org/html/2610.21614v1#S3.SS2)
+
+Use the SDK functions `rlcd_loss(logits, request, target, mask)` for training and
+`calibration_loss(logits, request, target, mask)` for validation. The sampled
+training loss can be negative. Select checkpoints by the deterministic validation
+discrepancy, then compare calibration and task accuracy on an untouched test set.
+Both objectives ignore masked windows and unused output logits. For soft Noul
+labels, the target is a two-outcome distribution. Fractional Score labels allocate
+mass to adjacent levels as in supervised training. For these soft targets the
+discrepancy measures distance from that target distribution.
+
 ## One example per JSONL line
 
 Training, evaluation and demos share the same labelled JSONL format. `request`
