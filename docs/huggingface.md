@@ -85,6 +85,31 @@ tiny_result = tiny.infer(request, base_dir=path.parent)
 See [Inference Environments and Model Weights](environment.md) for BF16 weight sizes and
 [Input and Output](input-output.md) for request fields.
 
+## Classify environmental sounds with Transformers
+
+The fine-tuned ESC-10 checkpoint accepts a recording directly through the
+Transformers audio classification pipeline. Its training question and ten sound
+labels are fixed. On a CPU, install PyTorch, Transformers 5.3.0 and FFmpeg,
+then point the pipeline at a local recording.
+
+```python
+from transformers import pipeline
+
+classify = pipeline(
+    "audio-classification",
+    model="FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-ESC10",
+    trust_remote_code=True,
+    device=-1,
+    dtype="float32",
+)
+print(classify("recording.wav", top_k=3))
+```
+
+Each result contains a label and its probability. Use `top_k=None` for all ten.
+The [model card](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-ESC10#use-transformers-on-a-cpu)
+provides a credited sea-waves sample, and the
+[FunASR training notebook](../finetune/esc10.ipynb) reproduces the fine-tuning run.
+
 ## Using `from_pretrained()`
 
 After installing the repository, load the model and processor directly:
