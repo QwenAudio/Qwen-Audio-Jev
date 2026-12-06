@@ -71,6 +71,8 @@ include playable audio, reference labels, predictions and scores for all 12 cand
 
 ## Prepare data and fine-tune
 
+[Train the twelve-class speech command head with FunASR](../../../finetune/speech_commands.md) using disjoint training and validation speakers, then evaluate on the official test archive.
+
 Read the [data format guide](../../../finetune/README.md). Choice targets are
 exact candidate keys, Noul targets are probabilities in 0–1, and Score targets
 are continuous native levels in 0..K−1. Streaming targets/masks align to 160 ms steps.

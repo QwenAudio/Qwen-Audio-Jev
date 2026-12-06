@@ -8,6 +8,8 @@ FFmpeg. Start with Tiny and `--trainable heads` to check the workflow.
 
 The [ESC-10 notebook](esc10.ipynb) runs a complete FunASR experiment on one native BF16 CUDA GPU, from preparing environmental recordings to evaluating the original and exported checkpoints.
 
+The [Speech Commands recipe](speech_commands.md) adapts the Choice head for ten English words, background sound and other speech. It compares both checkpoints on all 4,890 official test recordings.
+
 ## Choose a training entry point
 
 Both trainers accept the labelled JSONL format below and use Jev's processor, decision heads and supervised loss.

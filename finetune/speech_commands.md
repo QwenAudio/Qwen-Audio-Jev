@@ -1,0 +1,99 @@
+# Fine-tune Jev-Tiny for English speech commands with FunASR
+
+A command detector needs to recognize words like *yes* and *stop* and also to
+handle other speech and background sound. This recipe trains the Choice head
+for ten named commands plus `unknown` and `silence`. It preserves the SDK
+example's question, question ID and candidate order through training and
+evaluation. [Compare on your own recording](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=command-unknown)
+· [Download the trained checkpoint and per-clip predictions](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-Speech-Commands)
+
+## Prepare the data
+
+From the root of this Jev checkout, run the following in Bash. Use a fresh
+output directory. Preparation requires Python 3.10 or later and verifies both
+archives against the publisher's SHA-256 values before writing the manifests.
+
+```bash
+export JEV_SOURCE="$PWD"
+export WORK="$PWD/runs/speech-commands"
+mkdir -p "$WORK"
+for archive in speech_commands_v0.02.tar.gz speech_commands_test_set_v0.02.tar.gz; do
+  curl -fL --retry 3 -o "$WORK/$archive" \
+    "https://storage.googleapis.com/download.tensorflow.org/data/$archive"
+done
+python finetune/prepare_speech_commands.py \
+  --archive "$WORK/speech_commands_v0.02.tar.gz" \
+  --test-archive "$WORK/speech_commands_test_set_v0.02.tar.gz" \
+  --output-dir "$WORK/subset"
+python benchmark/prepare_speech_commands.py \
+  --archive "$WORK/speech_commands_test_set_v0.02.tar.gz" --output-dir "$WORK/test"
+```
+
+The default seed of 42 selects 64 training examples and 16 validation examples
+per class. The 768 training rows contain 538 speakers and all 25 out-of-vocabulary
+words. The 192 validation rows contain 105 other speakers. Speech examples
+retain their original WAV bytes. The preparer uses the official split lists,
+excludes test speakers, and checks waveform hashes after padding to one second
+to catch duplicates with different headers or durations. The companion test
+archive supplies the final 4,890 evaluation recordings. Audio by Pete Warden
+and the Speech Commands contributors is distributed under CC BY 4.0.
+[Dataset paper](https://arxiv.org/abs/1804.03209) · [Dataset catalog](https://www.tensorflow.org/datasets/catalog/speech_commands)
+
+The 64 training and 16 validation `silence` examples are generated from
+separate seeds using white noise, filtered noise and hum. The test set uses
+real recorded background sound. The generated `subset/protocol.json` records
+the source hashes, exact train/validation manifest hashes, counts and unknown
+word coverage. Both manifests carry the provenance for each recording.
+
+## Train and select an epoch
+
+Use Linux, FFmpeg, matching CUDA builds of PyTorch and TorchAudio, and one GPU
+with native BF16 support. Keep the variables from the previous block in the
+same shell. Clone FunASR into a new directory under `WORK` and install the
+training dependencies. [FunASR setup](https://github.com/modelscope/FunASR/blob/ff240b7fc524417e867f77a5a29b816e724583d1/examples/qwen_audio_jev/finetune/README.md)
+
+```bash
+git clone https://github.com/modelscope/FunASR.git "$WORK/FunASR"
+git -C "$WORK/FunASR" checkout --detach ff240b7fc524417e867f77a5a29b816e724583d1
+export RECIPE="$WORK/FunASR/examples/qwen_audio_jev/finetune"
+python -m pip install -e "$WORK/FunASR[train]" -r "$JEV_SOURCE/requirements/hf.txt" openai-whisper
+hf download FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny \
+  --revision 63057b786f90c0faf5a98ffaa285e05c9bb76a5d --local-dir "$WORK/original"
+export CUDA_VISIBLE_DEVICES=0
+export PYTHONPATH="$JEV_SOURCE/src${PYTHONPATH:+:$PYTHONPATH}"
+inputs=(--jev-source "$JEV_SOURCE" --checkpoint "$WORK/original" --seq-length 2048
+        --train "$WORK/subset/train.jsonl" --validation "$WORK/subset/validation.jsonl")
+python "$RECIPE/train.py" "${inputs[@]}" --check-inputs
+python "$RECIPE/train.py" "${inputs[@]}" --output "$WORK/train" \
+  --trainable heads --epochs 3 --learning-rate 0.0001 --seed 42
+python "$RECIPE/export.py" --run "$WORK/train" --weights model.pt.best --output "$WORK/export"
+```
+
+FunASR trains only the active Choice head and saves the checkpoint with the
+lowest validation loss as `model.pt.best`. Training uses an effective batch
+size of one. To continue an interrupted run, repeat the training command with
+`--resume`, keeping the same input files, settings and output directory.
+The export is a complete Jev checkpoint that can run through the standard SDK.
+
+## Compare both checkpoints
+
+```bash
+for checkpoint in original export; do
+  python benchmark/run.py --data "$WORK/test/test.jsonl" \
+    --checkpoint "$WORK/$checkpoint" --gpus 1 --seq-length 2048 \
+    --output "$WORK/results/$checkpoint.jsonl"
+  python benchmark/evaluate.py --data "$WORK/test/test.jsonl" \
+    --predictions "$WORK/results/$checkpoint.jsonl" \
+    --output "$WORK/results/$checkpoint-metrics.json"
+done
+```
+
+Compare the two predictions for each test ID. Report accuracy for the ten named
+words, and count how often each model predicts a named word for background or
+other speech. The original Tiny predicted a command for 265/408 background
+recordings and 389/408 out-of-vocabulary recordings with this prompt. Accuracy
+here counts all 4,890 official paths, including repeated WAVs. Errors per
+one-second test clip are distinct from false activations per hour on a continuous
+stream. Overlap with the original model's pretraining data is unknown.
+[Original test results and audio](https://huggingface.co/datasets/FunAudioLLM/Jev-Tiny-Speech-Commands-v2-Test)
+· [Fine-tuned results](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-Speech-Commands#evaluation)
