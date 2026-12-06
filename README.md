@@ -1,32 +1,22 @@
 # Qwen-Audio-Jev
 
-[![Technical Report](https://img.shields.io/badge/Technical_Report-PDF-b31b1b?style=flat-square)](docs/technical_report.pdf)
-[![Hugging Face Jev](https://img.shields.io/badge/Hugging%20Face-Jev-FFD21E?style=flat-square&logo=huggingface&logoColor=black)](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev)
-[![Hugging Face Jev-Tiny](https://img.shields.io/badge/Hugging%20Face-Jev--Tiny-FFD21E?style=flat-square&logo=huggingface&logoColor=black)](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny)
-[![ModelScope Jev](https://img.shields.io/badge/ModelScope-Jev-624AFF?style=flat-square)](https://modelscope.cn/models/FunAudioLLM/Qwen-Audio-3.1-Jev)
-[![ModelScope Jev-Tiny](https://img.shields.io/badge/ModelScope-Jev--Tiny-624AFF?style=flat-square)](https://modelscope.cn/models/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny)
-[![Community ZeroGPU demo by hugging-apps](https://img.shields.io/badge/hugging--apps-ZeroGPU%20demo-2EA44F?style=flat-square&logo=huggingface&logoColor=white)](https://huggingface.co/spaces/hugging-apps/qwen-audio-jev)
-[![Demo](https://img.shields.io/badge/Demo-Try%20it%20online-2EA44F?style=flat-square)](https://qwenaudio.github.io/qwen-audio-jev/)
+English | [简体中文](README.zh-CN.md) · [Technical report](docs/technical_report.pdf)
 
-[English](README.md) | [简体中文](README.zh-CN.md)
+Give Jev a recording, a question and a set of possible answers. In one forward pass it returns probabilities for the candidates (Choice), the probability of a yes/no proposition (Noul), or a rating on an ordered scale (Score).
 
-Qwen-Audio-Jev turns audio, a natural-language question, and an explicit answer
-space into a structured decision. A dedicated decision head returns probabilities
-or a rating in one question-conditioned forward pass, without autoregressive
-answer generation or free-text answer parsing.
+- **[Try your own audio in the browser](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev)**. In *General audio decisions*, choose Jev (GPU) or Tiny (CPU). Tiny accepts one or two clips totaling up to 30 seconds. To see when someone is speaking in 160 ms steps, switch to *Speech activity (Tiny)*.
+- **[Run Tiny on a local CPU](docs/environment.md#run-jev-tiny-on-cpu)**. Download the weights and run a first prediction with the commands in the guide. For GPU inference, follow the [quick start](#quick-start).
+- **[Fine-tune on your recordings](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/README.md)**. Prepare training and validation manifests, train with FunASR, resume a run and export its best checkpoint.
 
-**Try Jev and Jev-Tiny in your browser.** In **General audio decisions**, choose the full **Jev (GPU)** or the original **Jev-Tiny (CPU)** to answer multiple-choice questions (Choice), test yes/no propositions (Noul), or rate a clip on an ordered scale (Score). Tiny accepts one or two clips totaling up to 30 seconds and uses no GPU quota. In **Speech activity (Tiny)**, upload your own recording to see the speech probability for each 160 ms window. [Open the official Hugging Face Space](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev)
+## Try a fine-tuned Tiny model
 
-[Model Weights](docs/huggingface.md#weight-downloads) · [FunASR AutoModel](#funasr-automodel) ·
-[FunASR vLLM inference](docs/vllm.md) · [Task Demos](examples/TASKS.md) · [Roadmap](#roadmap) · [Citation](#citation)
+| What do you want to hear? | Where to start |
+| --- | --- |
+| Which of ten environmental sounds is this, such as sea waves or a dog barking? | [Run the CPU classifier](docs/huggingface.md#classify-environmental-sounds-with-transformers) · [Train it on ESC-10](finetune/esc10.ipynb) |
+| Is this one of ten English commands, another word, or background sound? | [Compare models on a recording](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=command-unknown) · [Train the command classifier](finetune/speech_commands.md) · [Listen to 25 commands it got wrong after training](https://huggingface.co/datasets/FunAudioLLM/Jev-Tiny-Speech-Commands-v2-Test/viewer/decision_changes/regressed) |
+| What fraction of people hearing only the voice would choose “happy”? | [Compare the original and tuned models](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=listener-joy) · [Reproduce the listener-vote experiment](finetune/crema_d.md) |
 
-**Learn by task:** [31 tasks × 5 labelled audio examples](examples/TASKS.md) →
-[download, prepare, infer and evaluate](benchmark/README.md) →
-[prepare your own data and fine-tune](finetune/README.md).
-For epoch-level validation, resume and best-checkpoint export, use the [FunASR fine-tuning recipe](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/README.md). Train Tiny on ten environmental sounds and compare checkpoints on held-out recordings in the [ESC-10 notebook](finetune/esc10.ipynb).
-For ten English speech commands, [train the Choice head with FunASR](finetune/speech_commands.md), [try your own recording](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=command-unknown) or [listen to all 25 commands that became errors after training](https://huggingface.co/datasets/FunAudioLLM/Jev-Tiny-Speech-Commands-v2-Test/viewer/decision_changes/regressed).
-For a step-by-step walkthrough, see the [workflow guide](docs/workflow-guide.md).
-[Calling Examples](examples/CALLING_EXAMPLES.md).
+In one CREMA-D recording the actor was asked to sound happy, yet **0 of 8** audio-only listeners chose happy. Play that clip in the comparison above to hear what the listeners judged and see both predictions for the same question. [Inspect the original votes](examples/tasks/emotion/README.md#what-did-listeners-hear)
 
 <a href="https://qwenaudio.github.io/qwen-audio-jev/#demos">
   <img src="docs/assets/decision-demo.gif" alt="Four-task walkthrough: select Choice, Noul, Score, or Streaming decisions; type a prompt and answer criteria; add audio; inspect candidate probabilities, a proposition probability, a rating, or continuous decisions." width="960" />
@@ -70,6 +60,8 @@ a Choice, Noul, or Score result. Both variants omit the AR text output head.
 | **Qwen-Audio-3.1-Jev** | ~636M | Qwen3.5-35B-A3B MoE, ~35B total and ~3B active parameters per token | General-purpose audio decisions, including audio question answering, speaker verification, and audio quality assessment |
 | **Qwen-Audio-3.1-Jev-Tiny** | ~160M | Qwen3.5-0.8B, dense, ~0.8B parameters | Deployments with limited inference resources |
 
+Download the original [Jev](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev) and [Tiny](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny) weights from Hugging Face or use ModelScope ([Jev](https://modelscope.cn/models/FunAudioLLM/Qwen-Audio-3.1-Jev), [Tiny](https://modelscope.cn/models/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny)). A [community ZeroGPU demo by hugging-apps](https://huggingface.co/spaces/hugging-apps/qwen-audio-jev) also hosts Jev.
+
 Run Tiny locally with a community runtime. Use [ONNX Runtime on CPU](docs/tiny-onnx.md) for single recordings and streaming, [MLX on the Apple GPU](docs/tiny-mlx.md) for one or two recordings and streaming, or [C++ with Q8 GGUF on CPU](docs/tiny-cpu-gguf.md).
 
 ## Supported Tasks
@@ -92,6 +84,8 @@ Both models support single-GPU inference. Jev-Tiny can also run locally on a CPU
 The [interactive demo page](https://qwenaudio.github.io/qwen-audio-jev/#demos)
 provides audio playback and example predictions for ten complete-audio cases
 and two streaming decision cases.
+
+Explore [31 tasks with five labelled examples each](examples/TASKS.md). The [workflow guide](docs/workflow-guide.md) connects [training data preparation](finetune/README.md) with [inference and evaluation](benchmark/README.md). For integration, see the [calling examples](examples/CALLING_EXAMPLES.md), [FunASR AutoModel](#funasr-automodel) and [FunASR vLLM](docs/vllm.md).
 
 ## Performance
 
