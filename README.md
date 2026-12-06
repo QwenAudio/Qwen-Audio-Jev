@@ -223,6 +223,8 @@ Each checkpoint must be a complete local HF Jev directory containing the
 configuration, safetensors, tokenizer, and mel filters. See
 [HF Models and Loading](docs/huggingface.md) for the directory layout.
 
+Download the official checkpoints from ModelScope and run the Tiny language example on a Linux CPU. [ModelScope guide (中文)](docs/modelscope.md)
+
 ### 2. Install
 
 ```bash

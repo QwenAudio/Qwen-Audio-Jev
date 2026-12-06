@@ -97,6 +97,8 @@ Qwen-Audio-Jev 由音频编码器、音频到语言的适配器、语言骨干�
 
 每个检查点都应是完整的本地 HF Jev 目录，包含配置、safetensors、分词器和 mel 滤波器。目录结构见 [HF 模型与加载](docs/huggingface.md)。
 
+可从 ModelScope 下载官方检查点，校验权重后在 Linux CPU 上运行 Tiny 语言判断样例。[下载与运行指南](docs/modelscope.md)
+
 ### 2. 安装
 
 ```bash
