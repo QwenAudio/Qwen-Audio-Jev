@@ -10,6 +10,9 @@ on:
       - 'tests/test_task_guides.py'
       - 'docs/environment.md'
       - 'examples/task_demo.py'
+      - 'examples/annotate_funasr_segments.py'
+      - 'docs/funasr-segment-attributes-zh.md'
+      - 'tests/test_funasr_segment_attributes.py'
       - 'examples/tasks/catalog.json'
       - 'examples/tasks/language/samples.jsonl'
       - 'examples/audios/tasks/1b5c5fd5692b6bd3498997be.wav'
@@ -52,6 +55,7 @@ jobs:
           python3 -m unittest discover -s tests -p test_protocol.py
           python3 -m unittest discover -s tests -p test_funasr_example.py
           python3 -m unittest discover -s tests -p test_task_guides.py
+          python3 -m unittest discover -s tests -p test_funasr_segment_attributes.py
           python3 -m unittest discover -s tests -p test_packet_example.py
           python3 -m unittest discover -s tests -p test_tiny_onnx_example.py
       - name: Validate the CPU tutorial's bundled language request (no weights)

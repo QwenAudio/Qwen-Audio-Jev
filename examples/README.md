@@ -39,6 +39,9 @@ See [Audio Sources and Attribution](AUDIO_ATTRIBUTION.md) for dataset origins an
 licenses. The requests demonstrate the interfaces; use audio and criteria suited
 to your checkpoint when evaluating a task.
 
+For a Chinese guide to adding emotion and Mandarin/Cantonese probabilities to each
+anonymous speaker segment, see [the FunASR integration](../docs/funasr-segment-attributes-zh.md).
+
 ## Non-streaming
 
 For audio QA, intent, dialect, turn completion, quality dimensions, and other
