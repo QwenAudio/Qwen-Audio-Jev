@@ -21,6 +21,8 @@ on:
       - 'docs/tiny-cpu-gguf.md'
       - 'examples/tasks/instrument/demo.json'
       - 'tests/test_tiny_cpu_guide.py'
+      - 'examples/tiny_onnx.py'
+      - 'tests/test_tiny_onnx_example.py'
       - 'finetune/esc10.ipynb'
       - 'tests/test_esc10_notebook.py'
       - 'tests/test_protocol.py'
@@ -47,6 +49,7 @@ jobs:
           python3 -m unittest discover -s tests -p test_protocol.py
           python3 -m unittest discover -s tests -p test_funasr_example.py
           python3 -m unittest discover -s tests -p test_packet_example.py
+          python3 -m unittest discover -s tests -p test_tiny_onnx_example.py
       - name: Validate the CPU tutorial's bundled language request (no weights)
         env:
           PYTHONPATH: src
