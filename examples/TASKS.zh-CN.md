@@ -18,8 +18,6 @@
 
 另有一组评测使用 50 个 FLEURS 句子 ID，每个 ID 各选一段普通话和粤语朗读，并排除仓库的五条示例及其对应的句子。原版 Tiny 在固定的两个候选中，普通话答对 45/50，粤语答对 50/50。五条误判都是普通话被选为粤语。[试听第一条误判](https://huggingface.co/datasets/FunAudioLLM/Jev-Tiny-FLEURS-Mandarin-Cantonese/viewer/default/test?row=0) · [100 条录音与逐条预测](https://huggingface.co/datasets/FunAudioLLM/Jev-Tiny-FLEURS-Mandarin-Cantonese)
 
-另有一组评测使用 50 个 FLEURS 句子 ID，每个 ID 各选一段普通话和粤语朗读，并排除仓库的五条示例及其对应的句子。原版 Tiny 在固定的两个候选中，普通话答对 45/50，粤语答对 50/50。五条误判都是普通话被选为粤语。[试听第一条误判](https://huggingface.co/datasets/FunAudioLLM/Jev-Tiny-FLEURS-Mandarin-Cantonese/viewer/default/test?row=0) · [100 条录音与逐条预测](https://huggingface.co/datasets/FunAudioLLM/Jev-Tiny-FLEURS-Mandarin-Cantonese)
-
 ## 先检查输入
 
 在仓库根目录，用 Python 3.10 或以上版本运行。以下步骤只需 SDK。`--sample` 从 1 到 5，`--print-request` 会显示问题、候选和实际音频路径，`--validate-only` 成功时返回 `VALIDATED`。
