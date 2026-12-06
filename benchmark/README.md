@@ -9,6 +9,11 @@ The benchmark runner loads a Hugging Face model and writes predictions keyed by
 benchmark record ID for the evaluator. To try a task sample with the FunASR vLLM
 backend, use the [task demo instructions](../examples/TASKS.md#run-a-demo).
 
+For comparisons, keep `request.question_id` fixed for the same question across
+recordings and runs. Put the unique identifier for each example in the JSONL
+row’s top-level `id`. The [request format](../docs/input-output.md#one-question-per-request)
+explains how the model uses the question ID.
+
 For bundled, verified dialect calls, see the
 [internal dialect test-set examples](dialect/internal_test_set/README.md): one
 recorded correct Jev-Tiny example for each of eight dialects, with audio,
