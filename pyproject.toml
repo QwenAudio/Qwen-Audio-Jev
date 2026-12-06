@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,13 +7,31 @@ name = "qwen-audio-jev"
 version = "0.1.0"
 description = "Qwen-Audio-Jev audio decisions: Choice, Noul and Score"
 readme = "README.md"
-license = {file = "LICENSE"}
+license = "MIT"
+license-files = [
+    "LICENSE", "THIRD_PARTY_NOTICES.md", "third_party/licenses/megatron-runtime/LICENSE",
+    "third_party/runtime/FunASR/LICENSE", "third_party/runtime/FunASR/Acknowledge.md",
+    "third_party/runtime/FunASR/funasr/models/sense_voice/whisper_lib/LICENSE",
+]
 authors = [{name = "Qwen-Audio-Jev Contributors"}]
 requires-python = ">=3.10"
 dependencies = ["PyYAML>=6.0"]
+dynamic = ["optional-dependencies"]
 
 [project.scripts]
 qwen-audio-jev = "qwen_audio_jev.cli:main"
 
-[tool.setuptools.packages.find]
-where = ["src"]
+[tool.setuptools]
+packages = [
+    "qwen_audio_jev", "qwen_audio_jev.hf",
+    "qwen_audio_jev._vendor.funasr", "qwen_audio_jev._vendor.funasr.frontends",
+    "qwen_audio_jev._vendor.funasr.models", "qwen_audio_jev._vendor.funasr.models.sense_voice",
+    "qwen_audio_jev._vendor.funasr.models.sense_voice.whisper_lib", "qwen_audio_jev._vendor.funasr.utils",
+]
+
+[tool.setuptools.package-dir]
+"" = "src"
+"qwen_audio_jev._vendor.funasr" = "third_party/runtime/FunASR/funasr"
+
+[tool.setuptools.dynamic.optional-dependencies]
+hf = {file = ["requirements/interface.txt", "requirements/hf-runtime.txt"]}

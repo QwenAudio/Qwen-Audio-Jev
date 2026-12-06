@@ -137,6 +137,20 @@ class NativeHFTests(unittest.TestCase):
                         "qwen_audio_jev.hf.processing_jev.AutoTokenizer.from_pretrained", return_value=aligned_tokenizer()):
                     self.assertEqual(JevProcessor.from_pretrained(root).audio_downsample, rate)
 
+    def test_processor_accepts_explicit_offline_tokenizer_loading(self):
+        from qwen_audio_jev.hf.processing_jev import JevProcessor
+        from streaming_fixtures import aligned_tokenizer
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "config.json").write_text("{}")
+            (root / "mel_filters.npz").touch()
+            with patch("qwen_audio_jev.hf.processing_jev.AutoTokenizer.from_pretrained",
+                       return_value=aligned_tokenizer()) as load:
+                processor = JevProcessor.from_pretrained(root, local_files_only=True)
+                load.assert_called_once_with(root.resolve(), local_files_only=True)
+            processor._prepare_frontend()
+            self.assertIsNotNone(processor.frontend)
+
     @staticmethod
     def config(variant="base"):
         from qwen_audio_jev.hf import JevConfig

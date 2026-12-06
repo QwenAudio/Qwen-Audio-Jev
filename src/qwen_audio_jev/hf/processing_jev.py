@@ -30,22 +30,26 @@ class JevProcessor:
         self.frontend = None
 
     @classmethod
-    def from_pretrained(cls, path, *, max_length=2048, **kwargs):
+    def from_pretrained(cls, path, *, max_length=2048, local_files_only=True, **kwargs):
         root = Path(path).expanduser().resolve()
         config = json.loads((root / "config.json").read_text())
         audio = config.get("audio_config") or {}
         tiny = config.get("variant") in ("tiny", "qwen-audio-3.1-jev-tiny")
         downsample = 4 * audio.get("adaptor_downsample_rate", 4 if tiny else 2)
-        tokenizer = AutoTokenizer.from_pretrained(root, local_files_only=True, **kwargs)
+        tokenizer = AutoTokenizer.from_pretrained(root, local_files_only=local_files_only, **kwargs)
         return cls(tokenizer, root / "mel_filters.npz", max_length, audio_downsample=downsample,
                    window_size=audio.get("window_size", 6000))
 
     def _prepare_frontend(self):
         if self.frontend is not None:
             return
-        directory = Path(__file__).resolve().parents[3] / "third_party" / "runtime" / "FunASR"
-        if not directory.is_dir():
-            raise ValueError("Keep the code checkout and install it with pip install -e .")
+        package = Path(__file__).resolve().parents[1]
+        directory = package / "_vendor"
+        if not (directory / "funasr").is_dir():
+            # Direct source and editable installs use the original upstream layout.
+            directory = package.parents[1] / "third_party" / "runtime" / "FunASR"
+        if not (directory / "funasr").is_dir():
+            raise RuntimeError("The SDK installation is missing its bundled FunASR frontend")
         installed = sys.modules.get("funasr")
         if installed is not None and not Path(installed.__file__).resolve().is_relative_to(directory):
             raise RuntimeError("A different FunASR implementation was already imported")

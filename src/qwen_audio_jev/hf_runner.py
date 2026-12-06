@@ -14,7 +14,7 @@ from .protocol import (bundle_for, normalize_request, validate_response, validat
                        validate_stream_response)
 from .variants import JEV, JEV_TINY, normalize_variant
 
-REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
+PACKAGE_PARENT = Path(__file__).resolve().parents[1]
 MODES = {"infer", "validate-only", "prepare-only", "check-inputs", "dry-run"}
 
 
@@ -145,7 +145,14 @@ class JevModel:
             raise ValueError("Unsupported sequence length")
         self.checkpoint = str(checkpoint or os.environ.get("JEV_CHECKPOINT", ""))
         self.variant = normalize_variant(variant) if variant is not None else None
-        self.work_dir = Path(work_dir or os.environ.get("JEV_WORK_DIR", REPOSITORY_ROOT / "runs"))
+        work_dir = work_dir or os.environ.get("JEV_WORK_DIR")
+        if work_dir is None:
+            checkout = PACKAGE_PARENT.parent
+            if PACKAGE_PARENT.name == "src" and (checkout / "pyproject.toml").is_file():
+                work_dir = checkout / "runs"
+            else:
+                work_dir = tempfile.gettempdir()
+        self.work_dir = Path(work_dir)
         self.gpus, self.seq_length = gpus, seq_length
 
     def preflight(self, mode="infer"):
@@ -203,7 +210,7 @@ class JevModel:
         env = dict(os.environ)
         if self.gpus == 0:
             env["CUDA_VISIBLE_DEVICES"] = ""
-        env["PYTHONPATH"] = str(REPOSITORY_ROOT / "src")
+        env["PYTHONPATH"] = str(PACKAGE_PARENT)
         env["HF_HUB_OFFLINE"] = env["TRANSFORMERS_OFFLINE"] = "1"
         env["TOKENIZERS_PARALLELISM"] = "false"
         command = [sys.executable, "-m", "qwen_audio_jev.hf.worker", "--bundle", str(run / "request.json"),
