@@ -65,6 +65,17 @@ done
 
 The output fields `vote_fraction_mse` and `training_mean_baseline_mse` are errors on the same test clips. `training_target_mean` is the probability assigned by the constant predictor. Squared differences are averaged equally over clips. Lower is better. Each recorded fraction is based on 4–12 responses, and the same actor can contribute multiple test clips. [FunASR export and evaluation](https://github.com/modelscope/FunASR/blob/d7379ad0beb1cbfb848a084b04a27337ac3a943c/examples/qwen_audio_jev/finetune/README.md)
 
+## Results on held-out actors
+
+A head-only FunASR run used 256 training recordings and 64 validation recordings from the actor splits above. The first of three epochs had the lowest validation loss. The table gives clip-equal MSE against the observed happy-vote fraction; lower is better.
+
+| Evaluation set | Clips | Original Tiny | Constant training mean | Fine-tuned Noul head |
+| --- | ---: | ---: | ---: | ---: |
+| Nine held-out actors | 128 | 0.42363 | 0.02650 | 0.01578 |
+| Separate tutorial actor (1001) | 8 | 0.41762 | 0.03960 | 0.04253 |
+
+The test subset contains 1,156 individual votes. The fitted head had the lowest error on the nine-actor test. The constant baseline had the lowest error on the eight-clip demo. These are separate subsets of acted English speech. [Predictions, selection and reproduction files](https://huggingface.co/datasets/FunAudioLLM/Jev-Tiny-CREMA-D-Listener-Votes)
+
 ## 中文说明
 
 CREMA-D 的演员指令和盲听投票可以回答两个不同的问题。样例 4 要求演员表达“喜悦”，8 名只听声音的听众却没有一人选“喜悦”。上面的 `--emotion joy` 会把这一条的监督值写为 0，把每段录音的六类票数都保留在清单里。原始听测使用 MP3，配方取对应的 WAV，并排除发布者标出的 4 条有问题的呈现录音。训练、验证和测试按演员分开，仓库示例使用的演员单独保留。每段录音权重相同，分数反映这批听众的判断。
