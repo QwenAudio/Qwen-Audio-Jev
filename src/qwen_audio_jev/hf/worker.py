@@ -8,7 +8,7 @@ import time
 import torch
 import transformers
 
-from qwen_audio_jev.hf import JevForAudioDecision
+from qwen_audio_jev.hf.inference import inference_device, load_inference_model
 from qwen_audio_jev.hf.processing_jev import JevProcessor
 from qwen_audio_jev.hf_runner import atomic_json, inspect_hf_checkpoint, verify_export_receipt
 from qwen_audio_jev.protocol import response_for, stream_response_for
@@ -48,19 +48,11 @@ def main():
             "audio_feature_shapes": [list(value.shape) for value in inputs["speech"]]})
         return
     gpus = data.get("gpus", 1)
-    if gpus not in (0, 1) or torch.distributed.is_initialized():
-        raise RuntimeError("HF inference requires a single process with zero or one GPU")
-    if gpus == 0 and inspected["variant"] != JEV_TINY:
-        raise ValueError("CPU inference requires a Jev-Tiny checkpoint")
-    if gpus == 1 and (torch.cuda.device_count() != 1 or not torch.cuda.is_available()):
-        raise RuntimeError("HF Jev GPU inference requires one visible GPU")
-    device = "cuda:0" if gpus else "cpu"
+    device = inference_device(gpus, inspected["variant"])
     if verify_export_receipt(checkpoint):
         print("JEV_HF_EXPORT_SHA256_VERIFIED", flush=True)
     started = time.monotonic()
-    model = JevForAudioDecision.from_pretrained(checkpoint, dtype=torch.bfloat16 if gpus else torch.float32,
-                                               device_map={"": device}, local_files_only=True,
-                                               attn_implementation="sdpa")
+    model = load_inference_model(checkpoint, device)
     print("JEV_HF_MODEL_LOADED", type(model).__name__, "transformers=" + transformers.__version__,
           "parameters=" + str(sum(p.numel() for p in model.parameters())), flush=True)
     with torch.inference_mode():

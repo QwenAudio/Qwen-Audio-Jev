@@ -43,6 +43,30 @@ FLEURS-20 is a derived task with a fixed candidate set. The complete public test
 split may have different membership from historical reported subsets. Record the
 exact membership of each new run.
 
+## Compare Tiny checkpoints on a CPU
+
+Set `JEV_CHECKPOINT` to the original Tiny directory and `TUNED_CHECKPOINT` to the
+exported Tiny directory. Use the same labelled test manifest for both runs. Each
+invocation keeps one Jev-Tiny model in memory and scores every row in float32.
+The default uses one visible GPU in bfloat16 and also supports the full Jev
+model. Install FFmpeg and the [Tiny CPU environment](../docs/environment.md#run-jev-tiny-on-cpu).
+
+```bash
+TEST=data/my-task/test.jsonl
+REPORT=$(mktemp -d)
+score_checkpoint() {
+  python benchmark/run.py --gpus 0 --data "$TEST" --checkpoint "$2" \
+    --output "$REPORT/$1.jsonl" &&
+  python benchmark/evaluate.py --data "$TEST" --predictions "$REPORT/$1.jsonl" \
+    --output "$REPORT/$1.metrics.json"
+}
+score_checkpoint original "$JEV_CHECKPOINT" && score_checkpoint tuned "$TUNED_CHECKPOINT"
+```
+
+Both prediction files use the same recording IDs. Choice, Noul and Score requests
+can share a prediction run, including Tiny streaming requests. For metrics, use one head and one streaming mode per test manifest.
+The `.run.json` receipts record the inference device and dtype for each checkpoint.
+
 ## Three data entry points
 
 | Entry point | Usage |
