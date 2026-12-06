@@ -1,10 +1,10 @@
-"""Inference-only tools for Qwen-Audio-Jev. Importing this package needs no CUDA."""
+"""Qwen-Audio-Jev audio decision SDK. Importing this package needs no CUDA."""
 
 from .hf_runner import JevModel
 from .vllm_runner import JevVLLMModel
 
 __all__ = ["JevModel", "JevVLLMModel", "JevConfig", "JevForAudioDecision", "JevProcessor", "JevStreamingSession"]
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 
 def __getattr__(name):
