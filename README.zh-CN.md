@@ -14,9 +14,9 @@ Qwen-Audio-Jev 将音频、自然语言问题和明确的答案空间转化为�
 
 **在浏览器中体验 Jev 和 Jev-Tiny。** 在 **General audio decisions** 中选择完整版 **Jev (GPU)** 或原版 **Jev-Tiny (CPU)**，可以回答多选题（Choice）、判断命题真假（Noul），或按等级为音频评分（Score）。Tiny 支持一段或两段音频，总时长上限为 30 秒，不占用 GPU 配额。在 **Speech activity (Tiny)** 中上传自己的录音，即可查看每个 160 毫秒窗口内有语音的概率。[打开官方 Hugging Face Space](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev)
 
-[模型权重](docs/huggingface.md#weight-downloads) · [FunASR AutoModel](#funasr-automodel) · [FunASR vLLM 推理](docs/vllm.md) · [任务示例](examples/TASKS.md) · [后续计划](#后续计划) · [引用](#引用)
+[模型权重](docs/huggingface.md#weight-downloads) · [FunASR AutoModel](#funasr-automodel) · [FunASR vLLM 推理](docs/vllm.md) · [任务示例](examples/TASKS.zh-CN.md) · [后续计划](#后续计划) · [引用](#引用)
 
-**按任务入门**　[31 个任务，每个任务 5 条标注示例](examples/TASKS.md) → [准备数据、推理和评测](benchmark/README.md) → [准备自己的数据并微调](finetune/README.md)。
+**按任务入门**　[先试听普通话和粤语](examples/TASKS.zh-CN.md#试听普通话和粤语) · [31 个任务，每个任务 5 条标注示例](examples/TASKS.zh-CN.md) → [准备数据、推理和评测](benchmark/README.md) → [准备自己的数据并微调](finetune/README.md)。
 如需逐轮验证、断点续训和导出最佳模型，请使用 [FunASR 微调指南](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/README_zh.md)。[ESC-10 微调 notebook](finetune/esc10.ipynb) 可训练 Tiny 区分十类环境声音，再用留出的录音比较微调前后的结果。
 要识别十个英文命令词，可以[按中文配方微调](finetune/speech_commands_zh.md)、[上传录音对比两个模型](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=command-unknown)，也可以[试听微调后由对变错的 25 条命令](https://huggingface.co/datasets/FunAudioLLM/Jev-Tiny-Speech-Commands-v2-Test/viewer/decision_changes/regressed)。
 另见[任务流程](docs/workflow-guide.md)和[调用示例](examples/CALLING_EXAMPLES.md)。
@@ -61,10 +61,10 @@ Qwen-Audio-Jev 由音频编码器、音频到语言的适配器、语言骨干�
 
 | 接口 | 任务范围 | 使用示例 |
 | --- | --- | --- |
-| Choice | 音频问答、语音语义理解，以及意图、方言、场景、乐器、非语音声音、情绪、指令、语种、说话人性别和年龄分类 | [Choice 任务示例](examples/TASKS.md#choice) |
-| Noul | 说话人验证、是非音频问答、轮次结束、语音活动、重叠语音、讽刺和合成语音检测 | [Noul 任务示例](examples/TASKS.md#noul) |
-| Score | 整体音质、噪声、音色失真、断续、响度、发音准确度、流畅度、韵律和可懂度 | [Score 任务示例](examples/TASKS.md#score) |
-| Streaming decisions | 每 160 ms 更新的语音活动概率和滚动信噪比等级 | [流式任务示例](examples/TASKS.md#qwen-audio-31-jev-tiny-streaming) |
+| Choice | 音频问答、语音语义理解，以及意图、方言、场景、乐器、非语音声音、情绪、指令、语种、说话人性别和年龄分类 | [Choice 任务示例](examples/TASKS.zh-CN.md#choice) |
+| Noul | 说话人验证、是非音频问答、轮次结束、语音活动、重叠语音、讽刺和合成语音检测 | [Noul 任务示例](examples/TASKS.zh-CN.md#noul) |
+| Score | 整体音质、噪声、音色失真、断续、响度、发音准确度、流畅度、韵律和可懂度 | [Score 任务示例](examples/TASKS.zh-CN.md#score) |
+| Streaming decisions | 每 160 ms 更新的语音活动概率和滚动信噪比等级 | [流式任务示例](examples/TASKS.zh-CN.md#流式任务) |
 
 [交互式 Demo](https://qwenaudio.github.io/qwen-audio-jev/#demos) 提供十个完整音频案例和两个流式决策案例，可试听音频并查看预测示例。
 
@@ -107,7 +107,7 @@ git clone https://github.com/QwenAudio/Qwen-Audio-Jev.git
 cd Qwen-Audio-Jev
 ```
 
-要先查看示例问题、候选答案并检查音频路径，可直接在 CPU 上[预览任务样例](examples/TASKS.md#preview-a-task-on-cpu)，无需准备 GPU 或下载模型权重。
+要先查看示例问题、候选答案并检查音频路径，可直接在 CPU 上[预览任务样例](examples/TASKS.zh-CN.md#先检查输入)，无需准备 GPU 或下载模型权重。
 
 如需在单张 GPU 上复用同一引擎处理多个请求，请在独立环境中按 [FunASR vLLM 安装步骤](docs/vllm.md#installation) 配置，然后继续第 3 步。
 

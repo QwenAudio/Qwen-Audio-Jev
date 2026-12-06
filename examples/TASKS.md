@@ -1,5 +1,7 @@
 # Task tutorials
 
+[简体中文](TASKS.zh-CN.md)
+
 Each of the 31 tasks has five labelled records, request JSON and runnable
 commands. Audio for 30 tasks is bundled from public sources with per-file
 attribution and licenses. Intelligibility audio requires a publisher download
