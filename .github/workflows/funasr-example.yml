@@ -5,10 +5,13 @@ on:
     branches: [main]
     paths: &example_paths
       - 'README*.md'
+      - 'examples/README.md'
+      - 'examples/audios/noul-reference.wav'
       - 'examples/score.json'
       - 'examples/audios/score.wav'
       - 'src/qwen_audio_jev/**'
       - 'tests/test_funasr_example.py'
+      - 'tests/test_packet_example.py'
       - 'tests/test_protocol.py'
       - '.github/workflows/funasr-example.yml'
   pull_request:
@@ -32,3 +35,4 @@ jobs:
         run: |
           python3 -m unittest discover -s tests -p test_protocol.py
           python3 -m unittest discover -s tests -p test_funasr_example.py
+          python3 -m unittest discover -s tests -p test_packet_example.py

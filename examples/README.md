@@ -155,12 +155,12 @@ positions together and does not simulate audio arrival latency.
 ### Waveform packets in Python
 
 Use the Hugging Face environment for the `JevStreamingSession` packet API.
-The [vLLM streaming example](../docs/streaming.md#decode-an-audio-file) takes a complete audio file.
+For vLLM, use the [native packet session](../docs/streaming.md#receive-waveform-chunks-with-native-vllm).
 
-This example feeds a bundled mono 16 kHz WAV in packets. For microphone or
-network input, replace `audio.blocks(...)` with your incoming waveform iterator.
-Each packet must be a one-dimensional float waveform at 16 kHz; packet sizes
-may vary.
+This example reads the bundled WAV from the repository root. To use a recording
+you are allowed to process, set `JEV_WAV` to its local path. The packet interface
+receives samples, not the WAV header: 2,560 samples span 160 ms at 16 kHz but
+only about 53 ms at 48 kHz. Reading floats does not resample the recording.
 
 ```python
 import os
@@ -169,18 +169,23 @@ import soundfile as sf
 import torch
 from qwen_audio_jev import JevForAudioDecision, JevProcessor, JevStreamingSession
 
-checkpoint = os.environ["JEV_CHECKPOINT"]
-processor = JevProcessor.from_pretrained(checkpoint, max_length=2048)
-model = JevForAudioDecision.from_pretrained(
-    checkpoint, dtype=torch.bfloat16, device_map={"": "cuda:0"}, local_files_only=True,
-)
-session = JevStreamingSession(
-    model, processor, task="noul",
-    question="Is human speech active now?", question_id="vad",
-    criteria={"true": "Human speech is active now.", "false": "No human speech is active now."},
-)
-
-with sf.SoundFile("examples/audios/noul-reference.wav") as audio:
+wav = os.environ.get("JEV_WAV", "examples/audios/noul-reference.wav")
+with sf.SoundFile(wav) as audio:
+    if audio.samplerate != 16000 or audio.channels != 1 or audio.frames == 0:
+        raise ValueError(
+            f"Expected a nonempty 16 kHz mono recording; got {audio.samplerate} Hz, "
+            f"{audio.channels} channel(s), {audio.frames} frames"
+        )
+    checkpoint = os.environ["JEV_CHECKPOINT"]
+    processor = JevProcessor.from_pretrained(checkpoint, max_length=2048)
+    model = JevForAudioDecision.from_pretrained(
+        checkpoint, dtype=torch.bfloat16, device_map={"": "cuda:0"}, local_files_only=True,
+    )
+    session = JevStreamingSession(
+        model, processor, task="noul",
+        question="Is human speech active now?", question_id="vad",
+        criteria={"true": "Human speech is active now.", "false": "No human speech is active now."},
+    )
     for samples in audio.blocks(blocksize=2560, dtype="float32"):
         for step in session.push(samples):
             print(step["time_seconds"], step["response"]["answers"]["vad"]["noul"])
@@ -188,6 +193,16 @@ with sf.SoundFile("examples/audios/noul-reference.wav") as audio:
 for step in session.finish(pad_final_chunk=True):
     print(step["time_seconds"], step["response"]["answers"]["vad"]["noul"])
 ```
+
+Each printed pair is an audio time in seconds and a speech-activity probability,
+not a transcript. With the bundled 56,080-sample clip, expect 22 pairs: the
+first time is 0.16 and the last is 3.505, the actual end of the recording.
+The final partial packet is padded for inference; its timestamp excludes that
+padding. On a format error, the example stops before loading weights.
+Choose a nonempty mono 16 kHz source or explicitly convert an authorized copy;
+do not just change the rate in the header or retry the same invalid file.
+For samples arriving from another source, use a one-dimensional 16 kHz float
+waveform per packet; packet sizes may vary.
 
 The model stays resident, and each session owns its audio history. Start a new
 session for a new recording or question, or before reaching the context limit.

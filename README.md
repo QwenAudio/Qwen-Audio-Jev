@@ -210,6 +210,13 @@ Both checkpoints support the default Hugging Face backend and FunASR vLLM.
 | Qwen-Audio-3.1-Jev | `qwen-audio-3.1-jev` | Supported | — |
 | Qwen-Audio-3.1-Jev-Tiny | `qwen-audio-3.1-jev-tiny` | Supported | Supported |
 
+For Tiny streaming, choose by **how the audio arrives**. Already have the
+recording? [Process the file](examples/README.md#process-an-audio-file) to get
+a sequence of decisions. Receiving samples over time? Follow the
+[Hugging Face packet example](examples/README.md#waveform-packets-in-python) or
+the [native vLLM packet example](docs/streaming.md#receive-waveform-chunks-with-native-vllm).
+The 160 ms step measures audio consumed, not how fast a result will arrive.
+
 Each checkpoint must be a complete local HF Jev directory containing the
 configuration, safetensors, tokenizer, and mel filters. See
 [HF Models and Loading](docs/huggingface.md) for the directory layout.
