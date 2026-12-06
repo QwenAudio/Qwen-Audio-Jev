@@ -22,6 +22,9 @@ def main(argv=None):
     parser.add_argument('--question')
     parser.add_argument('--criteria',help='Override candidates or ordered levels as JSON')
     parser.add_argument('--score-values',help='Override numerical Score mapping as JSON')
+    parser.add_argument('--backend', choices=['hf', 'vllm'], help='Inference backend (default: hf)')
+    parser.add_argument('--vllm-precision', choices=['reference', 'native'], help='vLLM arithmetic mode')
+    parser.add_argument('--gpu-memory-utilization', type=float, help='vLLM engine memory fraction (0 < value <= 1)')
     parser.add_argument('--checkpoint',type=Path,help='HF checkpoint; otherwise use JEV_CHECKPOINT')
     parser.add_argument('--variant',choices=['qwen-audio-3.1-jev','qwen-audio-3.1-jev-tiny','base','tiny'])
     parser.add_argument('--seq-length',type=int,choices=[2048,4096,8192])
@@ -62,7 +65,8 @@ def main(argv=None):
             path=Path(temporary)/'request.json'
             path.write_text(json.dumps(request,ensure_ascii=False),encoding='utf-8')
             command=['--input',str(path)]
-            for field in ['checkpoint','variant','seq_length','output']:
+            for field in ['checkpoint', 'variant', 'seq_length', 'output', 'backend',
+                          'vllm_precision', 'gpu_memory_utilization']:
                 value=getattr(args,field)
                 if value is not None:command.extend(['--'+field.replace('_','-'),str(value)])
             if request.get('streaming') and args.variant is None:command.extend(['--variant','tiny'])

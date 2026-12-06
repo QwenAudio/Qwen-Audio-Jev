@@ -1,11 +1,14 @@
 """Label, scoring and training regression checks for the task tutorials."""
 import copy
 import hashlib
+from contextlib import redirect_stdout
+from io import StringIO
 import json
 from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 import wave
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,6 +22,20 @@ import test_hf as hf_fixture
 
 
 class TaskDataTests(unittest.TestCase):
+    def test_task_demo_runs_the_selected_sample_with_vllm(self):
+        from examples.task_demo import main
+
+        with patch('qwen_audio_jev.cli.JevVLLMModel') as engine, redirect_stdout(StringIO()):
+            engine.return_value.infer.return_value = {'answers': {}}
+            result = main(['--task', 'streaming_vad', '--sample', '2', '--backend', 'vllm',
+                           '--gpu-memory-utilization', '0.8', '--vllm-precision', 'native'])
+        self.assertEqual(result, 0)
+        engine.assert_called_once_with(None, variant='qwen-audio-3.1-jev-tiny', seq_length=2048,
+                                       gpu_memory_utilization=0.8, jev_precision='native')
+        [request], _ = engine.return_value.infer.call_args
+        rows = load_examples(ROOT / 'examples/tasks/streaming_vad/samples.jsonl')
+        self.assertEqual(request, rows[1]['request'])
+
     def test_finetune_cli_uses_package_training_helpers(self):
         from finetune import train
         from qwen_audio_jev import training

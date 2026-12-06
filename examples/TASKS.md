@@ -22,14 +22,11 @@ Select `--sample 1..5`. Each task README links to its audio, `demo.json` and
 format and local files without running a model. Inference returns predictions
 from your selected checkpoint rather than the stored source labels.
 
-The task helper uses Hugging Face for inference. To run the same sample with
-FunASR vLLM, activate the [vLLM environment](../docs/vllm.md#installation) and
-export its request. The helper resolves the audio paths before printing the JSON.
+The demo uses Hugging Face by default. To run the same sample with FunASR vLLM,
+activate the [vLLM environment](../docs/vllm.md#installation) and select the backend:
 
 ```bash
-JEV_DEMO_DIR=$(mktemp -d)
-python examples/task_demo.py --task language --sample 1 --print-request > "$JEV_DEMO_DIR/language.json"
-qwen-audio-jev --backend vllm --input "$JEV_DEMO_DIR/language.json"
+python examples/task_demo.py --task language --sample 1 --backend vllm
 ```
 
 For custom audio understanding, provide your question and candidates:
