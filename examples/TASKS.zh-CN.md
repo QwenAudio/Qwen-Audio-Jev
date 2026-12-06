@@ -8,13 +8,15 @@
 
 | 仓库样例 | 时长 | FLEURS 标注 | Tiny 首选 | 首选概率 |
 | --- | ---: | --- | --- | ---: |
-| [样例 1](audios/tasks/601158e75e991eeff3dface8.wav) | 10.38 秒 | 普通话 | 普通话 | 99.75% |
-| [样例 2](audios/tasks/10d8a5ac432a79914e008fd1.wav) | 8.28 秒 | 普通话 | 普通话 | 98.94% |
-| [样例 3](audios/tasks/30f12f16ca5ff1866adcd6d2.wav) | 13.86 秒 | 普通话 | 普通话 | 99.28% |
+| [样例 1](audios/tasks/601158e75e991eeff3dface8.wav) | 10.38 秒 | 普通话 | 普通话 | 99.72% |
+| [样例 2](audios/tasks/10d8a5ac432a79914e008fd1.wav) | 8.28 秒 | 普通话 | 普通话 | 99.04% |
+| [样例 3](audios/tasks/30f12f16ca5ff1866adcd6d2.wav) | 13.86 秒 | 普通话 | 普通话 | 98.81% |
 | [样例 4](audios/tasks/f22b542a5a2faa404e2e6ee2.wav) | 7.26 秒 | 粤语 | 粤语 | >99.99% |
 | [样例 5](audios/tasks/1e4d5706dc91a6c7898ab146.wav) | 13.20 秒 | 粤语 | 粤语 | >99.99% |
 
-表中数值来自下方本地 SDK 命令，使用原版 Tiny、中文问题和固定的两个候选。在线演示显示本次运行的结果。概率仅在给定候选内归一化。此处的五条 FLEURS 录音与 KeSpeech 九分类基准采用不同的标签集。[五条录音与来源许可](tasks/dialect/audio_sources.json) · [KeSpeech 评测说明](../benchmark/dialect/KeSpeech/README.md)
+表中数值来自下方本地命令。它与在线演示使用相同的原版 Tiny、中文问题、问题 ID 和候选描述。概率仅在给定候选内归一化。此处的五条 FLEURS 录音与 KeSpeech 九分类基准采用不同的标签集。[五条录音与来源许可](tasks/dialect/audio_sources.json) · [KeSpeech 评测说明](../benchmark/dialect/KeSpeech/README.md)
+
+另有一组评测使用 50 个 FLEURS 句子 ID，每个 ID 各选一段普通话和粤语朗读，并排除仓库的五条示例及其对应的句子。原版 Tiny 在固定的两个候选中，普通话答对 45/50，粤语答对 50/50。五条误判都是普通话被选为粤语。[试听第一条误判](https://huggingface.co/datasets/FunAudioLLM/Jev-Tiny-FLEURS-Mandarin-Cantonese/viewer/default/test?row=0) · [100 条录音与逐条预测](https://huggingface.co/datasets/FunAudioLLM/Jev-Tiny-FLEURS-Mandarin-Cantonese)
 
 ## 先检查输入
 
@@ -29,24 +31,25 @@ python examples/task_demo.py --task dialect --sample 4 --validate-only
 
 ## 在本地用 CPU 运行
 
-准备好 FFmpeg、CPU 推理环境和完整的原版 Tiny 检查点，将 `JEV_CHECKPOINT` 指向本地模型目录。仓库的 `dialect` 默认问题和候选使用英文。下面的命令换成上述试听所用的中文问题和标签，输出写入新目录。[Linux CPU 安装](../docs/environment.md#run-jev-tiny-on-cpu) · [从 ModelScope 下载并校验 Tiny](../docs/modelscope.md) · [Hugging Face 权重](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny)
+准备好 FFmpeg、CPU 推理环境和完整的原版 Tiny 检查点，将 `JEV_CHECKPOINT` 指向本地模型目录。下面的命令在本地重现粤语试听。保留在线请求的问题 ID `q1` 和两个候选键，`null` 表示候选没有附加描述。[Linux CPU 安装](../docs/environment.md#run-jev-tiny-on-cpu) · [从 ModelScope 下载并校验 Tiny](../docs/modelscope.md) · [Hugging Face 权重](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny)
 
 ```bash
 out=$(mktemp -d)
-OMP_NUM_THREADS=4 python examples/task_demo.py --task dialect --sample 4 \
-  --question 'audio_0 中说的是普通话还是粤语？' --criteria '["普通话","粤语"]' \
+OMP_NUM_THREADS=4 qwen-audio-jev --task choice --question-id q1 \
+  --audio examples/audios/tasks/f22b542a5a2faa404e2e6ee2.wav --audio-roles input \
+  --question 'audio_0 中说的是普通话还是粤语？' --criteria '{"普通话":null,"粤语":null}' \
   --backend hf --gpus 0 --checkpoint "$JEV_CHECKPOINT" --output "$out/decision.json" &&
 python - "$out/decision.json" <<'PY'
 import json
 import sys
 from pathlib import Path
 
-answer = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))["answers"]["dialect"]
+answer = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))["answers"]["q1"]
 print(answer["choice"], answer["probabilities"])
 PY
 ```
 
-将 `--sample 4` 换成 `--audio "/本地路径/我的录音.wav"`，即可使用自己的文件。下列任务可以把任务 ID 传给 `--task`。30 个任务已附录音，第 31 个任务“言语可懂度”需要按发布方流程在本地导入音频。[导入说明](tasks/intelligibility/README.md#audio-setup)
+将 `--audio` 后的文件路径换成自己的 WAV，即可对自己的录音提问。下列任务可以把任务 ID 传给 `--task`。30 个任务已附录音，第 31 个任务“言语可懂度”需要按发布方流程在本地导入音频。[导入说明](tasks/intelligibility/README.md#audio-setup)
 
 ## Choice
 
