@@ -8,6 +8,8 @@ visible BF16-capable CUDA GPU. The native HF backend also runs Jev-Tiny on CPU.
 | Hugging Face (CLI default) | Linux, Python 3.10–3.12, matching CUDA builds of PyTorch and TorchAudio, Transformers 5.3.0 | [HF dependency installation](dependencies.md) |
 | FunASR vLLM | Tested on Linux with Python 3.12, PyTorch and TorchAudio 2.10.0, vLLM 0.19.1 and Transformers 5.5.4 | [vLLM installation and cache](vllm.md#installation) |
 
+To call Tiny from a local HTTP client, see the [Flide GPU server example](flide.md).
+
 The HF reference environment used x86_64 Linux and Python 3.12. Transformers
 5.3.0 requires PyTorch 2.4 or later.
 
