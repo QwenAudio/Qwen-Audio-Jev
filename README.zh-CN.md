@@ -56,7 +56,7 @@ Qwen-Audio-Jev 由音频编码器、音频到语言的适配器、语言骨干�
 | `noul` | 判断一个命题，例如两段录音是否来自同一说话人 | 命题成立概率，范围 0–1 |
 | `score` | 对音质等有序属性评分 | 等级概率、期望等级索引，以及通过 `score_values` 可选映射的评分 |
 
-支持 Hugging Face safetensors 检查点和单 GPU 推理。
+两个模型都支持单 GPU 推理。Jev-Tiny 也可直接在 CPU 上加载原始 Hugging Face 权重，命令行指定 `--gpus 0`，Python 接口指定 `gpus=0`。[CPU 安装与运行示例](docs/environment.md#run-jev-tiny-on-cpu)
 
 | 接口 | 任务范围 | 使用示例 |
 | --- | --- | --- |

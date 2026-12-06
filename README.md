@@ -79,7 +79,7 @@ Run the Tiny Q8 model locally with the community C++ runtime. [Apple Silicon CPU
 | `noul` | Evaluate a proposition, such as whether two recordings are from the same speaker | Probability that the proposition is true, 0–1 |
 | `score` | Rate ordered attributes such as audio quality | Level probabilities, expected level index, and optional mapped rating via `score_values` |
 
-Supports Hugging Face safetensors checkpoints and single-GPU inference.
+Both models support single-GPU inference. Jev-Tiny can also run locally on a CPU with the original Hugging Face weights. [CPU setup and example](docs/environment.md#run-jev-tiny-on-cpu)
 
 | Interface | Task coverage | Usage demos |
 | --- | --- | --- |

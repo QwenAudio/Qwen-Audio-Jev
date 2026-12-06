@@ -5,7 +5,7 @@ For `--backend vllm`, use the separate [FunASR vLLM installation](vllm.md#instal
 which pins Transformers 5.5.4.
 
 Follow the [official PyTorch installation instructions](https://pytorch.org/get-started/locally/)
-to install matching PyTorch and TorchAudio builds compatible with your CUDA driver. Then run:
+to install matching PyTorch and TorchAudio builds for your CUDA driver. For Tiny CPU inference, follow the [CPU setup](environment.md#run-jev-tiny-on-cpu). For GPU inference run:
 
 ```bash
 python scripts/setup_hf.py --venv .venv

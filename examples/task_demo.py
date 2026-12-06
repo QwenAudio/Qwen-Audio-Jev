@@ -22,6 +22,7 @@ def main(argv=None):
     parser.add_argument('--question')
     parser.add_argument('--criteria',help='Override candidates or ordered levels as JSON')
     parser.add_argument('--score-values',help='Override numerical Score mapping as JSON')
+    parser.add_argument('--gpus', type=int, choices=[0, 1], help='0 for HF Tiny on CPU, 1 for a single GPU')
     parser.add_argument('--backend', choices=['hf', 'vllm'], help='Inference backend (default: hf)')
     parser.add_argument('--vllm-precision', choices=['reference', 'native'], help='vLLM arithmetic mode')
     parser.add_argument('--gpu-memory-utilization', type=float, help='vLLM engine memory fraction (0 < value <= 1)')
@@ -65,7 +66,7 @@ def main(argv=None):
             path=Path(temporary)/'request.json'
             path.write_text(json.dumps(request,ensure_ascii=False),encoding='utf-8')
             command=['--input',str(path)]
-            for field in ['checkpoint', 'variant', 'seq_length', 'output', 'backend',
+            for field in ['checkpoint', 'variant', 'seq_length', 'output', 'backend', 'gpus',
                           'vllm_precision', 'gpu_memory_utilization']:
                 value=getattr(args,field)
                 if value is not None:command.extend(['--'+field.replace('_','-'),str(value)])
