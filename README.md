@@ -24,6 +24,7 @@ answer generation or free-text answer parsing.
 [download, prepare, infer and evaluate](benchmark/README.md) →
 [prepare your own data and fine-tune](finetune/README.md).
 For epoch-level validation, resume and best-checkpoint export, use the [FunASR fine-tuning recipe](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/README.md). Train Tiny on ten environmental sounds and compare checkpoints on held-out recordings in the [ESC-10 notebook](finetune/esc10.ipynb).
+For ten English speech commands, [train the Choice head with FunASR](finetune/speech_commands.md), [try your own recording](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=command-unknown) or [listen to all 25 commands that became errors after training](https://huggingface.co/datasets/FunAudioLLM/Jev-Tiny-Speech-Commands-v2-Test/viewer/decision_changes/regressed).
 For a step-by-step walkthrough, see the [workflow guide](docs/workflow-guide.md).
 [Calling Examples](examples/CALLING_EXAMPLES.md).
 
