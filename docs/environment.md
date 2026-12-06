@@ -13,15 +13,17 @@ The HF reference environment used x86_64 Linux and Python 3.12. Transformers
 
 ## Run Jev-Tiny on CPU
 
-Start in a Qwen-Audio-Jev checkout on Linux with Python 3.10–3.12. Install
-matching CPU builds of PyTorch and TorchAudio, then run the HF setup with the
-CUDA check disabled. The worker loads the Tiny safetensors in float32. A
+Start in a Qwen-Audio-Jev checkout on Linux x86-64 with Python 3.10–3.12 and
+FFmpeg on your PATH. Use the same virtual environment for the CPU builds of
+PyTorch and TorchAudio and the Jev SDK. The worker runs in float32. A
 five-second clip used about 6.4 GiB of process memory in a two-core Linux run.
 
 ```bash
-python -m pip install torch==2.10.0 torchaudio==2.10.0 --index-url https://download.pytorch.org/whl/cpu
-python scripts/setup_hf.py --venv .venv --skip-cuda-check
-source .venv/bin/activate
+python -m venv .venv-cpu
+source .venv-cpu/bin/activate
+python -m pip install torch==2.10.0+cpu torchaudio==2.10.0+cpu --extra-index-url https://download.pytorch.org/whl/cpu
+python -m pip install -r requirements/hf.txt
+python -m pip install --no-deps -e .
 export JEV_CHECKPOINT="$(python -c 'from huggingface_hub import snapshot_download; print(snapshot_download("FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny"))')"
 OMP_NUM_THREADS=2 python examples/task_demo.py --task instrument --gpus 0
 ```
