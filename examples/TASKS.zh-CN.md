@@ -14,7 +14,7 @@
 | [样例 4](audios/tasks/f22b542a5a2faa404e2e6ee2.wav) | 7.26 秒 | 粤语 | 粤语 | >99.99% |
 | [样例 5](audios/tasks/1e4d5706dc91a6c7898ab146.wav) | 13.20 秒 | 粤语 | 粤语 | >99.99% |
 
-这些结果使用原版 Tiny、中文问题和固定的两个候选，在 CPU 上逐条推理得到。概率仅在给定候选内归一化。此处的五条 FLEURS 录音与 KeSpeech 九分类基准采用不同的标签集。[五条录音与来源许可](tasks/dialect/audio_sources.json) · [KeSpeech 评测说明](../benchmark/dialect/KeSpeech/README.md)
+表中数值来自下方本地 SDK 命令，使用原版 Tiny、中文问题和固定的两个候选。在线演示显示本次运行的结果。概率仅在给定候选内归一化。此处的五条 FLEURS 录音与 KeSpeech 九分类基准采用不同的标签集。[五条录音与来源许可](tasks/dialect/audio_sources.json) · [KeSpeech 评测说明](../benchmark/dialect/KeSpeech/README.md)
 
 ## 先检查输入
 
