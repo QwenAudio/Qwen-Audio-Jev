@@ -33,6 +33,8 @@ curl -fL --retry 2 -o "$jev_gguf" \
 printf '%s  %s\n' 14c2c22fdcb52592e4d417bc1f3ce30814d4263d201e22b063945b0c2779a4be "$jev_gguf" | shasum -a 256 -c -
 ```
 
+Continue only after the checksum reports `OK`. Reuse that verified file for subsequent runs.
+
 ## Classify the bundled NSynth recording
 
 The request supplies the question, candidate order and path to the recording. The NSynth sample is credited to Google Magenta and Jesse Engel et al. under CC BY 4.0. [Sample and attribution](../examples/tasks/instrument/README.md)
@@ -40,15 +42,24 @@ The request supplies the question, candidate order and path to the recording. Th
 ```sh
 jev_task=examples/tasks/instrument
 jev_request="$jev_task/demo.json"
-"$jev_work/build/bin/audiocpp_cli" --task cls --family qwen_audio_jev \
+jev_output=$("$jev_work/build/bin/audiocpp_cli" --task cls --family qwen_audio_jev \
   --model "$jev_gguf" --backend cpu --threads 4 \
   --audio "$jev_task/$(jq -r '.audio[0]' "$jev_request")" \
   --text "$(jq -r '.question' "$jev_request")" \
   --request-option "question_id=$(jq -r '.question_id' "$jev_request")" \
   --request-option decision_type=choice \
-  --request-option "criteria=$(jq -c '.criteria' "$jev_request")" \
-  | sed -n 's/^custom_schema_output=//p' \
-  | jq -e '.data.answers.instrument | {choice, probability: .probabilities[.choice]}'
+  --request-option "criteria=$(jq -c '.criteria' "$jev_request")") &&
+  printf '%s\n' "$jev_output" | sed -n 's/^custom_schema_output=//p' |
+  jq -se --slurpfile request "$jev_request" '
+    if length != 1 then error("expected one classifier result") else .[0] end
+    | .data.answers[$request[0].question_id] as $answer
+    | $answer.choice as $choice | $answer.probabilities[$choice] as $p
+    | if (($request[0].criteria | index($choice)) != null)
+         and ($p | type == "number" and . >= 0 and . <= 1)
+      then {choice: $choice, probability: $p}
+      else error("expected a listed instrument and its numeric probability") end'
 ```
+
+Success prints one JSON object with a candidate from the request and a probability between 0 and 1. A nonzero exit means there is no usable answer. Check the runtime diagnostic first; for a result-format error, inspect `"$jev_output"` and compare the runtime revision above before retrying.
 
 The measured result was `bass` with probability `0.999987` across the 11 candidates. The CLI's `custom_schema_output` line includes the full probability distribution. For other decision types and the 160 ms streaming interface, see the [audio.cpp model guide](https://github.com/0xShug0/audio.cpp/blob/6f2aa494b0a129401d0b853b51b318d697c8e9b3/docs/models/qwen_audio_jev.md).
