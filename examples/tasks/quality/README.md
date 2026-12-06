@@ -8,13 +8,13 @@ from the repository root. Use human MOS. For five levels, native target=MOS−1 
 All five examples use public-source audio with per-file attribution and terms
 in [audio_sources.json](audio_sources.json).
 
-| Sample | Audio | Target preview |
-| --- | --- | --- |
-| 1 | [audio_0](../../audios/tasks/2e24e465731963e98d81f4b2.wav) | `3.75` |
-| 2 | [audio_0](../../audios/tasks/0240c880c819b3fa01e78e39.wav) | `3.4166666666666696` |
-| 3 | [audio_0](../../audios/tasks/c540e15a2a5af9a0f4255809.wav) | `3.5416666666666696` |
-| 4 | [audio_0](../../audios/tasks/cba9e58802dc16001a198036.wav) | `3.6666666666666696` |
-| 5 | [audio_0](../../audios/tasks/989c7a99436de30a8236dc8c.wav) | `0.375` |
+| Sample | Audio | Native target (0–4) | Listener MOS (1–5) |
+| --- | --- | ---: | ---: |
+| 1 | [audio_0](../../audios/tasks/2e24e465731963e98d81f4b2.wav) | `3.75` | 4.750 |
+| 2 | [audio_0](../../audios/tasks/0240c880c819b3fa01e78e39.wav) | `3.4166666666666696` | 4.417 |
+| 3 | [audio_0](../../audios/tasks/c540e15a2a5af9a0f4255809.wav) | `3.5416666666666696` | 4.542 |
+| 4 | [audio_0](../../audios/tasks/cba9e58802dc16001a198036.wav) | `3.6666666666666696` | 4.667 |
+| 5 | [audio_0](../../audios/tasks/989c7a99436de30a8236dc8c.wav) | `0.375` | 1.375 |
 
 The complete inputs and targets are in [samples.jsonl](samples.jsonl).
 [demo.json](demo.json) contains the first standalone inference request. Each
@@ -35,9 +35,7 @@ the request and local paths; it does not run model inference.
 
 ## Evaluate
 
-Follow the [NISQA recipe](../../../benchmark/quality/NISQA/README.md)
-for source acquisition, conversion, inference and metrics. Tutorial records are
-not a complete benchmark, and historical report numbers are separate from new runs.
+See how the original Tiny model ranked 232 German call recordings against 24 listeners, inspect the results per recording, or reproduce the four-thread CPU run. [LIVETALK evaluation](../../../benchmark/quality/NISQA/README.md#reproduce-the-livetalk-call-quality-ranking-on-cpu)
 
 ## Prepare data and fine-tune
 

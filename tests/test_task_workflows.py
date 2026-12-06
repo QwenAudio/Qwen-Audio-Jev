@@ -60,6 +60,48 @@ class TaskDataTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Choice'):
             evaluate([row], [prediction], choice_calibration=True)
 
+    def test_livetalk_retries_incomplete_bytes_and_rejects_an_unexpected_range(self):
+        from io import BytesIO
+        from benchmark.prepare_livetalk import ARCHIVE_BYTES, CorpusRanges
+
+        class Response(BytesIO):
+            status = 206
+            headers = {"Content-Range": f"bytes 3-5/{ARCHIVE_BYTES}"}
+
+        reader = CorpusRanges()
+        self.assertEqual(reader.seek(3), 3)
+        buf = bytearray(3)
+        with patch("benchmark.prepare_livetalk.urlopen", side_effect=[Response(b"x"), Response(b"abc")]), \
+             patch("benchmark.prepare_livetalk.time.sleep"):
+            self.assertEqual(reader.readinto(buf), 3)
+        self.assertEqual(bytes(buf), b"abc")
+        self.assertEqual(reader.tell(), 6)
+        with patch("benchmark.prepare_livetalk.urlopen", return_value=Response(b"wrong range")):
+            with self.assertRaisesRegex(ValueError, "requested ZIP range"):
+                reader.readinto(buf)
+
+    def test_livetalk_rejects_an_incomplete_copy_of_the_official_split(self):
+        from io import BytesIO
+        from zipfile import ZipFile
+
+        from benchmark.prepare_livetalk import extract_split
+
+        buffer = BytesIO()
+        with ZipFile(buffer, "w") as archive:
+            archive.writestr("NISQA_Corpus/NISQA_TEST_LIVETALK/readme.txt", b"partial")
+        with tempfile.TemporaryDirectory() as temp, ZipFile(buffer) as archive:
+            with self.assertRaisesRegex(ValueError, "differ from the published"):
+                extract_split(archive, Path(temp))
+
+    def test_livetalk_review_keeps_human_ties_at_the_shortlist_boundary(self):
+        from benchmark.rank_livetalk import bottom_tenth
+
+        scores = [1, 2, 2] + [4] * 17
+        records = [{"id": str(i), "human_mos": score} for i, score in enumerate(scores)]
+        cutoff, selected = bottom_tenth(records, "human_mos")
+        self.assertEqual(cutoff, 2)
+        self.assertEqual(selected, {"0", "1", "2"})
+
     def test_task_demo_runs_the_selected_sample_with_vllm(self):
         from examples.task_demo import main
 
