@@ -55,7 +55,7 @@ The twelve recordings selected before evaluation (one per class) all had the sam
 
 ### Full official test
 
-Both ONNX heads were scored on every file in the official Speech Commands v0.02 test archive, including background recordings and words outside the ten commands. Native agreement compares each ONNX prediction with the corresponding BF16 model’s first choice on the same file. The batch comparison reused the common audio representation and the text-only prefix. On 42 clips, all 1,008 probabilities from this calculation exactly matched separate runs of the two unmodified inference paths.
+Both ONNX heads used four inference threads on an Apple M4 and were scored on every file in the official Speech Commands v0.02 test archive, including background recordings and words outside the ten commands. Native agreement compares each ONNX prediction with the corresponding BF16 model’s first choice on the same file. The batch comparison reused the common audio representation and the text-only prefix. On 42 clips, all 1,008 probabilities from this calculation exactly matched separate runs of the two unmodified inference paths.
 
 | ONNX model | Accuracy | Macro-F1 | No speech correct | Other words correct | Native agreement |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -63,6 +63,8 @@ Both ONNX heads were scored on every file in the official Speech Commands v0.02 
 | Speech Commands specialist | 4,408 / 4,890 (90.14%) | 89.21% | 384 / 408 | 135 / 408 | 4,809 / 4,890 (98.34%) |
 
 With the new head, 384 original ONNX errors became correct and 21 originally correct decisions became errors. Across all 58,680 specialist probabilities, the mean absolute difference from native BF16 was 0.0024, and the largest was 0.5160. These numbers describe individual test recordings. [Official data and original predictions](https://huggingface.co/datasets/FunAudioLLM/Jev-Tiny-Speech-Commands-v2-Test/tree/9a2275ce09e59427fb79ba6bbff291448570628f) · [Both ONNX probability distributions per clip](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-Speech-Commands/blob/main/evaluation/onnx/paired-predictions.jsonl) · [Native specialist predictions](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-Speech-Commands/blob/9afcace609c64bcd7645d468a9a5494e0ff7ccbb/evaluation/predictions.jsonl)
+
+Keep the CPU thread count fixed when comparing results. With the same unmodified Tiny INT8 model on the same M4, two threads produced 4,048 correct predictions, compared with 4,045 at four threads. The top choice changed for 22 of 4,890 recordings. The largest change in a single class probability was 0.06622. Separate runs of the standard inference path at both settings reproduced all 22 changed decisions.
 
 To score the specialist locally, [prepare the official test manifest](../examples/tasks/speech_command/README.md#evaluate-the-official-test-set), set `JEV_TEST` to the resulting `test.jsonl`, and run from the SDK checkout. The classifier loads once for the whole set.
 
