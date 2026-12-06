@@ -27,8 +27,39 @@ A successful `--validate-only` check returns `"status": "VALIDATED"`.
 
 ## Run a demo
 
+### Identify the language of one clip on CPU
+
+The preview above did not load a model. To get a prediction on Linux x86-64,
+follow [Run Jev-Tiny on CPU](../docs/environment.md#run-jev-tiny-on-cpu)
+to prepare FFmpeg, the Python environment and a complete **Jev-Tiny**
+checkpoint. Keep that environment active and run this from the checkout root.
+The input is [language sample 1](tasks/language/README.md), a bundled
+10.56-second FLEURS recording. No microphone or audio upload is involved.
+
+```bash
+OMP_NUM_THREADS=2 python examples/task_demo.py --task language --sample 1 \
+  --backend hf --gpus 0 --checkpoint "${JEV_CHECKPOINT:?Set the local Tiny checkpoint path first}" \
+  --output language-decision.json && \
+  python -c 'import json; print(json.load(open("language-decision.json"))["answers"]["language"]["choice"])'
+```
+
+On the original [Tiny checkpoint](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny/tree/63057b786f90c0faf5a98ffaa285e05c9bb76a5d),
+this printed `English` in one offline CPU run (Linux, Python 3.12,
+Transformers 5.3.0, PyTorch/TorchAudio 2.10.0 CUDA builds with no visible GPU).
+The result is a choice among 20 candidate languages, not a transcript.
+`answers.language.probabilities` maps candidate names to numbers between 0
+and 1. This one labelled example is not a measure of accuracy.
+
+Read the JSON only after the command exits successfully. The output path
+must be new; for another run choose a new filename in both places.
+If decoding fails, check that `ffmpeg -version` runs in the same shell.
+If the checkpoint is incomplete, correct the local path or finish an
+authorized download before retrying.
+
+### Run on GPU
+
 Complete the [Quick Start](../README.md#quick-start) to set up the GPU backend
-and checkpoint, then run the same request to obtain a model prediction.
+and checkpoint, then run the same request:
 
 ```bash
 python examples/task_demo.py --task language --sample 1 --checkpoint "$JEV_CHECKPOINT"

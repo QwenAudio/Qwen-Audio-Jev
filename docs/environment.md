@@ -19,14 +19,38 @@ PyTorch and TorchAudio and the Jev SDK. The worker runs in float32. A
 five-second clip used about 6.4 GiB of process memory in a two-core Linux run.
 
 ```bash
+ffmpeg -version
 python -m venv .venv-cpu
 source .venv-cpu/bin/activate
 python -m pip install torch==2.10.0+cpu torchaudio==2.10.0+cpu --extra-index-url https://download.pytorch.org/whl/cpu
 python -m pip install -r requirements/hf.txt
 python -m pip install --no-deps -e .
-export JEV_CHECKPOINT="$(python -c 'from huggingface_hub import snapshot_download; print(snapshot_download("FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny"))')"
-OMP_NUM_THREADS=2 python examples/task_demo.py --task instrument --gpus 0
 ```
+
+Stop and fix any setup error before continuing. Installing the SDK does not
+install model weights. If you already have a complete Tiny snapshot, replace
+the example path below with its absolute directory (the one containing
+`config.json`, the tokenizer, export manifest and safetensors weights):
+
+```bash
+export JEV_CHECKPOINT="/absolute/path/to/your/jev-tiny"
+```
+
+Otherwise, **only if you want to download the official weights**, use the
+following alternative. It contacts the Hub and writes to the local directory:
+
+```bash
+hf download FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny \
+  --revision 63057b786f90c0faf5a98ffaa285e05c9bb76a5d \
+  --local-dir "$PWD/checkpoints/jev-tiny-63057b7" && \
+  export JEV_CHECKPOINT="$PWD/checkpoints/jev-tiny-63057b7"
+```
+
+After a successful setup, the local snapshot, installed dependencies and
+bundled WAV are enough to [produce and read a language decision](../examples/TASKS.md#identify-the-language-of-one-clip-on-cpu)
+without a network connection. Select `--backend hf --gpus 0`: omitting
+`--gpus 0` selects a GPU by default. This CPU path is for Tiny, not the
+35B-A3B model or the vLLM backend.
 
 In Python use `JevModel(checkpoint=checkpoint, gpus=0).predict(...)` with the
 same audio, question and criteria as on GPU. The CLI also accepts
