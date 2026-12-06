@@ -46,7 +46,7 @@ Qwen-Audio-Jev 由音频编码器、音频到语言的适配器、语言骨干�
 | **Qwen-Audio-3.1-Jev** | 约 636M | Qwen3.5-35B-A3B MoE，总参数约 35B，每 token 激活约 3B | 音频问答、说话人验证、音质评估等通用音频决策 |
 | **Qwen-Audio-3.1-Jev-Tiny** | 约 160M | Qwen3.5-0.8B，稠密模型，参数约 0.8B | 推理资源有限的部署场景 |
 
-可使用社区提供的 C++ 实现在 Apple Silicon CPU 上运行 Tiny Q8 权重。[编译与推理示例](docs/tiny-cpu-gguf.md)
+在本地运行 Tiny 时，可用 [ONNX Runtime 在 CPU 上处理单段录音及流式输入](docs/tiny-onnx.md)，用 [MLX 在 Apple GPU 上处理单段、双段录音及流式输入](docs/tiny-mlx.md)，也可用 [C++ 在 CPU 上运行 Q8 GGUF](docs/tiny-cpu-gguf.md)。
 
 ## 支持的任务
 
