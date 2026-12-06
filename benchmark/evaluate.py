@@ -15,10 +15,12 @@ def main():
     p.add_argument('--predictions', type=Path, required=True)
     p.add_argument('--output', type=Path, required=True)
     p.add_argument('--threshold', type=float, default=0.5)
+    p.add_argument('--choice-calibration', action='store_true',
+                   help='Include ten confidence bins, top-label ECE and multiclass Brier for Choice.')
     args = p.parse_args()
     rows = load_examples(args.data)
     predictions = [json.loads(line) for line in args.predictions.read_text().splitlines() if line.strip()]
-    result = evaluate(rows,predictions,threshold=args.threshold)
+    result = evaluate(rows, predictions, threshold=args.threshold, choice_calibration=args.choice_calibration)
     result.update(status='EVALUATED', data_sha256=hashlib.sha256(args.data.read_bytes()).hexdigest(),
                   predictions_sha256=hashlib.sha256(args.predictions.read_bytes()).hexdigest())
     args.output.parent.mkdir(parents=True,exist_ok=True)

@@ -23,6 +23,43 @@ import test_hf as hf_fixture
 
 
 class TaskDataTests(unittest.TestCase):
+    def test_choice_calibration_bins_and_multiclass_brier(self):
+        rows = []
+        predictions = []
+        # Include an exact bin boundary, a tie, different label sets, and confidence 1.
+        cases = [(['a', 'b'], [0.5, 0.5], 'b'),
+                 (['a', 'b', 'c'], [0.1, 0.8, 0.1], 'b'),
+                 (['x', 'y'], [0.0, 1.0], 'x')]
+        for index, (labels, scores, target) in enumerate(cases):
+            request = {'task': 'choice', 'question': 'Which sound?', 'question_id': 'sound',
+                       'audio': [str(ROOT / 'examples/audios/score.wav')], 'audio_roles': ['input'],
+                       'criteria': {label: label for label in labels}}
+            row = {'id': str(index), 'request': request, 'target': target}
+            rows.append(row)
+            predictions.append({'id': row['id'], 'response': response_for(bundle_for(request), scores)})
+        plain = evaluate(rows, predictions)
+        self.assertNotIn('choice_calibration', plain)
+        result = evaluate(rows, predictions[::-1], choice_calibration=True)
+        calibration = result.pop('choice_calibration')
+        self.assertEqual(result, plain)
+        bins = calibration['bins']
+        self.assertEqual([b['count'] for b in bins], [0, 0, 0, 0, 0, 1, 0, 0, 1, 1])
+        self.assertIsNone(bins[0]['accuracy'])
+        self.assertIsNone(bins[0]['mean_confidence'])
+        self.assertEqual((bins[5]['lower'], bins[5]['upper'], bins[5]['accuracy']), (0.5, 0.6, 0))
+        self.assertEqual(bins[8]['mean_confidence'], 0.8)
+        self.assertEqual(bins[9]['upper'], 1)
+        self.assertAlmostEqual(calibration['top_label_ece'], (0.5 + 0.2 + 1.0) / 3)
+        self.assertAlmostEqual(calibration['multiclass_brier'], (0.5 + 0.06 + 2.0) / 3)
+
+    def test_choice_calibration_rejects_other_primitives(self):
+        row = {'id': 'clip', 'request': {'task': 'noul', 'question': 'Is there speech?',
+               'question_id': 'speech', 'audio': [str(ROOT / 'examples/audios/score.wav')], 'audio_roles': ['input'], 'criteria': [0, 1]},
+               'target': 1}
+        prediction = {'id': 'clip', 'response': response_for(bundle_for(row['request']), 0.8)}
+        with self.assertRaisesRegex(ValueError, 'Choice'):
+            evaluate([row], [prediction], choice_calibration=True)
+
     def test_task_demo_runs_the_selected_sample_with_vllm(self):
         from examples.task_demo import main
 

@@ -1,4 +1,5 @@
 """Metrics on exact IDs. No model dependencies; scores are fractions, not percent."""
+from bisect import bisect_right
 from collections import Counter
 import math
 from statistics import mean
@@ -60,7 +61,33 @@ def binary_metrics(gold, probabilities, threshold=0.5):
     return result
 
 
-def evaluate(rows, predictions, *, threshold=0.5):
+def choice_reliability(gold, guesses, probabilities):
+    """Top-label ECE in ten equal-width bins and the unscaled multiclass Brier score."""
+    edges = [i / 10 for i in range(1, 10)]
+    bins = [{'lower': i / 10, 'upper': (i + 1) / 10, 'count': 0, 'correct': 0}
+            for i in range(10)]
+    confidence_sums = [0.0] * 10
+    brier_sum = 0.0
+    for target, choice, scores in zip(gold, guesses, probabilities):
+        confidence = scores[choice]
+        index = bisect_right(edges, confidence)
+        bins[index]['count'] += 1
+        bins[index]['correct'] += int(choice == target)
+        confidence_sums[index] += confidence
+        brier_sum += sum((p - int(label == target)) ** 2 for label, p in scores.items())
+
+    absolute_gap = 0.0
+    for bucket, total in zip(bins, confidence_sums):
+        count = bucket['count']
+        correct = bucket['correct']
+        bucket['mean_confidence'] = total / count if count else None
+        bucket['accuracy'] = correct / count if count else None
+        absolute_gap += abs(correct - total)
+    return {'top_label_ece': absolute_gap / len(gold),
+            'multiclass_brier': brier_sum / len(gold), 'bins': bins}
+
+
+def evaluate(rows, predictions, *, threshold=0.5, choice_calibration=False):
     if not math.isfinite(threshold) or not 0 <= threshold <= 1:
         raise ValueError('threshold must be in [0,1]')
     ids = [p['id'] for p in predictions]
@@ -72,6 +99,8 @@ def evaluate(rows, predictions, *, threshold=0.5):
     if len(tasks) != 1 or len(streaming) != 1:
         raise ValueError('Evaluate one primitive and streaming mode at a time')
     task = next(iter(tasks))
+    if choice_calibration and task != 'choice':
+        raise ValueError('Choice calibration requires Choice predictions')
     gold, values, guesses = [], [], []
     from qwen_audio_jev.protocol import bundle_for, validate_response, validate_stream_response
     for row in rows:
@@ -95,6 +124,8 @@ def evaluate(rows, predictions, *, threshold=0.5):
             gold.append(target)
             if task == 'choice':
                 guesses.append(answer['choice'])
+                if choice_calibration:
+                    values.append(answer['probabilities'])
             elif task == 'noul':
                 values.append(answer['noul'])
             else:
@@ -115,6 +146,8 @@ def evaluate(rows, predictions, *, threshold=0.5):
         fixed_classes = all(set(r['request']['criteria']) == set(rows[0]['request']['criteria']) for r in rows)
         result = {'accuracy':mean(y==p for y,p in zip(gold,guesses)), 'macro_f1':mean(scores) if fixed_classes else None,
                   'macro_f1_classes':classes, 'gold_class_counts':dict(Counter(gold))}
+        if choice_calibration:
+            result['choice_calibration'] = choice_reliability(gold, guesses, values)
     elif task == 'noul':
         result = binary_metrics(gold,values,threshold)
     else:
