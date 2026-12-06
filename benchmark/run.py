@@ -3,20 +3,23 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import time
 
 from qwen_audio_jev.data import load_examples
 
 
-def main():
+def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--data', type=Path, required=True)
     p.add_argument('--checkpoint', type=Path)
     p.add_argument('--output', type=Path)
     p.add_argument('--seq-length', type=int, choices=[2048,4096,8192], default=8192)
+    p.add_argument('--gpus', type=int, choices=[0, 1], default=1,
+                   help='Use 0 for Jev-Tiny on CPU (float32), or 1 for one GPU (bfloat16, default)')
     p.add_argument('--validate-only', action='store_true')
-    args = p.parse_args()
+    args = p.parse_args(argv)
     rows = load_examples(args.data)
     if args.validate_only:
         print(json.dumps({'status':'DATA_VALID', 'records':len(rows)})); return
@@ -28,18 +31,18 @@ def main():
     inspected = inspect_hf_checkpoint(args.checkpoint)
     if args.checkpoint.resolve() in args.output.resolve().parents:
         raise ValueError('Output must be outside the checkpoint')
+    if args.gpus == 0:
+        os.environ['CUDA_VISIBLE_DEVICES'] = ''
     import torch
     import transformers
     import sys
-    from qwen_audio_jev.hf import JevForAudioDecision
+    from qwen_audio_jev.hf.inference import inference_device, load_inference_model
     from qwen_audio_jev.hf.processing_jev import JevProcessor
     from qwen_audio_jev.hf.streaming_jev import streaming_inputs, probabilities_for
     from qwen_audio_jev.protocol import bundle_for, response_for, stream_response_for
-    if torch.cuda.device_count() != 1:
-        raise RuntimeError('Select exactly one GPU using CUDA_VISIBLE_DEVICES')
+    device = inference_device(args.gpus, inspected['variant'])
     processor = JevProcessor.from_pretrained(args.checkpoint, max_length=args.seq_length)
-    model = JevForAudioDecision.from_pretrained(args.checkpoint, dtype=torch.bfloat16,
-                  device_map={'':'cuda:0'}, local_files_only=True, attn_implementation='sdpa')
+    model = load_inference_model(args.checkpoint, device)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     started = time.monotonic()
     with args.output.open('x', encoding='utf-8') as out, torch.inference_mode():
@@ -51,7 +54,7 @@ def main():
                 inputs,samples = streaming_inputs(processor,request,pad_final_chunk=request.get('pad_final_chunk',False))
             else:
                 inputs = processor(request)
-            output = model(**inputs.to('cuda:0'))
+            output = model(**inputs.to(device))
             probability = probabilities_for(output,request['task'],len(request['criteria']),streaming=streaming)
             bundle = bundle_for(request)
             response = stream_response_for(bundle,probability,samples) if streaming else response_for(bundle,probability)
@@ -62,6 +65,7 @@ def main():
         'data_sha256':hashlib.sha256(args.data.read_bytes()).hexdigest(),
         'checkpoint':{key:value for key,value in inspected.items() if key!='path'},
         'elapsed_seconds':time.monotonic()-started,'seq_length':args.seq_length,
+        'device':device, 'dtype':str(model.dtype),
         'torch':torch.__version__,'transformers':transformers.__version__,'python':sys.version})
 
 

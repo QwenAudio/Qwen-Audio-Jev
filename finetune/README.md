@@ -17,7 +17,7 @@ Both trainers accept the labelled JSONL format below and use Jev's processor, de
 | [Jev's single-GPU trainer](train.py) | Pass the training manifest with `--data`. The run writes a complete HF model directory and `TRAINING_COMPLETE.json` when training finishes. |
 | [FunASR recipe](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/README.md) · [中文版](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/README_zh.md) | Pass separate `--train` and `--validation` manifests. FunASR saves and validates each epoch, can resume from the last completed epoch and can export the best checkpoint as an HF directory. |
 
-Score the original HF checkpoint and the trained HF directory against the same held-out test manifest. [Jev benchmark](../benchmark/README.md) · [Using your own data with FunASR](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/task-guide.md)
+Score the original HF checkpoint and the trained HF directory against the same held-out test manifest. [Compare Tiny checkpoints on a CPU](../benchmark/README.md#compare-tiny-checkpoints-on-a-cpu) · [Jev benchmark](../benchmark/README.md) · [Using your own data with FunASR](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/task-guide.md)
 
 ## One example per JSONL line
 

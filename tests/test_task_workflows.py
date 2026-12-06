@@ -4,6 +4,7 @@ import hashlib
 from contextlib import redirect_stdout
 from io import StringIO
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -201,6 +202,67 @@ class MetricTests(unittest.TestCase):
             result=evaluate([row],[dict(id='stream',response=response)])
             self.assertEqual(result['decisions'],1)
             self.assertAlmostEqual(result['brier'],0.04)
+
+
+@unittest.skipUnless(hf_fixture.hf_available(), 'Optional native HF inference checks')
+class BenchmarkDeviceTests(unittest.TestCase):
+    def test_resident_tiny_cpu_predictions_and_gpu_default(self):
+        from benchmark.run import main
+        from transformers.feature_extraction_utils import BatchFeature
+        from qwen_audio_jev.hf import JevForAudioDecision
+        from qwen_audio_jev.hf.inference import load_inference_model
+
+        with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ), redirect_stdout(StringIO()):
+            root = Path(temp)
+            ckpt = root / 'checkpoint'
+            JevForAudioDecision(hf_fixture.NativeHFTests.config('tiny')).save_pretrained(ckpt)
+            with wave.open(str(root / 'sample.wav'), 'wb') as wav:
+                wav.setparams((1, 2, 16000, 0, 'NONE', ''))
+                wav.writeframes(bytes(3000 * 2))
+            clip = {'audio': ['sample.wav'], 'question': 'Is speech present?', 'task': 'noul'}
+            data = root / 'test.jsonl'
+            write_jsonl(data, [
+                {'id': 'clip', 'split': 'test', 'request': clip, 'target': 1},
+                {'id': 'windows', 'split': 'test', 'request': dict(clip, streaming=True, pad_final_chunk=True),
+                 'target': [0, 1], 'supervision_mask': [0, 1]},
+            ])
+            predictions = root / 'predictions.jsonl'
+            args = ['--data', str(data), '--checkpoint', str(ckpt), '--output', str(predictions)]
+            with patch('torch.cuda.device_count', return_value=0), self.assertRaisesRegex(RuntimeError, 'one visible GPU'):
+                main(args)
+            self.assertFalse(predictions.exists())
+
+            inputs = hf_fixture.NativeHFTests.inputs()
+            inputs['fake_token_len'] = [2]
+            stream_inputs = dict(inputs, decision_positions=[6, 7])
+            del stream_inputs['decision_position']
+            with patch('qwen_audio_jev.hf.processing_jev.JevProcessor.from_pretrained') as processor, \
+                    patch('qwen_audio_jev.hf.streaming_jev.streaming_inputs', return_value=(BatchFeature(stream_inputs), 3000)), \
+                    patch('qwen_audio_jev.hf.inference.load_inference_model', wraps=load_inference_model) as loader, \
+                    patch('torch.cuda.device_count', side_effect=AssertionError('unexpected GPU check')):
+                processor.return_value.return_value = BatchFeature(data=inputs)
+                main(args + ['--gpus', '0'])
+            loader.assert_called_once_with(ckpt, 'cpu')
+            rows = load_examples(data)
+            answers = [json.loads(line) for line in predictions.read_text().splitlines()]
+            self.assertEqual([v['id'] for v in answers], ['clip', 'windows'])
+            for row, answer in zip(rows, answers):
+                self.assertEqual(evaluate([row], [answer])['decisions'], 1)
+            self.assertEqual(answers[-1]['response']['padded_samples'], 2120)
+            receipt = json.loads(predictions.with_suffix('.run.json').read_text())
+            self.assertEqual((receipt['device'], receipt['dtype'], receipt['records']), ('cpu', 'torch.float32', 2))
+
+    def test_cpu_benchmark_rejects_base_before_model_load(self):
+        from benchmark.run import main
+        from qwen_audio_jev.variants import JEV
+
+        with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ):
+            output = Path(temp) / 'predictions.jsonl'
+            with patch('qwen_audio_jev.hf_runner.inspect_hf_checkpoint', return_value={'variant': JEV}), \
+                    self.assertRaisesRegex(ValueError, 'CPU inference requires a Jev-Tiny'):
+                main(['--data', str(ROOT / 'examples/tasks/language/samples.jsonl'), '--checkpoint', str(Path(temp) / 'base'),
+                      '--output', str(output), '--gpus', '0'])
+            self.assertFalse(output.exists())
 
 
 @unittest.skipUnless(hf_fixture.hf_available(),'Optional torch and Transformers 5.3.0 training checks')
