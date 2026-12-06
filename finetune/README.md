@@ -23,6 +23,8 @@ Score the original HF checkpoint and the trained HF directory against the same h
 
 ## Calibrate a supervised checkpoint
 
+For the ms-swift decision trainer, use the [Jev-Tiny RLCD plugin and CPU recipe](ms_swift/README.md).
+
 The optional RLCD stage uses the trained decision head and the same labelled audio
 manifests as SFT. Each question takes one model forward. From its valid outputs
 the trainer draws 32 actions, with 5% uniform exploration, and uses a leave-one-out
