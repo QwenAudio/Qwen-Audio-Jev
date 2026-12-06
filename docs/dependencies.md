@@ -30,3 +30,26 @@ python scripts/install_dependencies.py --profile hf --install
 
 If system FFmpeg is unavailable, the setup script installs the static binary
 from imageio-ffmpeg 0.6.0 in the virtual environment.
+
+## Install from a wheel
+
+To move the SDK to another machine, build the wheel in the checkout:
+
+```bash
+python -m pip wheel --no-deps . --wheel-dir dist
+```
+
+Copy the wheel to the target environment. Install matching PyTorch and TorchAudio
+builds first, put FFmpeg on your PATH, then install the wheel with the HF profile.
+From a directory containing the wheel and your own WAV, run:
+
+```bash
+python -m pip install './qwen_audio_jev-0.1.0-py3-none-any.whl[hf]'
+qwen-audio-jev --gpus 0 --checkpoint "$JEV_CHECKPOINT" --task noul \
+  --question 'Does audio_0 contain speech?' --audio recording.wav
+```
+
+Set `JEV_CHECKPOINT` to the complete original Tiny checkpoint or a Tiny HF
+export from the FunASR recipe. The wheel bundles the audio frontend. Request
+artifacts use the system temporary directory by default with a wheel install.
+Use `--work-dir` or `JEV_WORK_DIR` to choose another location.

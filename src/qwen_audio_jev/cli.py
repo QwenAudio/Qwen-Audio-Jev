@@ -39,7 +39,7 @@ def parser():
                         help="Complete HF Jev weight directory; alternatively set JEV_CHECKPOINT")
     result.add_argument("--variant", type=normalize_variant, choices=VARIANTS,
                         help="Expected Jev variant; defaults to the checkpoint configuration")
-    result.add_argument("--work-dir", type=Path, help="Private run artifacts; defaults to JEV_WORK_DIR or repository/runs")
+    result.add_argument("--work-dir", type=Path, help="Private run artifacts; defaults to JEV_WORK_DIR, checkout/runs, or the system temporary directory")
     result.add_argument("--gpus", type=int, choices=[0, 1], default=1,
                         help="0: HF Jev-Tiny on CPU (float32); 1: one visible CUDA GPU (default)")
     result.add_argument("--seq-length", type=int, choices=[2048, 4096, 8192], default=2048)

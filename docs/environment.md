@@ -23,8 +23,7 @@ ffmpeg -version
 python -m venv .venv-cpu
 source .venv-cpu/bin/activate
 python -m pip install torch==2.10.0+cpu torchaudio==2.10.0+cpu --extra-index-url https://download.pytorch.org/whl/cpu
-python -m pip install -r requirements/hf.txt
-python -m pip install --no-deps -e .
+python -m pip install '.[hf]'
 ```
 
 Stop and fix any setup error before continuing. Installing the SDK does not
@@ -81,8 +80,7 @@ See [HF Models and Loading](huggingface.md) for the Qwen-Audio-3.1-Jev and Qwen-
 links and checkpoint layout. Prepare the complete checkpoint directory
 for your chosen variant before running inference.
 
-Keep the source checkout available to the installed SDK. The HF audio frontend
-uses the bundled FunASR source. The vLLM backend loads the installed FunASR
+The SDK wheel includes the native HF audio frontend. The vLLM backend loads the installed FunASR
 engine and caches an extracted copy of the text backbone. Both use the tokenizer
 and mel filters from the checkpoint. Start with a local WAV file. Compressed
 audio formats require FFmpeg. Keep private audio and requests out of source control.
