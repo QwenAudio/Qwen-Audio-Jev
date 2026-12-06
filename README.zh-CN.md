@@ -102,6 +102,8 @@ git clone https://github.com/QwenAudio/Qwen-Audio-Jev.git
 cd Qwen-Audio-Jev
 ```
 
+要先查看示例问题、候选答案并检查音频路径，可直接在 CPU 上[预览任务样例](examples/TASKS.md#preview-a-task-on-cpu)，无需准备 GPU 或下载模型权重。
+
 如需在单张 GPU 上复用同一引擎处理多个请求，请在独立环境中按 [FunASR vLLM 安装步骤](docs/vllm.md#installation) 配置，然后继续第 3 步。
 
 使用默认 Hugging Face 后端时，请在 Linux 上准备 Python 3.10–3.12 和与 CUDA 匹配的 PyTorch、TorchAudio。以下脚本会安装 Transformers 5.3.0 和音频依赖，并在需要时准备 FFmpeg。

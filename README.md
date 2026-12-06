@@ -228,6 +228,9 @@ git clone https://github.com/QwenAudio/Qwen-Audio-Jev.git
 cd Qwen-Audio-Jev
 ```
 
+To inspect a bundled question and validate its audio paths before setting up a GPU
+or downloading weights, follow [Preview a task on CPU](examples/TASKS.md#preview-a-task-on-cpu).
+
 For a resident engine that processes multiple requests on one GPU, follow the
 [FunASR vLLM installation](docs/vllm.md#installation) in a separate environment, then continue at step 3.
 
