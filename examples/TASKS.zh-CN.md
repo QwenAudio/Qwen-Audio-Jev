@@ -112,6 +112,8 @@ PY
 
 ## 用自己的数据微调
 
+语音情绪可以用听众选中某种情绪的人数比例作为 Noul 监督值。例如，样例 4 指定演员表达喜悦，只听声音的 8 位听众有 4 位选中性、没有人选喜悦。[五段录音的逐类票数](tasks/emotion/README.md#what-did-listeners-hear) · [从 CREMA-D 生成训练清单](../finetune/crema_d.md#中文说明)
+
 每条 JSONL 用 `request` 保存推理输入，用 `target` 单独保存标签。Choice 的标签是候选键，Noul 可用 0、1 或软概率。Score 使用从 0 起算的连续等级。流式样本按时间窗对齐目标和掩码。用独立录音划分训练、验证和测试集，使用已知标签比较训练前后的预测。任务目录中的 `split=demo` 用于走通格式，训练入口默认拒绝这些演示样本。
 
 [FunASR 中文微调指南](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/README_zh.md) · [按业务任务准备数据](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/task-guide_zh.md) · [训练十类环境音](../finetune/esc10.ipynb) · [训练十个英文命令词](../finetune/speech_commands_zh.md)

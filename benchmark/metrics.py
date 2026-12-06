@@ -87,7 +87,32 @@ def choice_reliability(gold, guesses, probabilities):
             'multiclass_brier': brier_sum / len(gold), 'bins': bins}
 
 
-def evaluate(rows, predictions, *, threshold=0.5, choice_calibration=False):
+def vote_fraction_metrics(rows, probabilities, training):
+    """Compare each observed vote fraction with its prediction and a training-only constant."""
+    from itertools import chain
+    from qwen_audio_jev.data import validate_target
+
+    if not training or any(row.get('split') != 'train' for row in training):
+        raise ValueError('The vote baseline requires a nonempty split=train manifest')
+    train_ids = {row['id'] for row in training}
+    test_ids = {row['id'] for row in rows}
+    if len(train_ids) != len(training) or len(test_ids) != len(rows) or train_ids & test_ids:
+        raise ValueError('Training and evaluation IDs must be unique and disjoint')
+    question = rows[0]['request']
+    for row in chain(rows, training):
+        request = row['request']
+        if request['task'] != 'noul' or request.get('streaming'):
+            raise ValueError('Vote fractions require non-streaming Noul requests')
+        if any(request[key] != question[key] for key in ('question', 'question_id', 'criteria', 'audio_roles')):
+            raise ValueError('Training and evaluation must use the same Noul question, ID, criteria and audio roles')
+        validate_target(request, row['target'])
+    train_mean = mean(row['target'] for row in training)
+    return {'vote_fraction_mse': mean((p - row['target']) ** 2 for row, p in zip(rows, probabilities)),
+            'training_mean_baseline_mse': mean((train_mean - row['target']) ** 2 for row in rows),
+            'training_target_mean': train_mean, 'baseline_train_records': len(training)}
+
+
+def evaluate(rows, predictions, *, threshold=0.5, choice_calibration=False, noul_vote_baseline=None):
     if not math.isfinite(threshold) or not 0 <= threshold <= 1:
         raise ValueError('threshold must be in [0,1]')
     ids = [p['id'] for p in predictions]
@@ -101,6 +126,8 @@ def evaluate(rows, predictions, *, threshold=0.5, choice_calibration=False):
     task = next(iter(tasks))
     if choice_calibration and task != 'choice':
         raise ValueError('Choice calibration requires Choice predictions')
+    if noul_vote_baseline is not None and (task != 'noul' or True in streaming):
+        raise ValueError('Vote fractions require non-streaming Noul requests')
     gold, values, guesses = [], [], []
     from qwen_audio_jev.protocol import bundle_for, validate_response, validate_stream_response
     for row in rows:
@@ -148,6 +175,8 @@ def evaluate(rows, predictions, *, threshold=0.5, choice_calibration=False):
                   'macro_f1_classes':classes, 'gold_class_counts':dict(Counter(gold))}
         if choice_calibration:
             result['choice_calibration'] = choice_reliability(gold, guesses, values)
+    elif noul_vote_baseline is not None:
+        result = vote_fraction_metrics(rows, values, noul_vote_baseline)
     elif task == 'noul':
         result = binary_metrics(gold,values,threshold)
     else:

@@ -23,6 +23,33 @@ import test_hf as hf_fixture
 
 
 class TaskDataTests(unittest.TestCase):
+    def test_noul_vote_fraction_metrics_and_training_baseline(self):
+        request = normalize_request({'task': 'noul', 'question': 'Sounds happy?',
+                                     'audio': [str(ROOT / 'examples/audios/score.wav')]})
+        def row(i, split, target):
+            return {'id': i, 'split': split, 'target': target, 'request': request}
+        train = [row('a', 'train', 0.0), row('b', 'train', 0.5)]
+        test = [row('x', 'test', 0.25), row('y', 'test', 1)]
+        preds = [{'id': r['id'], 'response': response_for(bundle_for(request), p)}
+                 for r, p in zip(test, [0.5, 0.75])]
+        stats = evaluate(test, preds[::-1], noul_vote_baseline=train)
+        self.assertEqual(stats['vote_fraction_mse'], 0.0625)
+        self.assertEqual(stats['training_target_mean'], 0.25)
+        self.assertEqual(stats['training_mean_baseline_mse'], 0.28125)
+        self.assertEqual(stats['baseline_train_records'], 2)
+        self.assertNotIn('accuracy', stats)
+        self.assertEqual(evaluate(test[1:], preds[1:], noul_vote_baseline=train)['vote_fraction_mse'], 0.0625)
+        with self.assertRaisesRegex(ValueError, 'hard 0/1'):
+            evaluate(test, preds)
+        for invalid in ([], [row('x', 'train', 0)], [row('a', 'test', 0)],
+                        [row('a', 'train', 2)], [train[0]] * 2,
+                        [dict(train[0], request=dict(request, question='Sounds sad?'))],
+                        [dict(train[0], request=dict(request, streaming=True))]):
+            with self.subTest(baseline=invalid), self.assertRaises(ValueError):
+                evaluate(test, preds, noul_vote_baseline=invalid)
+        with self.assertRaises(ValueError):
+            evaluate(test, preds[:1], noul_vote_baseline=train)
+
     def test_choice_calibration_bins_and_multiclass_brier(self):
         rows = []
         predictions = []
