@@ -22,6 +22,11 @@ A dash means not reported.
 | FLEURS-20 | 99.10 | 40.10 | 99.10 | 36.34 |
 | Samrómur-Age | 67.50 | 55.50 | 68.17 | 52.91 |
 
+For a new Tiny measurement using the SDK example question on all 4,890 recordings
+in the dedicated 12-class Speech Commands v2 test archive, see the
+[reproduction guide](../benchmark/speech_command/SpeechCommands-v2/README.md) and
+[per-recording results](https://huggingface.co/datasets/FunAudioLLM/Jev-Tiny-Speech-Commands-v2-Test).
+
 ### ESC-50 with 50 candidate labels
 
 With the original Tiny checkpoint, each of the 2,000 recordings was classified

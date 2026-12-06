@@ -11,6 +11,8 @@ on:
       - 'tests/test_audio_decode.py'
       - 'tests/test_hf.py'
       - 'tests/test_task_workflows.py'
+      - 'tests/test_speech_commands_archive.py'
+      - 'examples/tasks/speech_command/demo.json'
       - '.github/workflows/hf-regressions.yml'
   push:
     branches: [main]
@@ -60,6 +62,8 @@ jobs:
           python -m pip install torch==2.10.0 torchaudio==2.10.0 --index-url https://download.pytorch.org/whl/cpu
           python -m pip install ".[hf]"
           python -c "import torch, torchaudio, safetensors, transformers; assert transformers.__version__ == '5.3.0'"
+      - name: Verify Speech Commands archive conversion
+        run: python -m unittest discover -v -s tests -p test_speech_commands_archive.py
       - name: Audio decoder process contract
         run: python -m unittest discover -v -s tests -p test_audio_decode.py
       - name: Prepare FFmpeg for the real WAV processor test

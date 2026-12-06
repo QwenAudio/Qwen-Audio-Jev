@@ -1,7 +1,10 @@
 # Spoken command classification
 
-Five labelled records demonstrate the data format and task calls. Run commands
-from the repository root. Use official testing_list.txt and the selected command mapping. A ten-command tutorial is not automatically the full benchmark.
+The five bundled recordings are background-noise examples from the test set's
+`_silence_` directory. Use them to check whether a recording without speech
+triggers a command. To hear actual command words as well, [listen to one clip
+per class](https://qwenaudio.github.io/qwen-audio-jev/speech-commands/) or run the
+[complete 12-class test below](#evaluate-the-official-test-set).
 
 ## Audio setup
 
@@ -33,11 +36,38 @@ Select `--sample 2`, `3`, `4` or `5` for another record. Use `--audio`,
 streaming-trained Tiny checkpoint with its matching tokenizer. Validation checks
 the request and local paths; it does not run model inference.
 
-## Evaluate
+## Evaluate the official test set
 
-Follow the [SpeechCommands-v2 recipe](../../../benchmark/speech_command/SpeechCommands-v2/README.md)
-for source acquisition, conversion, inference and metrics. Tutorial records are
-not a complete benchmark, and historical report numbers are separate from new runs.
+The dedicated Speech Commands v0.02 test archive contains 4,890 recordings.
+The ten command words account for 4,074. Another 408 contain background noise
+(`silence`) and 408 contain words outside the target vocabulary (`unknown`).
+The publisher also distributes a larger corpus with a `testing_list.txt`
+that defines a different population. Use the dedicated archive for this
+evaluation. [Dataset and split description](https://www.tensorflow.org/datasets/catalog/speech_commands)
+
+Run these commands from the SDK repository root. Preparation checks the official
+SHA-256, keeps the original WAV files and license, and writes one row per clip
+using the question, ID and candidate order in [demo.json](demo.json).
+
+```bash
+curl -fL --retry 3 -o speech_commands_test_set_v0.02.tar.gz \
+  https://storage.googleapis.com/download.tensorflow.org/data/speech_commands_test_set_v0.02.tar.gz
+python benchmark/prepare_speech_commands.py \
+  --archive speech_commands_test_set_v0.02.tar.gz --output-dir data/speech-commands-test
+python benchmark/run.py --data data/speech-commands-test/test.jsonl --validate-only
+```
+
+For one spoken example, pass a `yes` clip from that archive to the same request.
+Set `JEV_CHECKPOINT` to the local Tiny checkpoint directory.
+
+```bash
+python examples/task_demo.py --task speech_command --sample 1 --backend hf --gpus 0 \
+  --audio data/speech-commands-test/audio/yes/022cd682_nohash_0.wav --checkpoint "$JEV_CHECKPOINT"
+```
+
+For the full test, follow the [checkpoint, inference and scoring commands](../../../benchmark/speech_command/SpeechCommands-v2/README.md).
+The [per-clip results](https://huggingface.co/datasets/FunAudioLLM/Jev-Tiny-Speech-Commands-v2-Test)
+include playable audio, reference labels, predictions and scores for all 12 candidates.
 
 ## Prepare data and fine-tune
 
