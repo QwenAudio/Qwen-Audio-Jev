@@ -4,7 +4,7 @@ The community port by 0xShug0 runs Jev-Tiny from a single GGUF file. This walkth
 
 ## Build the CPU runtime
 
-Start in the root of a Qwen-Audio-Jev checkout with Git, CMake 3.20 or later, Ninja, a C++ compiler, curl and jq available. Run the three code blocks in the same shell. The build and weights go into a new temporary directory.
+Start in the root of a Qwen-Audio-Jev checkout with Git, CMake 3.20 or later, Ninja, a C++ compiler, curl and jq available. Keep the shell open to reuse the build and weights for the examples. The build and weights go into a new temporary directory.
 
 ```sh
 jev_work=$(mktemp -d)
@@ -63,3 +63,48 @@ jev_output=$("$jev_work/build/bin/audiocpp_cli" --task cls --family qwen_audio_j
 Success prints one JSON object with a candidate from the request and a probability between 0 and 1. A nonzero exit means there is no usable answer. Check the runtime diagnostic first; for a result-format error, inspect `"$jev_output"` and compare the runtime revision above before retrying.
 
 The measured result was `bass` with probability `0.999987` across the 11 candidates. The CLI's `custom_schema_output` line includes the full probability distribution. For other decision types and the 160 ms streaming interface, see the [audio.cpp model guide](https://github.com/0xShug0/audio.cpp/blob/6f2aa494b0a129401d0b853b51b318d697c8e9b3/docs/models/qwen_audio_jev.md).
+
+## Stream speech activity from PCM on stdin
+
+This Python 3 example uses the first 3.2 seconds of a bundled AMI meeting recording with 1.28 seconds of digital silence on either side. The audio is mono, 16 kHz, signed 16-bit little-endian PCM. Each 2,560-sample packet contains 5,120 bytes and covers 160 ms. The script sends one packet, prints the end time in seconds and the Noul probability of speech, then sends the next packet. [AMI Meeting Corpus Consortium, CC BY 4.0](../examples/tasks/streaming_vad/audio_sources.json)
+
+```sh
+python3 - "$jev_work/build/bin/audiocpp_cli" "$jev_gguf" <<'PYTHON'
+import json, subprocess, sys, tempfile, wave
+from pathlib import Path
+
+with wave.open("examples/audios/tasks/1f80838329b26d99f8524e6d.wav") as wav:
+    silence = bytes(5120)
+    packets = [silence] * 8 + [wav.readframes(2560) for _ in range(20)] + [silence] * 8
+
+with tempfile.TemporaryDirectory() as events:
+    args = [sys.argv[1], "--task", "cls", "--family", "qwen_audio_jev",
+            "--model", sys.argv[2], "--backend", "cpu", "--threads", "4",
+            "--mode", "streaming", "--audio", "-", "--input-format", "s16le",
+            "--input-rate", "16000", "--input-channels", "1", "--out-dir", events,
+            "--text", "Is human speech active now?", "--request-option", "question_id=vad",
+            "--request-option", "decision_type=noul", "--request-option",
+            'criteria={"true":"Human speech is active now.","false":"No human speech is active now."}']
+    with subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as cli:
+        for packet in packets:
+            cli.stdin.write(packet)
+            cli.stdin.flush()
+            for line in cli.stdout:
+                if line.startswith(b"artifact_out[qwen_audio_jev.decision]="):
+                    artifact = json.loads((Path(events) / "qwen_audio_jev_decision.json").read_text())
+                    step = json.loads(bytes.fromhex(artifact["payload_hex"]))
+                    p = step["response"]["answers"]["vad"]["noul"]
+                    print(f"{step['time_seconds']:.2f}s  {p:.4f}", flush=True)
+                    break
+            else:
+                raise SystemExit("Stream ended before a decision arrived")
+        cli.stdin.close()
+        cli.stdout.read()
+        if cli.wait():
+            raise SystemExit(cli.returncode)
+PYTHON
+```
+
+The runtime replaces the step artifact on every emission. Reading it before sending the next packet preserves all 36 decisions. At EOF, the CLI also writes the completed timeline under `data.steps` in `custom_schema_output`.
+
+On the M4 above, the first printed decision took 3.1 s including model startup. The remaining decisions arrived about 28 ms apart with this packet-at-a-time driver. At a threshold of 0.5, the first speech detection ended at 1.60 s. Digital silence resumed at 4.48 s, and the next five windows still scored above threshold. The first score below threshold was 0.2205 at 5.44 s. Allow for startup and this observed endpoint delay when using a live microphone.
