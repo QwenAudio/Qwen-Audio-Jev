@@ -16,6 +16,7 @@ on:
       - 'tests/test_speech_commands_training.py'
       - 'finetune/prepare_speech_commands.py'
       - 'finetune/prepare_crema_d.py'
+      - 'finetune/crema_d.md'
       - 'tests/test_crema_d_training.py'
       - 'examples/tasks/speech_command/demo.json'
       - '.github/workflows/hf-regressions.yml'

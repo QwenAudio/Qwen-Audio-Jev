@@ -2,6 +2,10 @@
 import csv
 import hashlib
 import json
+import os
+import re
+import shutil
+import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -9,6 +13,18 @@ from unittest.mock import patch
 import wave
 
 from finetune import prepare_crema_d as recipe
+
+
+class GuideCommandsTest(unittest.TestCase):
+    @unittest.skipUnless(os.name == "posix" and shutil.which("bash"), "requires Bash")
+    def test_all_documented_shell_blocks_parse(self):
+        guide = Path(__file__).resolve().parents[1] / "finetune" / "crema_d.md"
+        blocks = re.findall(r"^```bash\n(.*?)^```$", guide.read_text(encoding="utf-8"),
+                            flags=re.MULTILINE | re.DOTALL)
+        self.assertTrue(blocks)
+        for number, block in enumerate(blocks, start=1):
+            with self.subTest(block=number):
+                subprocess.run(["bash", "-n"], input=block, text=True, check=True)
 
 
 class ListenerVotesTest(unittest.TestCase):

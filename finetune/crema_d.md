@@ -50,9 +50,11 @@ Export the best validation checkpoint. For each checkpoint, run inference on the
 python "$RECIPE/export.py" --run "$JEV_SOURCE/runs/crema-joy-fit" --weights model.pt.best \
   --output "$JEV_SOURCE/runs/crema-joy-export"
 export PYTHONPATH="$JEV_SOURCE/src${PYTHONPATH:+:$PYTHONPATH}"
-for version in original tuned. do
+for version in original tuned; do
   ckpt="$JEV_CHECKPOINT"
-  if [ "$version" = tuned ]. then ckpt="$JEV_SOURCE/runs/crema-joy-export". fi
+  if [ "$version" = tuned ]; then
+    ckpt="$JEV_SOURCE/runs/crema-joy-export"
+  fi
   python benchmark/run.py --gpus 1 --seq-length 2048 --checkpoint "$ckpt" \
     --data "$DATA/test.jsonl" --output "$DATA/$version.predictions.jsonl"
   python benchmark/evaluate.py --data "$DATA/test.jsonl" \
@@ -62,6 +64,17 @@ done
 ```
 
 The output fields `vote_fraction_mse` and `training_mean_baseline_mse` are errors on the same test clips. `training_target_mean` is the probability assigned by the constant predictor. Squared differences are averaged equally over clips. Lower is better. Each recorded fraction is based on 4–12 responses, and the same actor can contribute multiple test clips. [FunASR export and evaluation](https://github.com/modelscope/FunASR/blob/d7379ad0beb1cbfb848a084b04a27337ac3a943c/examples/qwen_audio_jev/finetune/README.md)
+
+## Results on held-out actors
+
+A head-only FunASR run used 256 training recordings and 64 validation recordings from the actor splits above. The first of three epochs had the lowest validation loss. The table gives clip-equal MSE against the observed happy-vote fraction; lower is better.
+
+| Evaluation set | Clips | Original Tiny | Constant training mean | Fine-tuned Noul head |
+| --- | ---: | ---: | ---: | ---: |
+| Nine held-out actors | 128 | 0.42363 | 0.02650 | 0.01578 |
+| Separate tutorial actor (1001) | 8 | 0.41762 | 0.03960 | 0.04253 |
+
+The test subset contains 1,156 individual votes. The fitted head had the lowest error on the nine-actor test. The constant baseline had the lowest error on the eight-clip demo. These are separate subsets of acted English speech. [Predictions, selection and reproduction files](https://huggingface.co/datasets/FunAudioLLM/Jev-Tiny-CREMA-D-Listener-Votes)
 
 ## 中文说明
 
