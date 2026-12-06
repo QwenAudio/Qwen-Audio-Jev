@@ -18,6 +18,9 @@ def load_audio(path, *, duration):
         result = subprocess.run(cmd, capture_output=True, timeout=10, check=False)
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise ValueError("Audio decoding failed; check the audio file and FFmpeg installation") from exc
+    if result.returncode != 0:
+        raise ValueError(f"FFmpeg exited with status {result.returncode}; check that ffmpeg -version "
+                         "runs in this environment and the input audio is readable")
     samples = np.frombuffer(result.stdout, dtype=np.float32)
     if duration >= 0:
         samples = samples[:int(duration * rate)]

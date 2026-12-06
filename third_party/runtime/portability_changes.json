@@ -2,5 +2,5 @@
   "Runtime/FunASR/funasr/__init__.py": "Use explicit imports for the retained frontend and local audio reader.",
   "Runtime/FunASR/funasr/frontends/whisper_frontend.py": "Use the checkpoint mel filter bank and retain the inference mel feature arithmetic.",
   "Runtime/FunASR/funasr/models/sense_voice/whisper_lib/audio.py": "Retain the FFT and hop constants and require an explicit checkpoint mel-filter path.",
-  "Runtime/FunASR/funasr/utils/load_utils.py": "Retain local FFmpeg decoding to mono 16 kHz PCM for inference."
+  "Runtime/FunASR/funasr/utils/load_utils.py": "Retain local FFmpeg decoding to mono 16 kHz PCM for inference. Reject output when the decoder exits unsuccessfully."
 }

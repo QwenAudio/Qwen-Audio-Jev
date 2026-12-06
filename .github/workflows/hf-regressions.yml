@@ -6,6 +6,8 @@ on:
       - 'src/qwen_audio_jev/**'
       - 'benchmark/**'
       - 'requirements/**'
+      - 'third_party/runtime/FunASR/funasr/utils/load_utils.py'
+      - 'tests/test_audio_decode.py'
       - 'tests/test_hf.py'
       - 'tests/test_task_workflows.py'
       - '.github/workflows/hf-regressions.yml'
@@ -58,6 +60,16 @@ jobs:
           python -m pip install -r requirements/hf.txt
           python -m pip install --no-deps -e .
           python -c "import torch, torchaudio, safetensors, transformers; assert transformers.__version__ == '5.3.0'"
+      - name: Audio decoder process contract
+        run: python -m unittest discover -v -s tests -p test_audio_decode.py
+      - name: Prepare FFmpeg for the real WAV processor test
+        if: runner.os == 'Linux' && github.event_name != 'workflow_dispatch'
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          ffmpeg -version
       - name: Evaluation workflows
         if: runner.os == 'Linux'
         run: python -m unittest discover -v -s tests -p test_task_workflows.py
