@@ -55,7 +55,11 @@ class Esc10CacheTest(unittest.TestCase):
         self.cache = self.work / "esc50.zip"
 
     def prepare(self, **environment):
-        values = {"Path": Path, "work": self.work}
+        if "run_dir" not in environment:
+            location = tempfile.TemporaryDirectory()
+            self.addCleanup(location.cleanup)
+            environment["run_dir"] = Path(location.name)
+        values = {"Path": Path, "work": self.work, "run_dir": environment.pop("run_dir")}
         with patch.dict(os.environ, environment, clear=True), redirect_stdout(io.StringIO()):
             exec(self.program, values)
         return values["data_dir"]
@@ -127,3 +131,123 @@ class Esc10CacheTest(unittest.TestCase):
             download.assert_not_called()
         self.assertEqual(path.read_bytes(), self.valid[:100])
         self.assertFalse(self.cache.exists())
+
+    def test_recovery_matches_the_original_audio_and_split(self):
+        self.cache.write_bytes(self.valid)
+        run_dir = self.work / "run-test"
+        run_dir.mkdir()
+        first = self.prepare(run_dir=run_dir)
+        self.assertEqual(self.prepare(run_dir=run_dir), first)
+        with self.assertRaisesRegex(ValueError, "data"):
+            self.prepare(run_dir=run_dir, ESC10_TEST_FOLD="1")
+        next((first / "audio").glob("*.wav")).write_bytes(b"changed")
+        with self.assertRaisesRegex(ValueError, "data"):
+            self.prepare(run_dir=run_dir)
+
+
+class Esc10RetryTest(unittest.TestCase):
+    def setUp(self):
+        book = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
+        self.cells = {c["id"]: "".join(c["source"]) for c in book["cells"]}
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.calls = []
+        data = self.root / "data"
+        data.mkdir()
+        self.scope = dict(Path=Path, json=json, tempfile=tempfile, run_dir=self.root,
+                          jev_source=self.root / "Jev", recipe=self.root / "FunASR",
+                          checkpoint=self.root / "base", env={}, run=self.run_command,
+                          data_dir=data, prepared_for=(self.root, data), verify_data=lambda: None)
+
+    def run_cell(self, name):
+        with redirect_stdout(io.StringIO()):
+            exec(self.cells[name], self.scope)
+
+    def run_command(self, args, log, env):
+        args = list(map(str, args))
+        self.calls.append(args)
+        def arg(name):
+            return Path(args[args.index(name) + 1])
+        if "--validate-only" in args:
+            (self.root / log).write_text("valid")
+        elif args[0].endswith("train.py"):
+            target = arg("--output")
+            if "--resume" not in args:
+                target.mkdir()
+            (target / "model.pt").touch()
+            (target / "model.pt.best").touch()
+        elif args[0].endswith("export.py"):
+            arg("--output").mkdir()
+        elif args[0].endswith("run.py"):
+            with arg("--output").open("x") as f:
+                f.write("prediction")
+        elif args[0].endswith("evaluate.py"):
+            with arg("--output").open("x") as f:
+                json.dump(dict(records=80, accuracy=0.5, macro_f1=0.5), f)
+
+    def test_training_reenters_native_resume_and_rejects_partial_first_epoch(self):
+        self.run_cell("train")
+        self.assertNotIn("--resume", self.calls[-1])
+        self.run_cell("train")
+        self.assertIn("--resume", self.calls[-1])
+        (self.root / "train" / "model.pt").unlink()
+        with self.assertRaisesRegex(RuntimeError, "epoch"):
+            self.run_cell("train")
+        with self.assertRaisesRegex(RuntimeError, "train"):
+            self.run_cell("export")
+
+    def test_interrupted_export_and_evaluation_leave_earlier_results_untouched(self):
+        self.run_cell("train")
+        self.run_cell("export")
+        first_export = self.scope["exported_checkpoint"]
+        self.run_cell("export")
+        self.assertNotEqual(first_export, self.scope["exported_checkpoint"])
+        self.assertTrue(first_export.is_dir())
+        (self.root / "original.predictions.jsonl").write_text("partial")
+        self.run_cell("evaluate")
+        first = self.scope["evaluation_dir"]
+        self.run_cell("evaluate")
+        second = self.scope["evaluation_dir"]
+        self.assertNotEqual(first, second)
+        self.assertEqual((self.root / "original.predictions.jsonl").read_text(), "partial")
+        for round_dir in [first, second]:
+            for model in ["original", "tuned"]:
+                self.assertTrue((round_dir / f"{model}.metrics.json").is_file())
+
+    def test_new_run_cannot_export_weights_or_evaluate_a_different_run(self):
+        self.run_cell("train")
+        self.run_cell("export")
+        self.scope["data_dir"] = self.root / "other"
+        with self.assertRaisesRegex(RuntimeError, "train"):
+            self.run_cell("export")
+        with self.assertRaisesRegex(RuntimeError, "export"):
+            self.run_cell("evaluate")
+
+    def test_failed_export_invalidates_previous_success(self):
+        self.run_cell("train")
+        self.run_cell("export")
+        def broken(*args):
+            raise RuntimeError("export failed")
+        self.scope["run"] = broken
+        with self.assertRaisesRegex(RuntimeError, "export failed"):
+            self.run_cell("export")
+        with self.assertRaisesRegex(RuntimeError, "export"):
+            self.run_cell("evaluate")
+
+    def test_failed_data_preparation_cannot_train_with_an_earlier_fold(self):
+        self.run_cell("train")
+        values = self.scope
+        values.update(work=self.root, trained_for="old", exported_for="old")
+        with patch.dict(os.environ, {"ESC10_TEST_FOLD": "invalid"}, clear=True):
+            with self.assertRaisesRegex(ValueError, "ESC10_TEST_FOLD"):
+                self.run_cell("prepare-data")
+        with self.assertRaisesRegex(RuntimeError, "prepar"):
+            self.run_cell("train")
+        self.assertIsNone(values["exported_for"])
+
+    def test_skipping_training_does_not_require_its_local_helpers(self):
+        self.scope.update(trained_for=None, exported_for=None)
+        for cell, message in [("export", "train"), ("evaluate", "export")]:
+            with self.subTest(cell=cell), self.assertRaisesRegex(RuntimeError, message):
+                self.run_cell(cell)
