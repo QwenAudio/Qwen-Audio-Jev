@@ -39,6 +39,9 @@ the model question. Relative audio paths resolve against the JSONL directory.
 | `target` | A human annotation or other documented supervision value. |
 | `provenance` | Source IDs, original split, speaker/recording groups, annotation source and license. |
 
+Each offline recording has one supervised decision. Omit `supervision_mask`
+or use `[1]` to include that decision. Streaming rows can mask individual steps.
+
 Use separate `train.jsonl`, `validation.jsonl` and `test.jsonl` files. Split by
 speaker, session or original recording as appropriate. Keep excerpts, augmented
 versions and related questions from the same source together. Reserve the test

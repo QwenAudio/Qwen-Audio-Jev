@@ -85,6 +85,21 @@ class TaskDataTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'finite and in'):
                 load_examples(path)
 
+    def test_offline_supervision_mask_must_keep_the_single_decision(self):
+        row = load_examples(ROOT / 'examples/tasks/language/samples.jsonl')[0]
+        row['split'] = 'train'
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'train.jsonl'
+            for mask in (None, [1], [True], [1.0]):
+                with self.subTest(mask=mask):
+                    path.write_text(json.dumps(dict(row, supervision_mask=mask)) + '\n')
+                    self.assertEqual(load_examples(path, training=True)[0]['target'], row['target'])
+            for mask in ([0], [False], [0.5], [2], [], [1, 0], [[1]], 1, '1'):
+                with self.subTest(mask=mask):
+                    path.write_text(json.dumps(dict(row, supervision_mask=mask)) + '\n')
+                    with self.assertRaisesRegex(ValueError, r'train\.jsonl:1: .*supervision_mask'):
+                        load_examples(path, training=True)
+
     def test_streaming_masks_and_audio_alignment_fail_before_model_load(self):
         source=load_examples(ROOT/'examples/tasks/streaming_snr/samples.jsonl')[0]
         for mutation in ['short-target','no-active-mask']:

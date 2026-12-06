@@ -62,6 +62,9 @@ def load_examples(path, *, training=False, allow_eval_examples=False):
                 except wave.Error:
                     pass  # Non-WAV duration/alignment is checked by the real frontend.
             else:
+                mask = row.get('supervision_mask')
+                if mask is not None and mask != [1]:
+                    raise ValueError('Offline supervision_mask must be [1] for the single decision')
                 validate_target(request, row['target'])
             ids.add(row['id'])
             rows.append(row)
