@@ -15,6 +15,8 @@ on:
       - 'docs/tiny-cpu-gguf.md'
       - 'examples/tasks/instrument/demo.json'
       - 'tests/test_tiny_cpu_guide.py'
+      - 'finetune/esc10.ipynb'
+      - 'tests/test_esc10_notebook.py'
       - 'tests/test_protocol.py'
       - '.github/workflows/funasr-example.yml'
   pull_request:
@@ -43,3 +45,5 @@ jobs:
         run: |
           jq --version
           python3 -m unittest discover -s tests -p test_tiny_cpu_guide.py
+      - name: Check ESC-10 notebook data preparation (generated ZIPs)
+        run: python3 -m unittest discover -s tests -p test_esc10_notebook.py
