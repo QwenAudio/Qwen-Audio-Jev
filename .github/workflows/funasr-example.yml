@@ -6,7 +6,8 @@ on:
     paths: &example_paths
       - 'README*.md'
       - 'examples/README.md'
-      - 'examples/TASKS.md'
+      - 'examples/TASKS*.md'
+      - 'tests/test_task_guides.py'
       - 'docs/environment.md'
       - 'examples/task_demo.py'
       - 'examples/tasks/catalog.json'
@@ -50,6 +51,7 @@ jobs:
         run: |
           python3 -m unittest discover -s tests -p test_protocol.py
           python3 -m unittest discover -s tests -p test_funasr_example.py
+          python3 -m unittest discover -s tests -p test_task_guides.py
           python3 -m unittest discover -s tests -p test_packet_example.py
           python3 -m unittest discover -s tests -p test_tiny_onnx_example.py
       - name: Validate the CPU tutorial's bundled language request (no weights)
