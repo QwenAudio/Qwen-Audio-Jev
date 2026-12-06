@@ -35,6 +35,24 @@ The same executable accepts Noul requests and Score requests with ordered labels
 python examples/tiny_onnx.py examples/tasks/quality/demo.json --model-dir "$JEV_ONNX_MODEL"
 ```
 
+## Classify a spoken command with the specialist
+
+The Speech Commands fine-tune distinguishes ten English commands, other words and recordings with no speech. With the setup above, add the 128 KiB Choice head to the existing INT8 graphs at startup. The graph files stay in place. The runner uses CPU ONNX Runtime, NumPy and the fixed training question and label order.
+
+```sh
+python -m pip install safetensors==0.8.0 ml-dtypes==0.7.0
+hf download FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-Speech-Commands adapters/choice.safetensors \
+  --revision 9afcace609c64bcd7645d468a9a5494e0ff7ccbb --local-dir "$jev_onnx_work/specialist"
+hf download FunAudioLLM/Jev-Tiny-Speech-Commands-v2-Test examples/unknown.wav --repo-type dataset \
+  --revision 9a2275ce09e59427fb79ba6bbff291448570628f --local-dir "$jev_onnx_work/test"
+python examples/speech_commands_onnx.py "$jev_onnx_work/test/examples/unknown.wav" \
+  --model-dir "$JEV_ONNX_MODEL" --head "$jev_onnx_work/specialist/adapters/choice.safetensors"
+```
+
+Replace the WAV path with your own recording. The example word is *backward*, outside the ten commands. On an Apple M4, the specialist chose `unknown` with probability 0.4038. The original ONNX model chose `up`. The response includes all twelve probabilities under `answers.speech_command.probabilities`. [Specialist weights and license](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-Speech-Commands/tree/9afcace609c64bcd7645d468a9a5494e0ff7ccbb) · [Test recordings and attribution](https://huggingface.co/datasets/FunAudioLLM/Jev-Tiny-Speech-Commands-v2-Test/tree/9a2275ce09e59427fb79ba6bbff291448570628f)
+
+The twelve recordings selected before evaluation (one per class) all had the same top prediction with the specialist ONNX model and the native FP32 CPU model. The largest absolute difference across their 144 probabilities was 0.05142. The selected no-speech recording was classified as `left` by both. [Listen to the test recordings](https://qwenaudio.github.io/qwen-audio-jev/speech-commands/) · [Native model evaluation](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-Speech-Commands)
+
 ## Read speech activity per window
 
 ```sh

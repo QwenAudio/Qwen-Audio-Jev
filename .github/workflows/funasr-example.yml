@@ -22,6 +22,8 @@ on:
       - 'examples/tasks/instrument/demo.json'
       - 'tests/test_tiny_cpu_guide.py'
       - 'examples/tiny_onnx.py'
+      - 'examples/speech_commands_onnx.py'
+      - 'examples/tasks/speech_command/demo.json'
       - 'tests/test_tiny_onnx_example.py'
       - 'finetune/esc10.ipynb'
       - 'tests/test_esc10_notebook.py'

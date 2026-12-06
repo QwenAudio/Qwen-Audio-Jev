@@ -5,6 +5,8 @@ The five bundled recordings are background-noise examples from the test set's
 triggers a command. To hear actual command words as well, [listen to one clip
 per class](https://qwenaudio.github.io/qwen-audio-jev/speech-commands/) or run the
 [complete 12-class test below](#evaluate-the-official-test-set).
+To classify a recording locally with the fine-tuned model, see the
+[Speech Commands specialist on ONNX CPU](../../../docs/tiny-onnx.md#classify-a-spoken-command-with-the-specialist).
 
 ## Audio setup
 
