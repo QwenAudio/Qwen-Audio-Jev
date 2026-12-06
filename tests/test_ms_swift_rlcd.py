@@ -1,0 +1,83 @@
+import importlib.util
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+from finetune.ms_swift.prepare import prepare
+
+
+class PrepareTests(unittest.TestCase):
+    def test_split_guard_and_ordered_options(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp).resolve()
+            (path / 'a.wav').write_bytes(b'RIFF')
+            row = {'id': 'a', 'split': 'validation', 'request': {
+                'audio': ['a.wav'], 'task': 'choice', 'question': 'Which?',
+                'criteria': {'z': 'last', 'a': 'first'}}, 'target': 'a'}
+            source = path / 'native.jsonl'
+            source.write_text(json.dumps(row) + '\n')
+            dest = path / 'swift.jsonl'
+            with self.assertRaises(ValueError):
+                prepare(source, dest, 'train')
+            self.assertFalse(dest.exists())
+            prepare(source, dest, 'validation')
+            value = json.loads(dest.read_text())
+            self.assertEqual(value['target_probs'], [0, 1])
+            request = json.loads(value['chat_template_kwargs']['jev_request'])
+            self.assertEqual(list(request['criteria']), ['z', 'a'])
+            self.assertEqual(request['audio'], [str(path / 'a.wav')])
+            self.assertNotIn('target', request)
+
+
+@unittest.skipUnless(importlib.util.find_spec('swift'), 'requires the optional ms-swift training environment')
+class SwiftLossTests(unittest.TestCase):
+    def test_audio_head_logits_match_native_inference(self):
+        import torch
+        from test_hf import NativeHFTests
+        from finetune.ms_swift.plugin import decision_forward
+        from qwen_audio_jev.hf import JevForAudioDecision
+        model = JevForAudioDecision(NativeHFTests.config('tiny')).eval()
+        inputs = NativeHFTests.inputs()
+        inputs['fake_token_len'] = [2]
+        requests = [{'task': 'choice', 'criteria': {'z': None, 'a': None, 'b': None}},
+                    {'task': 'noul'}, {'task': 'score', 'criteria': ['low', 'high']}]
+        with torch.inference_mode():
+            native = model(**inputs)
+            actual = decision_forward(model, [(request, inputs) for request in requests])
+        torch.testing.assert_close(actual.logits[0], native.choice_logits.flatten()[:3])
+        torch.testing.assert_close(actual.logits[1, 1:2], native.noul_logits.flatten())
+        torch.testing.assert_close(actual.logits[2, :2], native.score_logits.flatten()[:2])
+        self.assertTrue(torch.equal(actual.option_mask, torch.tensor([[1, 1, 1], [1, 1, 0], [1, 1, 0]])))
+        self.assertNotIn('requests', dict(actual))
+
+    def test_real_swift_registry_and_masked_mixed_heads(self):
+        import torch
+        from types import SimpleNamespace
+        from swift.loss import loss_map
+        from swift.model.decision_head import ScoringOutput
+        from finetune.ms_swift import plugin
+        from qwen_audio_jev.training import calibration_loss
+        trainer = SimpleNamespace(model=SimpleNamespace(training=False))
+        criterion = loss_map['jev_rlcd'](SimpleNamespace(gradient_accumulation_steps=1), trainer)
+        logits = torch.tensor([[0., 1., -float('inf')], [2., 1., 0.], [1., 2., 3.]], requires_grad=True)
+        requests = [{'task': 'noul'}, {'task': 'score', 'criteria': ['low', 'mid', 'high']},
+                    {'task': 'choice', 'criteria': {'c': '', 'b': '', 'a': ''}}]
+        output = ScoringOutput(logits=logits)
+        output.requests = requests
+        labels = torch.tensor([[0.75, 0.25, 0.], [0., 0.5, 0.5], [0., 0., 1.]])
+        expected = torch.stack([
+            calibration_loss(logits[:1, 1:2], requests[0], 0.25),
+            calibration_loss(logits[1:2], requests[1], 1.5),
+            calibration_loss(logits[2:3], requests[2], 'a'),
+        ]).mean()
+        self.assertTrue(torch.equal(criterion(output, labels), expected))
+        trainer.current_gradient_accumulation_steps = 2
+        self.assertTrue(torch.equal(criterion(output, labels) / 2, expected))
+        trainer.model.training = True
+        torch.manual_seed(7)
+        result = criterion(output, labels)
+        result.backward()
+        self.assertTrue(torch.isfinite(result))
+        self.assertTrue(torch.isfinite(logits.grad).all())
+        self.assertEqual(logits.grad[0, 2].item(), 0)
