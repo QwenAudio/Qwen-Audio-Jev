@@ -15,9 +15,9 @@ Both trainers accept the labelled JSONL format below and use Jev's processor, de
 | Entry point | Data and checkpoints |
 | --- | --- |
 | [Jev's single-GPU trainer](train.py) | Pass the training manifest with `--data`. The run writes a complete HF model directory and `TRAINING_COMPLETE.json` when training finishes. |
-| [FunASR recipe](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/README.md) · [中文版](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/README_zh.md) | Pass separate `--train` and `--validation` manifests. FunASR saves and validates each epoch, can resume from the last completed epoch and can export the best checkpoint as an HF directory. |
+| [FunASR recipe](https://github.com/modelscope/FunASR/blob/ff240b7fc524417e867f77a5a29b816e724583d1/examples/qwen_audio_jev/finetune/README.md) · [中文版](https://github.com/modelscope/FunASR/blob/ff240b7fc524417e867f77a5a29b816e724583d1/examples/qwen_audio_jev/finetune/README_zh.md) | Pass separate `--train` and `--validation` manifests. FunASR saves and validates each epoch, can resume from the last completed epoch and can export the best checkpoint as an HF directory. |
 
-Score the original HF checkpoint and the trained HF directory against the same held-out test manifest. [Compare Tiny checkpoints on a CPU](../benchmark/README.md#compare-tiny-checkpoints-on-a-cpu) · [Jev benchmark](../benchmark/README.md) · [Using your own data with FunASR](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/task-guide.md)
+Score the original HF checkpoint and the trained HF directory against the same held-out test manifest. [Compare Tiny checkpoints on a CPU](../benchmark/README.md#compare-tiny-checkpoints-on-a-cpu) · [Jev benchmark](../benchmark/README.md) · [Using your own data with FunASR](https://github.com/modelscope/FunASR/blob/ff240b7fc524417e867f77a5a29b816e724583d1/examples/qwen_audio_jev/finetune/task-guide.md)
 
 ## One example per JSONL line
 
@@ -41,8 +41,8 @@ the model question. Relative audio paths resolve against the JSONL directory.
 | `target` | A human annotation or other documented supervision value. |
 | `provenance` | Source IDs, original split, speaker/recording groups, annotation source and license. |
 
-Each offline recording has one supervised decision. Omit `supervision_mask`
-or use `[1]` to include that decision. Streaming rows can mask individual steps.
+Each offline request has one supervised decision, including a request with two
+recordings. Omit `supervision_mask` or use `[1]` to include that decision. Streaming rows can mask individual steps.
 
 Use separate `train.jsonl`, `validation.jsonl` and `test.jsonl` files. Split by
 speaker, session or original recording as appropriate. Keep excerpts, augmented
@@ -117,8 +117,28 @@ escaping. Score targets in CSV must already use native level coordinates.
 ```bash
 python benchmark/prepare.py --task language --csv my-data/train.csv \
   --split train --output data/my-language/train.jsonl
+python benchmark/prepare.py --task language --csv my-data/validation.csv \
+  --split validation --output data/my-language/validation.jsonl
 python finetune/train.py --data data/my-language/train.jsonl --validate-only
 ```
+
+## Check the recordings before a FunASR run
+
+Use the [FunASR recipe environment](https://github.com/modelscope/FunASR/blob/ff240b7fc524417e867f77a5a29b816e724583d1/examples/qwen_audio_jev/finetune/README.md#install-training-dependencies-and-get-the-tiny-checkpoint) with its `JEV_SOURCE` and `JEV_CHECKPOINT` variables. From the Jev repository root, set `DATA` to the directory with your train and validation JSONL files. Set `FUNASR_SOURCE` to the FunASR clone used for setup. The commands create a separate worktree for the input check. If you already have this revision checked out, set `FUNASR_DIR` to it and run the Python command.
+
+```bash
+DATA="$PWD/data/my-language"
+FUNASR_DIR=$(mktemp -d)
+revision=ff240b7fc524417e867f77a5a29b816e724583d1
+git -C "$FUNASR_SOURCE" fetch -q --depth 1 origin "$revision" &&
+  git -C "$FUNASR_SOURCE" worktree add -q --detach "$FUNASR_DIR" "$revision"
+PYTHONPATH="$FUNASR_DIR" python "$FUNASR_DIR/examples/qwen_audio_jev/finetune/train.py" \
+  --jev-source "$JEV_SOURCE" --checkpoint "$JEV_CHECKPOINT" \
+  --train "$DATA/train.jsonl" --validation "$DATA/validation.jsonl" \
+  --seq-length 2048 --check-inputs
+```
+
+`INPUTS_CHECKED` reports the longest packed input in each split. The check decodes both recordings of a paired Noul or Score request on CPU and checks their combined token length. Use the same sequence length for training. The [ESC-10 notebook](esc10.ipynb) keeps its original FunASR revision for reproducing that experiment.
 
 ## Train and load the result
 
