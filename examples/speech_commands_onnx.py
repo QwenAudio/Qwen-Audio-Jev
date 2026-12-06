@@ -60,12 +60,15 @@ def load_classifier(model_dir, head_file, threads=4):
         request["task"], request["question"], request["criteria"],
         question_id=request["question_id"], model_dir=model_dir,
     )
+    # Stock benchmark manifests use the generic Jev protocol model ID.
+    response_bundle = question.bundle["single"].copy()
+    response_bundle.pop("checkpoint")
     pipeline = Specialist()
 
     def classify(waveform):
         if len(waveform) <= 200:
             raise ValueError("Whole-clip inference needs at least 201 samples at 16 kHz.")
-        return response_for(question.bundle["single"], pipeline.predict(waveform, question))
+        return response_for(response_bundle, pipeline.predict(waveform, question))
 
     return classify
 

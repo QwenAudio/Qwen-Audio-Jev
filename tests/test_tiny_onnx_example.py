@@ -44,6 +44,7 @@ class TinyOnnxExampleTest(unittest.TestCase):
                          "requires pinned ONNX graphs and the Speech Commands head")
     def test_speech_commands_applies_head_to_original_graphs(self):
         from jev_onnx.pipeline import load_waveform
+        from qwen_audio_jev.protocol import bundle_for, normalize_request, validate_response
 
         model = Path(os.environ["JEV_ONNX_MODEL"])
         wrong = self.root / "choice.safetensors"
@@ -56,7 +57,9 @@ class TinyOnnxExampleTest(unittest.TestCase):
             classify([])
         request = json.loads(REQUEST.read_text())
         waveform = load_waveform(REQUEST.parent / request["audio"][0])
-        answer = classify(waveform)["answers"]["speech_command"]
+        response = classify(waveform)
+        validate_response(bundle_for(normalize_request(request, REQUEST.parent)), response)
+        answer = response["answers"]["speech_command"]
         scores = answer["probabilities"]
         self.assertEqual(list(scores), list(request["criteria"]))
         self.assertEqual(answer["choice"], "left")
