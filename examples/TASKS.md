@@ -5,22 +5,34 @@ commands. Audio for 30 tasks is bundled from public sources with per-file
 attribution and licenses. Intelligibility audio requires a publisher download
 and verified local import. The examples are separate from formal benchmark runs.
 
-Complete the [Quick Start](../README.md#quick-start) and run commands from the repository root.
+Run these commands from the repository root.
 For copy-ready question/criteria patterns, see [Calling Examples](CALLING_EXAMPLES.md).
 
-## Run a demo
+## Preview a task on CPU
+
+Use a Python 3.10+ environment and install the SDK from this checkout. You can
+inspect a request and check its local audio paths before downloading weights
+or installing PyTorch.
 
 ```bash
+python -m pip install -e .
 python examples/task_demo.py --list
 python examples/task_demo.py --task language --sample 1 --print-request
 python examples/task_demo.py --task language --sample 1 --validate-only
-python examples/task_demo.py --task language --sample 1 --checkpoint "$JEV_CHECKPOINT"
 ```
 
 Select `--sample 1..5`. Each task README links to its audio, `demo.json` and
-`samples.jsonl`. `--print-request` shows inputs; `--validate-only` checks their
-format and local files without running a model. Inference returns predictions
-from your selected checkpoint rather than the stored source labels.
+`samples.jsonl`. `--print-request` shows the question and its answer space.
+A successful `--validate-only` check returns `"status": "VALIDATED"`.
+
+## Run a demo
+
+Complete the [Quick Start](../README.md#quick-start) to set up the GPU backend
+and checkpoint, then run the same request to obtain a model prediction.
+
+```bash
+python examples/task_demo.py --task language --sample 1 --checkpoint "$JEV_CHECKPOINT"
+```
 
 The demo uses Hugging Face by default. To run the same sample with FunASR vLLM,
 activate the [vLLM environment](../docs/vllm.md#installation) and select the backend:
