@@ -5,12 +5,14 @@
 [![Hugging Face Jev-Tiny](https://img.shields.io/badge/Hugging%20Face-Jev--Tiny-FFD21E?style=flat-square&logo=huggingface&logoColor=black)](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny)
 [![ModelScope Jev](https://img.shields.io/badge/ModelScope-Jev-624AFF?style=flat-square)](https://modelscope.cn/models/FunAudioLLM/Qwen-Audio-3.1-Jev)
 [![ModelScope Jev-Tiny](https://img.shields.io/badge/ModelScope-Jev--Tiny-624AFF?style=flat-square)](https://modelscope.cn/models/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny)
-[![ZeroGPU Demo](https://img.shields.io/badge/ZeroGPU-Try%20it%20online-2EA44F?style=flat-square&logo=huggingface&logoColor=white)](https://huggingface.co/spaces/hugging-apps/qwen-audio-jev)
+[![hugging-apps 社区 ZeroGPU 演示](https://img.shields.io/badge/hugging--apps-ZeroGPU%20demo-2EA44F?style=flat-square&logo=huggingface&logoColor=white)](https://huggingface.co/spaces/hugging-apps/qwen-audio-jev)
 [![Demo](https://img.shields.io/badge/Demo-Try%20it%20online-2EA44F?style=flat-square)](https://qwenaudio.github.io/qwen-audio-jev/)
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
 Qwen-Audio-Jev 将音频、自然语言问题和明确的答案空间转化为结构化决策。专用决策头在一次问题条件化的前向计算中，直接输出概率或评分，无需自回归生成答案或解析自由文本。
+
+**在浏览器中体验完整版模型。** 打开[官方 Hugging Face Space](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev)，用一段音频试试多选判断（Choice）、真假判断（Noul）或按等级评分（Score）。
 
 [模型权重](docs/huggingface.md#weight-downloads) · [FunASR AutoModel](#funasr-automodel) · [FunASR vLLM 推理](docs/vllm.md) · [任务示例](examples/TASKS.md) · [后续计划](#后续计划) · [引用](#引用)
 
