@@ -12,7 +12,7 @@
 
 Qwen-Audio-Jev 将音频、自然语言问题和明确的答案空间转化为结构化决策。专用决策头在一次问题条件化的前向计算中，直接输出概率或评分，无需自回归生成答案或解析自由文本。
 
-**在浏览器中体验完整版模型。** 打开[官方 Hugging Face Space](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev)，用一段音频试试多选判断（Choice）、真假判断（Noul）或按等级评分（Score）。
+**在浏览器中体验 Jev 和 Jev-Tiny。** 使用完整版 Jev 可以做多选判断（Choice）、判断命题真假（Noul），或按等级为音频评分（Score）。在 **Speech activity (Tiny)** 中上传自己的录音，即可查看原版 Jev-Tiny 给出的每个 160 毫秒窗口内有语音的概率。[打开官方 Hugging Face Space](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev)
 
 [模型权重](docs/huggingface.md#weight-downloads) · [FunASR AutoModel](#funasr-automodel) · [FunASR vLLM 推理](docs/vllm.md) · [任务示例](examples/TASKS.md) · [后续计划](#后续计划) · [引用](#引用)
 
