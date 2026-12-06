@@ -69,6 +69,8 @@ a Choice, Noul, or Score result. Both variants omit the AR text output head.
 | **Qwen-Audio-3.1-Jev** | ~636M | Qwen3.5-35B-A3B MoE, ~35B total and ~3B active parameters per token | General-purpose audio decisions, including audio question answering, speaker verification, and audio quality assessment |
 | **Qwen-Audio-3.1-Jev-Tiny** | ~160M | Qwen3.5-0.8B, dense, ~0.8B parameters | Deployments with limited inference resources |
 
+Run the Tiny Q8 model locally with the community C++ runtime. [Apple Silicon CPU walkthrough](docs/tiny-cpu-gguf.md)
+
 ## Supported Tasks
 
 | Task | Purpose | Output |
