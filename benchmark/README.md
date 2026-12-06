@@ -108,6 +108,7 @@ new output file when rerunning.
 | Fixed-label classification | Accuracy and macro-F1 over the complete candidate class set. |
 | QA with question-specific candidates | Accuracy; unrelated answer spaces are not combined into macro-F1. |
 | Binary Noul | Accuracy, F1, recall, ROC AUC, interpolated EER and Brier; default threshold=0.5. |
+| Noul listener vote fractions | Use `--noul-vote-baseline TRAIN.jsonl` to compare the clip-mean squared error with a constant fit to the training labels. [End-to-end example](../finetune/crema_d.md#score-against-listener-vote-fractions) |
 | Continuous Score | MAE/RMSE after division by K−1, Pearson and Spearman. |
 | Streaming | Applies supervision masks first; SNR also reports expected-level MAE, argmax accuracy and accuracy within one level. |
 

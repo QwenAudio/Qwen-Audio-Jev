@@ -32,6 +32,12 @@ class ListenerVotesTest(unittest.TestCase):
                 with wave.open(str(self.audio / (name + ".wav")), "wb") as wav:
                     wav.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
                     wav.writeframes(b"\x00\x00" * 16)
+        # These voice rows intentionally have no WAV in the fixture: they must be
+        # filtered before attempting to read audio or construct a training target.
+        with self.table.open("a", encoding="utf-8", newline="") as out:
+            writer = csv.writer(out, lineterminator="\n")
+            for i, name in enumerate(sorted(recipe.EXCLUDED_PRESENTATIONS), start=100):
+                writer.writerow([100000 + i, name, 7, 0, 0, 0, 0, 7, 0])
         self.digest = hashlib.sha256(self.table.read_bytes()).hexdigest()
 
     def test_listener_target_keeps_ties_and_excludes_other_modalities(self):
@@ -40,6 +46,7 @@ class ListenerVotesTest(unittest.TestCase):
             report = recipe.prepare(self.root, out, "joy")
         self.assertEqual(report["clips"], {"train": 72, "validation": 9, "test": 9, "demo": 1})
         self.assertEqual(report["actors"]["demo"], ["1001"])
+        self.assertEqual(len(report["excluded_presentations"]), 4)
         self.assertEqual(len({actor for actors in report["actors"].values() for actor in actors}), 91)
         for file in out.glob("*.jsonl"):
             for line in file.read_text().splitlines():

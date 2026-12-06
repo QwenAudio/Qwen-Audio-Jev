@@ -23,12 +23,12 @@ Choose one of `anger`, `disgust`, `fear`, `joy`, `neutral` or `sadness`. Each ro
 
 | Split | Actors | Clips |
 | --- | ---: | ---: |
-| Training | 72 | 5,890 |
+| Training | 72 | 5,886 |
 | Validation | 9 | 732 |
 | Test | 9 | 738 |
 | Tutorial actor 1001 | 1 | 82 |
 
-The recipe reserves actor 1001 for `demo.jsonl` and assigns the other actors by a fixed hash of their IDs. Every actor appears in exactly one split. The recorded split is in `splits.json`. All 7,442 audio-only rows are included, including the 644 recordings with a tie for first place. For joy, 1,893 recordings have targets strictly between zero and one. Face-only and audiovisual votes are separate judgments in CREMA-D.
+The recipe reserves actor 1001 for `demo.jsonl` and assigns the other actors by a fixed hash of their IDs. Every actor appears in exactly one split. The recorded split is in `splits.json`. Listeners rated MP3 presentations; the recipe uses the corresponding WAVs. The publisher flags four recordings with missing, silent or mismatched presentation audio. The recipe excludes their IDs from all manifests and lists them in `splits.json`. The remaining 7,438 clips include 644 with tied top votes. [Publisher's audio exceptions](https://github.com/CheyneyComputerScience/CREMA-D/blob/1658cd342dff90010aa843eaeebd53610a08b1dc/README.md#audio-files) For joy, 1,893 recordings have targets strictly between zero and one. Face-only and audiovisual votes are separate judgments in CREMA-D.
 
 ## Validate and train with FunASR
 
@@ -42,10 +42,29 @@ python "$RECIPE/train.py" --jev-source "$JEV_SOURCE" --train "$DATA/train.jsonl"
   --trainable heads --epochs 1 --output "$JEV_SOURCE/runs/crema-joy-fit"
 ```
 
-Compare both checkpoints on `test.jsonl` with the identical question. Report the mean squared difference between the model probability and the observed vote fraction alongside a baseline that always predicts the **training** mean. This averages equally over clips. Each recorded fraction is based on 4–12 responses, and the same actor can contribute multiple test clips. [FunASR export and evaluation](https://github.com/modelscope/FunASR/blob/d7379ad0beb1cbfb848a084b04a27337ac3a943c/examples/qwen_audio_jev/finetune/README.md)
+## Score against listener vote fractions
+
+Export the best validation checkpoint. For each checkpoint, run inference on the held-out test actors, then score the predictions by their recording IDs. Use a fresh output directory for each experiment.
+
+```bash
+python "$RECIPE/export.py" --run "$JEV_SOURCE/runs/crema-joy-fit" --weights model.pt.best \
+  --output "$JEV_SOURCE/runs/crema-joy-export"
+export PYTHONPATH="$JEV_SOURCE/src${PYTHONPATH:+:$PYTHONPATH}"
+for version in original tuned. do
+  ckpt="$JEV_CHECKPOINT"
+  if [ "$version" = tuned ]. then ckpt="$JEV_SOURCE/runs/crema-joy-export". fi
+  python benchmark/run.py --gpus 1 --seq-length 2048 --checkpoint "$ckpt" \
+    --data "$DATA/test.jsonl" --output "$DATA/$version.predictions.jsonl"
+  python benchmark/evaluate.py --data "$DATA/test.jsonl" \
+    --predictions "$DATA/$version.predictions.jsonl" --noul-vote-baseline "$DATA/train.jsonl" \
+    --output "$DATA/$version.metrics.json"
+done
+```
+
+The output fields `vote_fraction_mse` and `training_mean_baseline_mse` are errors on the same test clips. `training_target_mean` is the probability assigned by the constant predictor. Squared differences are averaged equally over clips. Lower is better. Each recorded fraction is based on 4–12 responses, and the same actor can contribute multiple test clips. [FunASR export and evaluation](https://github.com/modelscope/FunASR/blob/d7379ad0beb1cbfb848a084b04a27337ac3a943c/examples/qwen_audio_jev/finetune/README.md)
 
 ## 中文说明
 
-CREMA-D 的演员指令和盲听投票可以回答两个不同的问题。样例 4 要求演员表达“喜悦”，8 名只听声音的听众却没有一人选“喜悦”。上面的 `--emotion joy` 会把这一条的监督值写为 0，把每段录音的六类票数都保留在清单里。训练、验证和测试按演员分开，仓库示例使用的演员单独保留。每段录音权重相同，分数反映这批听众的判断。
+CREMA-D 的演员指令和盲听投票可以回答两个不同的问题。样例 4 要求演员表达“喜悦”，8 名只听声音的听众却没有一人选“喜悦”。上面的 `--emotion joy` 会把这一条的监督值写为 0，把每段录音的六类票数都保留在清单里。原始听测使用 MP3，配方取对应的 WAV，并排除发布者标出的 4 条有问题的呈现录音。训练、验证和测试按演员分开，仓库示例使用的演员单独保留。每段录音权重相同，分数反映这批听众的判断。
 
 CREMA-D was created by Houwei Cao, David G. Cooper, Michael K. Keutmann, Ruben C. Gur, Ani Nenkova and Ragini Verma. The database is released under ODbL 1.0 and its individual contents under DbCL 1.0. [Dataset and terms](https://github.com/CheyneyComputerScience/CREMA-D/tree/1658cd342dff90010aa843eaeebd53610a08b1dc) · [Study](https://doi.org/10.1109/TAFFC.2014.2336244)

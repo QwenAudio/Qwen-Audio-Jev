@@ -17,10 +17,16 @@ def main():
     p.add_argument('--threshold', type=float, default=0.5)
     p.add_argument('--choice-calibration', action='store_true',
                    help='Include ten confidence bins, top-label ECE and multiclass Brier for Choice.')
+    p.add_argument('--noul-vote-baseline', type=Path, metavar='TRAIN.jsonl',
+                   help='Score non-streaming Noul vote fractions with clip-equal MSE and a training-mean baseline.')
     args = p.parse_args()
     rows = load_examples(args.data)
     predictions = [json.loads(line) for line in args.predictions.read_text().splitlines() if line.strip()]
-    result = evaluate(rows, predictions, threshold=args.threshold, choice_calibration=args.choice_calibration)
+    training = load_examples(args.noul_vote_baseline, training=True) if args.noul_vote_baseline else None
+    result = evaluate(rows, predictions, threshold=args.threshold, choice_calibration=args.choice_calibration,
+                      noul_vote_baseline=training)
+    if args.noul_vote_baseline:
+        result['baseline_train_sha256'] = hashlib.sha256(args.noul_vote_baseline.read_bytes()).hexdigest()
     result.update(status='EVALUATED', data_sha256=hashlib.sha256(args.data.read_bytes()).hexdigest(),
                   predictions_sha256=hashlib.sha256(args.predictions.read_bytes()).hexdigest())
     args.output.parent.mkdir(parents=True,exist_ok=True)

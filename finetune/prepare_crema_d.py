@@ -13,6 +13,10 @@ import wave
 
 SOURCE = "https://github.com/CheyneyComputerScience/CREMA-D/tree/1658cd342dff90010aa843eaeebd53610a08b1dc"
 VOTE_SHA256 = "774d9d759cb5caf2542758a39eca8c0f1d2777f9987ff5d5adf8066d192f377b"
+# The publisher flags these four MP3 presentations as silent, missing or mislabeled.
+EXCLUDED_PRESENTATIONS = {
+    "1076_MTI_NEU_XX", "1076_MTI_SAD_XX", "1064_TIE_SAD_XX", "1064_IEO_DIS_MD",
+}
 EMOTIONS = {
     "anger": ("A", "angry"), "disgust": ("D", "disgusted"), "fear": ("F", "fearful"),
     "joy": ("H", "happy"), "neutral": ("N", "neutral"), "sadness": ("S", "sad"),
@@ -75,7 +79,8 @@ def prepare(corpus, output, emotion):
     corpus, output = corpus.resolve(), output.resolve()
     if output.exists():
         raise FileExistsError(f"Choose a new output directory: {output}")
-    rows = voice_rows(corpus / "processedResults" / "tabulatedVotes.csv")
+    annotations = voice_rows(corpus / "processedResults" / "tabulatedVotes.csv")
+    rows = [row for row in annotations if row["fileName"] not in EXCLUDED_PRESENTATIONS]
     groups = actor_splits(rows)
     split_for = {actor: split for split, actors in groups.items() for actor in actors}
     counts = Counter()
@@ -93,6 +98,7 @@ def prepare(corpus, output, emotion):
                     counts[split] += 1
         report = {"source": SOURCE, "license": "ODbL-1.0 / DbCL-1.0",
                   "votes_sha256_lf": VOTE_SHA256, "emotion": emotion,
+                  "excluded_presentations": sorted(EXCLUDED_PRESENTATIONS),
                   "actors": groups, "clips": dict(counts)}
         (stage / "splits.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         stage.rename(output)
