@@ -48,8 +48,14 @@ def main():
             "decision_positions": inputs.get("decision_positions"),
             "audio_feature_shapes": [list(value.shape) for value in inputs["speech"]]})
         return
-    if torch.cuda.device_count() != 1 or not torch.cuda.is_available() or torch.distributed.is_initialized():
-        raise RuntimeError("HF Jev requires one visible GPU and no distributed process group")
+    gpus = data.get("gpus", 1)
+    if gpus not in (0, 1) or torch.distributed.is_initialized():
+        raise RuntimeError("HF inference requires a single process with zero or one GPU")
+    if gpus == 0 and inspected["variant"] != JEV_TINY:
+        raise ValueError("CPU inference requires a Jev-Tiny checkpoint")
+    if gpus == 1 and (torch.cuda.device_count() != 1 or not torch.cuda.is_available()):
+        raise RuntimeError("HF Jev GPU inference requires one visible GPU")
+    device = "cuda:0" if gpus else "cpu"
     receipt = checkpoint / "HF_EXPORT_COMPLETE.json"
     if receipt.exists():
         manifest = json.loads(receipt.read_text())
@@ -63,13 +69,13 @@ def main():
             list(pool.map(verify, manifest["files"]))
         print("JEV_HF_EXPORT_SHA256_VERIFIED", flush=True)
     started = time.monotonic()
-    model = JevForAudioDecision.from_pretrained(checkpoint, dtype=torch.bfloat16,
-                                               device_map={"": "cuda:0"}, local_files_only=True,
+    model = JevForAudioDecision.from_pretrained(checkpoint, dtype=torch.bfloat16 if gpus else torch.float32,
+                                               device_map={"": device}, local_files_only=True,
                                                attn_implementation="sdpa")
     print("JEV_HF_MODEL_LOADED", type(model).__name__, "transformers=" + transformers.__version__,
           "parameters=" + str(sum(p.numel() for p in model.parameters())), flush=True)
     with torch.inference_mode():
-        output = model(**inputs.to("cuda:0"))
+        output = model(**inputs.to(device))
     if streaming:
         from .streaming_jev import probabilities_for
         probabilities = probabilities_for(output, question["type"], len(question["criteria"]), streaming=True)
@@ -83,11 +89,11 @@ def main():
         raise RuntimeError("HF inference imported a legacy model runtime: " + str(forbidden))
     response = stream_response_for(data, probabilities, samples) if streaming else response_for(data, probabilities)
     atomic_json(args.bundle.parent / "response.json", response)
-    print(json.dumps({"status": "HF_INFERENCE_PASS", "backend": "huggingface", "gpu_count": 1,
+    print(json.dumps({"status": "HF_INFERENCE_PASS", "backend": "huggingface", "gpu_count": gpus,
                       "distributed_initialized": False, "legacy_model_imports": forbidden,
                       "elapsed_seconds": round(time.monotonic() - started, 3),
-                      "peak_allocated_gib": round(torch.cuda.max_memory_allocated() / 2**30, 3),
-                      "peak_reserved_gib": round(torch.cuda.max_memory_reserved() / 2**30, 3)}), flush=True)
+                      "peak_allocated_gib": round(torch.cuda.max_memory_allocated() / 2**30, 3) if gpus else 0,
+                      "peak_reserved_gib": round(torch.cuda.max_memory_reserved() / 2**30, 3) if gpus else 0}), flush=True)
 
 
 if __name__ == "__main__":

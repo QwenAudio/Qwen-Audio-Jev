@@ -116,8 +116,8 @@ def inspect_hf_checkpoint(path, *, variant=None):
 class JevModel:
     """HF-only public runner; each request starts one local Python worker."""
     def __init__(self, checkpoint=None, *, variant=None, work_dir=None, gpus=1, seq_length=2048):
-        if gpus != 1:
-            raise ValueError("Only single-GPU inference is supported (gpus=1)")
+        if gpus not in (0, 1):
+            raise ValueError("Use gpus=0 for Tiny CPU inference or gpus=1 for single-GPU inference")
         if seq_length not in (2048, 4096, 8192):
             raise ValueError("Unsupported sequence length")
         self.checkpoint = str(checkpoint or os.environ.get("JEV_CHECKPOINT", ""))
@@ -128,7 +128,10 @@ class JevModel:
     def preflight(self, mode="infer"):
         if mode == "validate-only":
             return None
-        return inspect_hf_checkpoint(self.checkpoint, variant=self.variant)
+        checkpoint = inspect_hf_checkpoint(self.checkpoint, variant=self.variant)
+        if self.gpus == 0 and checkpoint["variant"] != JEV_TINY:
+            raise ValueError("CPU inference requires a Jev-Tiny checkpoint")
+        return checkpoint
 
     def infer(self, request, *, base_dir=None, mode="infer"):
         return self.run_request(normalize_request(request, base_dir), mode=mode)
@@ -147,7 +150,7 @@ class JevModel:
         if request.get("streaming") and checkpoint["variant"] != JEV_TINY:
             raise ValueError("Streaming requires Qwen-Audio-3.1-Jev-Tiny trained with <decide_streaming>")
         data = bundle_for(request)
-        data.update(simple_request=request, checkpoint=checkpoint, max_length=self.seq_length)
+        data.update(simple_request=request, checkpoint=checkpoint, max_length=self.seq_length, gpus=self.gpus)
         self.work_dir.mkdir(parents=True, exist_ok=True)
         run = Path(tempfile.mkdtemp(prefix="request_", dir=self.work_dir)).resolve()
         os.chmod(run, 0o700)
@@ -169,12 +172,14 @@ class JevModel:
         if mode == "dry-run":
             return {"status": "DRY_RUN_PASS", "backend": "huggingface", "run_dir": str(run),
                     "variant": data["checkpoint"]["variant"],
-                    "checks": {"single_gpu_only": True, "native_hf_model": True, "distributed_launcher": False}}
-        if mode == "infer":
+                    "checks": {"single_gpu_only": self.gpus == 1, "native_hf_model": True, "distributed_launcher": False}}
+        if mode == "infer" and self.gpus == 1:
             import torch
             if torch.cuda.device_count() != 1:
                 raise ValueError("Expected exactly 1 visible GPU; set CUDA_VISIBLE_DEVICES")
         env = dict(os.environ)
+        if self.gpus == 0:
+            env["CUDA_VISIBLE_DEVICES"] = ""
         env["PYTHONPATH"] = str(REPOSITORY_ROOT / "src")
         env["HF_HUB_OFFLINE"] = env["TRANSFORMERS_OFFLINE"] = "1"
         env["TOKENIZERS_PARALLELISM"] = "false"

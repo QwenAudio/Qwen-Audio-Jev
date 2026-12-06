@@ -40,8 +40,8 @@ def parser():
     result.add_argument("--variant", type=normalize_variant, choices=VARIANTS,
                         help="Expected Jev variant; defaults to the checkpoint configuration")
     result.add_argument("--work-dir", type=Path, help="Private run artifacts; defaults to JEV_WORK_DIR or repository/runs")
-    result.add_argument("--gpus", type=int, choices=[1], default=1,
-                        help="Only one GPU is supported (default: 1); select it with CUDA_VISIBLE_DEVICES")
+    result.add_argument("--gpus", type=int, choices=[0, 1], default=1,
+                        help="0: HF Jev-Tiny on CPU (float32); 1: one visible CUDA GPU (default)")
     result.add_argument("--seq-length", type=int, choices=[2048, 4096, 8192], default=2048)
     result.add_argument("--output", type=Path, help="New JSON/JSONL output; existing files are never overwritten")
     mode = result.add_mutually_exclusive_group()
@@ -125,6 +125,8 @@ def main(argv=None):
         if args.batch and args.output is None:
             raise ValueError("--batch requires --output with a new JSONL filename")
         mode = _mode(args)
+        if args.gpus == 0 and args.backend == "vllm":
+            raise ValueError("CPU inference requires the HF backend")
         use_vllm = args.backend == "vllm" and mode == "infer"
         if args.backend == "vllm" and mode not in ("infer", "validate-only"):
             raise ValueError("The vLLM backend supports inference and --validate-only")

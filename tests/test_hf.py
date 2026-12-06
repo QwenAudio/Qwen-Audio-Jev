@@ -48,9 +48,28 @@ class HFCheckpointTests(unittest.TestCase):
                 inspect_hf_checkpoint(directory)
 
     def test_multigpu_profile_rejected_before_checkpoint_access(self):
-        for count in (0, 2, 8):
+        for count in (-1, 2, 8):
             with self.subTest(count=count), self.assertRaisesRegex(ValueError, "single-GPU"):
                 JevModel(checkpoint="/missing", gpus=count)
+
+    def test_cpu_bundle_and_dry_run_use_zero_gpus(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            audio = root / "a.wav"
+            audio.write_bytes(b"placeholder")
+            model = JevModel(gpus=0, work_dir=root)
+            inspected = {"variant": "qwen-audio-3.1-jev-tiny", "format": "huggingface-safetensors"}
+            with patch("qwen_audio_jev.hf_runner.inspect_hf_checkpoint", return_value=inspected):
+                result = model.predict(task="noul", audio=str(audio), question="Speech?", mode="dry-run")
+            data = json.loads((Path(result["run_dir"]) / "request.json").read_text())
+            self.assertEqual(data["gpus"], 0)
+            self.assertFalse(result["checks"]["single_gpu_only"])
+
+    def test_cpu_rejects_base_checkpoint_before_creating_a_worker(self):
+        model = JevModel(gpus=0)
+        with patch("qwen_audio_jev.hf_runner.inspect_hf_checkpoint", return_value={"variant": "qwen-audio-3.1-jev"}):
+            with self.assertRaisesRegex(ValueError, "CPU inference requires a Jev-Tiny checkpoint"):
+                model.preflight()
 
     def test_validation_stays_independent_of_model_weights(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -100,6 +119,35 @@ class NativeHFTests(unittest.TestCase):
         import torch
         return {"input_ids": torch.tensor([[1, 0, 0, 0, 0, 2, 3, 4]]), "speech": [torch.randn(32, 8)],
                 "feature_beg": [1], "fake_token_len": [4], "decision_position": 7}
+
+    def test_cpu_worker_runs_tiny_and_reports_zero_gpu_allocation(self):
+        import io
+        import sys
+        from contextlib import redirect_stdout
+        from transformers.feature_extraction_utils import BatchFeature
+        from qwen_audio_jev.hf import JevForAudioDecision, worker
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            checkpoint = root / "tiny"
+            JevForAudioDecision(self.config("tiny")).save_pretrained(checkpoint)
+            audio = root / "test.wav"
+            audio.write_bytes(b"placeholder")
+            model = JevModel(checkpoint, gpus=0, work_dir=root / "runs")
+            result = model.predict(task="choice", audio=str(audio), question="Which?",
+                                   criteria=["A", "B"], mode="prepare-only")
+            run = Path(result["run_dir"])
+            log = io.StringIO()
+            with patch.object(worker.JevProcessor, "from_pretrained") as processor, \
+                    patch.object(sys, "argv", ["worker", "--bundle", str(run / "request.json")]), \
+                    redirect_stdout(log):
+                processor.return_value.return_value = BatchFeature(data=self.inputs())
+                worker.main()
+            answer = json.loads((run / "response.json").read_text())["answers"]["q1"]
+            self.assertEqual(set(answer["probabilities"]), {"A", "B"})
+            stats = json.loads(log.getvalue().splitlines()[-1])
+            self.assertEqual(stats["gpu_count"], 0)
+            self.assertEqual(stats["peak_allocated_gib"], 0)
 
     def test_complete_hf_model_roundtrip_preserves_all_head_logits(self):
         import torch

@@ -132,6 +132,15 @@ class CliTests(unittest.TestCase):
         completed = subprocess.run([sys.executable, "-c", script, self.audio], capture_output=True, text=True, check=False)
         self.assertEqual(completed.returncode, 0, completed.stderr)
 
+    def test_cpu_selection_with_cli_and_vllm(self):
+        flags = self.flags() + ["--gpus", "0"]
+        code, stdout, stderr = self.invoke(flags)
+        self.assertEqual(code, 0, stderr)
+        self.assertEqual(json.loads(stdout)["status"], "VALIDATED")
+        code, _, stderr = self.invoke(flags + ["--backend", "vllm"])
+        self.assertEqual(code, 2)
+        self.assertIn("CPU inference requires the HF backend", stderr)
+
     def test_unsupported_profiles_rejected_before_runtime(self):
         for values in ({"gpus": 2}, {"gpus": 8}, {"seq_length": 123}):
             with self.subTest(values=values), self.assertRaises(ValueError):

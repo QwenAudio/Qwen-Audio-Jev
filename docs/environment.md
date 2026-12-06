@@ -1,7 +1,7 @@
 # Inference Environments and Model Weights
 
-Both backends read the same complete local Hugging Face checkpoint and use one
-visible BF16-capable CUDA GPU. Choose an environment for the backend you intend to run.
+Both GPU backends read the same complete Hugging Face checkpoint and use one
+visible BF16-capable CUDA GPU. The native HF backend also runs Jev-Tiny on CPU.
 
 | Backend | GPU environment | Setup |
 | --- | --- | --- |
@@ -10,6 +10,26 @@ visible BF16-capable CUDA GPU. Choose an environment for the backend you intend 
 
 The HF reference environment used x86_64 Linux and Python 3.12. Transformers
 5.3.0 requires PyTorch 2.4 or later.
+
+## Run Jev-Tiny on CPU
+
+Start in a Qwen-Audio-Jev checkout on Linux with Python 3.10–3.12. Install
+matching CPU builds of PyTorch and TorchAudio, then run the HF setup with the
+CUDA check disabled. The worker loads the Tiny safetensors in float32. A
+five-second clip used about 6.4 GiB of process memory in a two-core Linux run.
+
+```bash
+python -m pip install torch==2.10.0 torchaudio==2.10.0 --index-url https://download.pytorch.org/whl/cpu
+python scripts/setup_hf.py --venv .venv --skip-cuda-check
+source .venv/bin/activate
+export JEV_CHECKPOINT="$(python -c 'from huggingface_hub import snapshot_download; print(snapshot_download("FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny"))')"
+OMP_NUM_THREADS=2 python examples/task_demo.py --task instrument --gpus 0
+```
+
+In Python use `JevModel(checkpoint=checkpoint, gpus=0).predict(...)` with the
+same audio, question and criteria as on GPU. The CLI also accepts
+`qwen-audio-jev --gpus 0 --checkpoint "$JEV_CHECKPOINT" --input examples/choice.json`.
+CPU and GPU probabilities can differ because they use different precision.
 
 ## BF16 Weight Sizes
 
