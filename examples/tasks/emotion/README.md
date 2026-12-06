@@ -20,6 +20,20 @@ The complete inputs and targets are in [samples.jsonl](samples.jsonl).
 [demo.json](demo.json) contains the first standalone inference request. Each
 record includes public dataset identity, source ID, attribution and terms.
 
+## What did listeners hear?
+
+The filenames encode the actors' instructions. CREMA-D also asked listeners to choose an emotion after hearing the voice alone. These are the published counts for the **same five recordings** in sample order.
+
+| Sample | Actor instruction | Anger | Disgust | Fear | Happy | Neutral | Sad | Listeners |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | anger | 6 | 2 | 0 | 0 | 1 | 0 | 9 |
+| 2 | disgust | 1 | 4 | 0 | 1 | 3 | 0 | 9 |
+| 3 | fear | 2 | 0 | 5 | 0 | 2 | 0 | 9 |
+| 4 | joy | 1 | 1 | 2 | 0 | 4 | 0 | 8 |
+| 5 | sadness | 1 | 2 | 0 | 0 | 5 | 1 | 9 |
+
+On [sample 4](../../audios/tasks/91d63d7a792a37b2ff8ac626.wav), neutral received the most audio-only votes (4/8). The existing Choice target of `joy` answers the question about the actor's instruction. To train on perceived emotion, the [FunASR listener-vote recipe](../../../finetune/crema_d.md) uses the fraction of listeners who chose each requested emotion. [Original CREMA-D votes](https://github.com/CheyneyComputerScience/CREMA-D/blob/1658cd342dff90010aa843eaeebd53610a08b1dc/processedResults/tabulatedVotes.csv) · [Rating protocol](https://github.com/CheyneyComputerScience/CREMA-D/blob/1658cd342dff90010aa843eaeebd53610a08b1dc/README.md)
+
 ## Run a demo
 
 ```bash
