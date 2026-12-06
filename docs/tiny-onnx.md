@@ -35,6 +35,57 @@ The same executable accepts Noul requests and Score requests with ordered labels
 python examples/tiny_onnx.py examples/tasks/quality/demo.json --model-dir "$JEV_ONNX_MODEL"
 ```
 
+## Classify a spoken command with the specialist
+
+The Speech Commands fine-tune distinguishes ten English commands, other words and recordings with no speech. With the setup above, add the 128 KiB Choice head to the existing INT8 graphs at startup. The graph files stay in place. The runner uses CPU ONNX Runtime, NumPy and the fixed training question and label order.
+
+```sh
+python -m pip install safetensors==0.8.0 ml-dtypes==0.7.0
+hf download FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-Speech-Commands adapters/choice.safetensors \
+  --revision 9afcace609c64bcd7645d468a9a5494e0ff7ccbb --local-dir "$jev_onnx_work/specialist"
+hf download FunAudioLLM/Jev-Tiny-Speech-Commands-v2-Test examples/unknown.wav --repo-type dataset \
+  --revision 9a2275ce09e59427fb79ba6bbff291448570628f --local-dir "$jev_onnx_work/test"
+python examples/speech_commands_onnx.py "$jev_onnx_work/test/examples/unknown.wav" \
+  --model-dir "$JEV_ONNX_MODEL" --head "$jev_onnx_work/specialist/adapters/choice.safetensors"
+```
+
+Replace the WAV path with your own recording. The example word is *backward*, outside the ten commands. On an Apple M4, the specialist chose `unknown` with probability 0.4038. The original ONNX model chose `up`. The response includes all twelve probabilities under `answers.speech_command.probabilities`. [Specialist weights and license](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-Speech-Commands/tree/9afcace609c64bcd7645d468a9a5494e0ff7ccbb) · [Test recordings and attribution](https://huggingface.co/datasets/FunAudioLLM/Jev-Tiny-Speech-Commands-v2-Test/tree/9a2275ce09e59427fb79ba6bbff291448570628f)
+
+The twelve recordings selected before evaluation (one per class) all had the same top prediction with the specialist ONNX model and the native FP32 CPU model. The largest absolute difference across their 144 probabilities was 0.05142. The selected no-speech recording was classified as `left` by both. [Listen to the test recordings](https://qwenaudio.github.io/qwen-audio-jev/speech-commands/) · [Native model evaluation](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-Speech-Commands)
+
+### Full official test
+
+Both ONNX heads were scored on every file in the official Speech Commands v0.02 test archive, including background recordings and words outside the ten commands. Native agreement compares each ONNX prediction with the corresponding BF16 model’s first choice on the same file. The batch comparison reused the common audio representation and the text-only prefix. On 42 clips, all 1,008 probabilities from this calculation exactly matched separate runs of the two unmodified inference paths.
+
+| ONNX model | Accuracy | Macro-F1 | No speech correct | Other words correct | Native agreement |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original Tiny | 4,045 / 4,890 (82.72%) | 78.67% | 156 / 408 | 7 / 408 | 4,759 / 4,890 (97.32%) |
+| Speech Commands specialist | 4,408 / 4,890 (90.14%) | 89.21% | 384 / 408 | 135 / 408 | 4,809 / 4,890 (98.34%) |
+
+With the new head, 384 original ONNX errors became correct and 21 originally correct decisions became errors. Across all 58,680 specialist probabilities, the mean absolute difference from native BF16 was 0.0024, and the largest was 0.5160. These numbers describe individual test recordings. [Official data and original predictions](https://huggingface.co/datasets/FunAudioLLM/Jev-Tiny-Speech-Commands-v2-Test/tree/9a2275ce09e59427fb79ba6bbff291448570628f) · [Both ONNX probability distributions per clip](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-Speech-Commands/blob/main/evaluation/onnx/paired-predictions.jsonl) · [Native specialist predictions](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-Speech-Commands/blob/9afcace609c64bcd7645d468a9a5494e0ff7ccbb/evaluation/predictions.jsonl)
+
+To score the specialist locally, [prepare the official test manifest](../examples/tasks/speech_command/README.md#evaluate-the-official-test-set), set `JEV_TEST` to the resulting `test.jsonl`, and run from the SDK checkout. The classifier loads once for the whole set.
+
+```sh
+python - "$JEV_TEST" "$JEV_ONNX_MODEL" "$jev_onnx_work/specialist/adapters/choice.safetensors" > onnx-predictions.jsonl <<'PYTHON'
+import json
+from pathlib import Path
+import sys
+
+from examples.speech_commands_onnx import load_classifier
+from jev_onnx.pipeline import load_waveform
+
+manifest, model, head = map(Path, sys.argv[1:])
+classify = load_classifier(model, head)
+with manifest.open() as rows:
+    for line in rows:
+        row = json.loads(line)
+        audio = manifest.parent / row["request"]["audio"][0]
+        print(json.dumps({"id": row["id"], "response": classify(load_waveform(audio))}))
+PYTHON
+python benchmark/evaluate.py --data "$JEV_TEST" --predictions onnx-predictions.jsonl --output onnx-metrics.json
+```
+
 ## Read speech activity per window
 
 ```sh
