@@ -7,6 +7,9 @@ and the Choice, Noul, and Score decision heads. Qwen-Audio-3.1-Jev uses a mixtur
 `JevProcessor` prepares the audio and question, and the model returns logits
 for the three decision heads.
 
+To use the native Python API or CLI without cloning this repository, install the
+[SDK wheel with its Hugging Face dependencies](dependencies.md#install-from-a-wheel).
+
 ## Weight Downloads
 
 | Variant | Weights |

@@ -33,18 +33,19 @@ from imageio-ffmpeg 0.6.0 in the virtual environment.
 
 ## Install from a wheel
 
-To move the SDK to another machine, build the wheel in the checkout:
+Install matching PyTorch and TorchAudio builds and put FFmpeg on your PATH.
+To install the [published SDK wheel](https://github.com/QwenAudio/Qwen-Audio-Jev/releases/tag/sdk-v0.1.0) with the native Hugging Face runtime, run:
 
 ```bash
-python -m pip wheel --no-deps . --wheel-dir dist
+python -m pip install "qwen-audio-jev[hf] @ https://github.com/QwenAudio/Qwen-Audio-Jev/releases/download/sdk-v0.1.0/qwen_audio_jev-0.1.0-py3-none-any.whl#sha256=014557e01f2a8792cfe9c2310ecff6e02e27a4badbd31fb28800eb316ab081be"
 ```
 
-Copy the wheel to the target environment. Install matching PyTorch and TorchAudio
-builds first, put FFmpeg on your PATH, then install the wheel with the HF profile.
-From a directory containing the wheel and your own WAV, run:
+To transfer the wheel offline, download it and `SHA256SUMS` from the release assets.
+To build your own wheel from a checkout, run `python -m pip wheel --no-deps . --wheel-dir dist`.
+Install a local copy with `python -m pip install './qwen_audio_jev-0.1.0-py3-none-any.whl[hf]'`.
+With a complete Tiny checkpoint and a local WAV, run:
 
 ```bash
-python -m pip install './qwen_audio_jev-0.1.0-py3-none-any.whl[hf]'
 qwen-audio-jev --gpus 0 --checkpoint "$JEV_CHECKPOINT" --task noul \
   --question 'Does audio_0 contain speech?' --audio recording.wav
 ```
