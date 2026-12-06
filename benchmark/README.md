@@ -111,6 +111,31 @@ Single-class binary sets have null AUC/EER, and constant rating arrays have null
 correlations. Select thresholds on independent validation data and fix them
 before test evaluation.
 
+### Check Choice confidence against observed accuracy
+
+Run the evaluator on a labeled split with the probabilities from the same
+recordings. Set `JEV_TEST` to your test manifest. The optional report uses the
+probability of the winning label.
+
+```sh
+python benchmark/evaluate.py --data "$JEV_TEST" --predictions predictions.jsonl \
+  --choice-calibration --output choice-reliability.json
+```
+
+In `choice_calibration.bins`, each row gives the count, number correct, mean
+winning probability and fraction correct. The ten equal-width bins include
+their lower edge. The last also includes 1. An empty bin has null accuracy and
+mean confidence. `top_label_ece` is the mean absolute gap between accuracy and
+confidence across bins, weighted by each bin's share of decisions. A value of
+0.02 means a 2-percentage-point gap under this grouping. `multiclass_brier` is
+the per-recording sum of squared differences between candidate probabilities
+and the one-hot reference, averaged over recordings (0 to 2, lower is better).
+
+The report accommodates questions with different candidate sets. Interpret
+pooled results in light of the number of candidates, class frequencies and
+sample counts in each bin. [Four Speech Commands reliability reports and their
+per-recording sources](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-Speech-Commands/blob/main/evaluation/calibration.json)
+
 The dataset recipes do not include new full-test measurements. The internal
 dialect examples include explicitly selected, archived per-record predictions.
 Run inference and
