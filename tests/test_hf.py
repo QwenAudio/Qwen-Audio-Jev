@@ -141,7 +141,9 @@ class NativeHFTests(unittest.TestCase):
             with patch.object(worker.JevProcessor, "from_pretrained") as processor, \
                     patch.object(sys, "argv", ["worker", "--bundle", str(run / "request.json")]), \
                     redirect_stdout(log):
-                processor.return_value.return_value = BatchFeature(data=self.inputs())
+                inputs = self.inputs()
+                inputs["fake_token_len"] = [2]
+                processor.return_value.return_value = BatchFeature(data=inputs)
                 worker.main()
             answer = json.loads((run / "response.json").read_text())["answers"]["q1"]
             self.assertEqual(set(answer["probabilities"]), {"A", "B"})
