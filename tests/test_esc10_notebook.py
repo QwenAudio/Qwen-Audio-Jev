@@ -78,6 +78,31 @@ class Esc10CacheTest(unittest.TestCase):
             self.prepare()
             self.assertEqual(download.call_count, 2, "valid cache should be reused")
 
+    def test_each_clip_is_held_out_once_across_five_runs(self):
+        self.cache.write_bytes(self.valid)
+        held_out = set()
+        for fold in range(1, 6):
+            validation = (fold - 2) % 5 + 1
+            prepared = self.prepare(ESC10_TEST_FOLD=str(fold))
+            for split, folds in [
+                ("test", {fold}), ("validation", {validation}),
+                ("train", set(range(1, 6)) - {fold, validation}),
+            ]:
+                records = [json.loads(x) for x in (prepared / f"{split}.jsonl").read_text().splitlines()]
+                self.assertEqual({r["provenance"]["fold"] for r in records}, folds)
+                if split == "test":
+                    ids = {r["id"] for r in records}
+                    self.assertTrue(held_out.isdisjoint(ids))
+                    held_out.update(ids)
+        self.assertEqual(len(held_out), 400)
+
+    def test_invalid_test_fold_is_rejected_before_downloading(self):
+        with patch("urllib.request.urlopen") as download:
+            for value in ("0", "6", "first"):
+                with self.subTest(value=value), self.assertRaisesRegex(ValueError, "ESC10_TEST_FOLD"):
+                    self.prepare(ESC10_TEST_FOLD=value)
+            download.assert_not_called()
+
     def test_wrong_archive_is_not_promoted_to_the_default_cache(self):
         wrong = io.BytesIO()
         with zipfile.ZipFile(wrong, "w") as archive:
