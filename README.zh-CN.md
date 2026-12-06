@@ -91,6 +91,8 @@ Qwen-Audio-Jev 由音频编码器、音频到语言的适配器、语言骨干�
 | Qwen-Audio-3.1-Jev | `qwen-audio-3.1-jev` | 支持 | — |
 | Qwen-Audio-3.1-Jev-Tiny | `qwen-audio-3.1-jev-tiny` | 支持 | 支持 |
 
+用 Tiny 做流式判断时，先看录音是怎样交给模型的。已有完整文件，可以[一次处理文件](examples/README.md#process-an-audio-file)，得到一串按时间排列的判断；如果采样是陆续到达的，请看 [Hugging Face 逐包示例](examples/README.md#waveform-packets-in-python)或[原生 vLLM 逐包示例](docs/streaming.md#receive-waveform-chunks-with-native-vllm)。160 毫秒是每一步消耗的音频时长，不是返回结果的延迟保证。
+
 每个检查点都应是完整的本地 HF Jev 目录，包含配置、safetensors、分词器和 mel 滤波器。目录结构见 [HF 模型与加载](docs/huggingface.md)。
 
 ### 2. 安装
