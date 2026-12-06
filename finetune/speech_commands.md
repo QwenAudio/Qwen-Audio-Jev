@@ -1,5 +1,7 @@
 # Fine-tune Jev-Tiny for English speech commands with FunASR
 
+English · [简体中文](speech_commands_zh.md)
+
 A command detector needs to recognize words like *yes* and *stop* and also to
 handle other speech and background sound. This recipe trains the Choice head
 for ten named commands plus `unknown` and `silence`. It preserves the SDK
@@ -97,3 +99,23 @@ one-second test clip are distinct from false activations per hour on a continuou
 stream. Overlap with the original model's pretraining data is unknown.
 [Original test results and audio](https://huggingface.co/datasets/FunAudioLLM/Jev-Tiny-Speech-Commands-v2-Test)
 · [Fine-tuned results](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-Speech-Commands#evaluation)
+
+Of the 4,074 named commands, 28 previously missed recordings became correct and 25 previously correct recordings became errors. Listen to each of these [25 regressions](https://huggingface.co/datasets/FunAudioLLM/Jev-Tiny-Speech-Commands-v2-Test/viewer/decision_changes/regressed) or to any of the [390 corrections across all twelve classes](https://huggingface.co/datasets/FunAudioLLM/Jev-Tiny-Speech-Commands-v2-Test/viewer/decision_changes/corrected) with both sets of probabilities.
+
+## Check the paired results without downloading weights
+
+Python’s standard library can count the paired outcomes from the released CSV. The 4,890 paths comprise 390 corrections, 25 regressions, 4,021 correct predictions shared by both models and 454 errors shared by both.
+
+```python
+from collections import Counter
+import csv
+from io import StringIO
+from urllib.request import urlopen
+
+url = "https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-Speech-Commands/resolve/9afcace609c64bcd7645d468a9a5494e0ff7ccbb/evaluation/by-clip.csv"
+with urlopen(url) as response:
+    rows = list(csv.DictReader(StringIO(response.read().decode("utf-8"))))
+
+print(len(rows))
+print(Counter(row["paired_result"] for row in rows))
+```

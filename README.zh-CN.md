@@ -18,6 +18,7 @@ Qwen-Audio-Jev 将音频、自然语言问题和明确的答案空间转化为�
 
 **按任务入门**　[31 个任务，每个任务 5 条标注示例](examples/TASKS.md) → [准备数据、推理和评测](benchmark/README.md) → [准备自己的数据并微调](finetune/README.md)。
 如需逐轮验证、断点续训和导出最佳模型，请使用 [FunASR 微调指南](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/README_zh.md)。[ESC-10 微调 notebook](finetune/esc10.ipynb) 可训练 Tiny 区分十类环境声音，再用留出的录音比较微调前后的结果。
+要识别十个英文命令词，可以[按中文配方微调](finetune/speech_commands_zh.md)、[上传录音对比两个模型](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=command-unknown)，也可以[试听微调后由对变错的 25 条命令](https://huggingface.co/datasets/FunAudioLLM/Jev-Tiny-Speech-Commands-v2-Test/viewer/decision_changes/regressed)。
 另见[任务流程](docs/workflow-guide.md)和[调用示例](examples/CALLING_EXAMPLES.md)。
 
 <a href="https://qwenaudio.github.io/qwen-audio-jev/#demos">
