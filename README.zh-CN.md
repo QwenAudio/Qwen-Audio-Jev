@@ -1,25 +1,22 @@
 # Qwen-Audio-Jev
 
-[![Technical Report](https://img.shields.io/badge/Technical_Report-PDF-b31b1b?style=flat-square)](docs/technical_report.pdf)
-[![Hugging Face Jev](https://img.shields.io/badge/Hugging%20Face-Jev-FFD21E?style=flat-square&logo=huggingface&logoColor=black)](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev)
-[![Hugging Face Jev-Tiny](https://img.shields.io/badge/Hugging%20Face-Jev--Tiny-FFD21E?style=flat-square&logo=huggingface&logoColor=black)](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny)
-[![ModelScope Jev](https://img.shields.io/badge/ModelScope-Jev-624AFF?style=flat-square)](https://modelscope.cn/models/FunAudioLLM/Qwen-Audio-3.1-Jev)
-[![ModelScope Jev-Tiny](https://img.shields.io/badge/ModelScope-Jev--Tiny-624AFF?style=flat-square)](https://modelscope.cn/models/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny)
-[![hugging-apps 社区 ZeroGPU 演示](https://img.shields.io/badge/hugging--apps-ZeroGPU%20demo-2EA44F?style=flat-square&logo=huggingface&logoColor=white)](https://huggingface.co/spaces/hugging-apps/qwen-audio-jev)
-[![Demo](https://img.shields.io/badge/Demo-Try%20it%20online-2EA44F?style=flat-square)](https://qwenaudio.github.io/qwen-audio-jev/)
+[English](README.md) | 简体中文 · [技术报告](docs/technical_report.pdf)
 
-[English](README.md) | [简体中文](README.zh-CN.md)
+给 Jev 一段录音、一个问题和一组可选答案。一次前向计算就能得到各选项的概率（Choice）、命题成立的概率（Noul），或有序量表上的评分（Score）。
 
-Qwen-Audio-Jev 将音频、自然语言问题和明确的答案空间转化为结构化决策。专用决策头在一次问题条件化的前向计算中，直接输出概率或评分，无需自回归生成答案或解析自由文本。
+- **[上传录音，在线试用](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev)**。在 *General audio decisions* 选择 Jev（GPU）或 Tiny（CPU）。Tiny 接受一到两段录音，总长最多 30 秒。想看每 160 毫秒有没有人说话，可切换到 *Speech activity (Tiny)*。
+- **[在本地 CPU 上运行 Tiny](docs/environment.md#run-jev-tiny-on-cpu)**。指南包含权重下载和第一条推理命令。GPU 部署见[快速开始](#快速开始)。
+- **[用自己的音频微调](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/README_zh.md)**。按示例准备训练和验证清单，用 FunASR 训练、断点续训并导出最佳模型。
 
-**在浏览器中体验 Jev 和 Jev-Tiny。** 在 **General audio decisions** 中选择完整版 **Jev (GPU)** 或原版 **Jev-Tiny (CPU)**，可以回答多选题（Choice）、判断命题真假（Noul），或按等级为音频评分（Score）。Tiny 支持一段或两段音频，总时长上限为 30 秒，不占用 GPU 配额。在 **Speech activity (Tiny)** 中上传自己的录音，即可查看每个 160 毫秒窗口内有语音的概率。[打开官方 Hugging Face Space](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev)
+## 试用已微调的 Tiny
 
-[模型权重](docs/huggingface.md#weight-downloads) · [FunASR AutoModel](#funasr-automodel) · [FunASR vLLM 推理](docs/vllm.md) · [任务示例](examples/TASKS.zh-CN.md) · [后续计划](#后续计划) · [引用](#引用)
+| 想用录音做什么 | 从哪里开始 |
+| --- | --- |
+| 区分海浪、狗叫等十类环境声音 | [在 CPU 上运行分类器](docs/huggingface.md#classify-environmental-sounds-with-transformers) · [复现 ESC-10 训练](finetune/esc10.ipynb) |
+| 识别十个英文命令词，区分其他词和背景声 | [上传命令词录音对比模型](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=command-unknown) · [中文训练配方](finetune/speech_commands_zh.md) · [试听微调后由对变错的 25 条命令](https://huggingface.co/datasets/FunAudioLLM/Jev-Tiny-Speech-Commands-v2-Test/viewer/decision_changes/regressed) |
+| 估计只听声音的听众中，有多少人会选“喜悦” | [对比原版与微调版](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=listener-joy) · [查看训练数据与评测](finetune/crema_d.md#中文说明) |
 
-**按任务入门**　[先试听普通话和粤语](examples/TASKS.zh-CN.md#试听普通话和粤语) · [31 个任务，每个任务 5 条标注示例](examples/TASKS.zh-CN.md) → [准备数据、推理和评测](benchmark/README.md) → [准备自己的数据并微调](finetune/README.md)。
-如需逐轮验证、断点续训和导出最佳模型，请使用 [FunASR 微调指南](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/README_zh.md)。[ESC-10 微调 notebook](finetune/esc10.ipynb) 可训练 Tiny 区分十类环境声音，再用留出的录音比较微调前后的结果。
-要识别十个英文命令词，可以[按中文配方微调](finetune/speech_commands_zh.md)、[上传录音对比两个模型](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=command-unknown)，也可以[试听微调后由对变错的 25 条命令](https://huggingface.co/datasets/FunAudioLLM/Jev-Tiny-Speech-Commands-v2-Test/viewer/decision_changes/regressed)。
-另见[任务流程](docs/workflow-guide.md)和[调用示例](examples/CALLING_EXAMPLES.md)。
+在 CREMA-D 的一条录音中，演员按要求表达“喜悦”，8 位只听声音的听众中有 0 位选了“喜悦”。上面的演示可试听这条录音，还可用同一个问题对比两版模型给出的概率。[查看这条录音的原始票数](examples/tasks/emotion/README.md#what-did-listeners-hear)
 
 <a href="https://qwenaudio.github.io/qwen-audio-jev/#demos">
   <img src="docs/assets/decision-demo.gif" alt="四类任务操作演示：选择任务类型，逐步填写提示词及答案规范，添加音频，查看 Choice、Noul、Score 和 Streaming decisions 的结构化输出。" width="960" />
@@ -47,6 +44,8 @@ Qwen-Audio-Jev 由音频编码器、音频到语言的适配器、语言骨干�
 | **Qwen-Audio-3.1-Jev** | 约 636M | Qwen3.5-35B-A3B MoE，总参数约 35B，每 token 激活约 3B | 音频问答、说话人验证、音质评估等通用音频决策 |
 | **Qwen-Audio-3.1-Jev-Tiny** | 约 160M | Qwen3.5-0.8B，稠密模型，参数约 0.8B | 推理资源有限的部署场景 |
 
+可从 Hugging Face 下载原版 [Jev](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev) 和 [Tiny](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny) 权重，也可从 ModelScope 下载 [Jev](https://modelscope.cn/models/FunAudioLLM/Qwen-Audio-3.1-Jev) / [Tiny](https://modelscope.cn/models/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny)。也可以试用 [hugging-apps 的社区 ZeroGPU 演示](https://huggingface.co/spaces/hugging-apps/qwen-audio-jev)。
+
 在本地运行 Tiny 时，可用 [ONNX Runtime 在 CPU 上处理单段录音及流式输入](docs/tiny-onnx.md)，用 [MLX 在 Apple GPU 上处理单段、双段录音及流式输入](docs/tiny-mlx.md)，也可用 [C++ 在 CPU 上运行 Q8 GGUF](docs/tiny-cpu-gguf.md)。
 
 ## 支持的任务
@@ -67,6 +66,8 @@ Qwen-Audio-Jev 由音频编码器、音频到语言的适配器、语言骨干�
 | Streaming decisions | 每 160 ms 更新的语音活动概率和滚动信噪比等级 | [流式任务示例](examples/TASKS.zh-CN.md#流式任务) |
 
 [交互式 Demo](https://qwenaudio.github.io/qwen-audio-jev/#demos) 提供十个完整音频案例和两个流式决策案例，可试听音频并查看预测示例。
+
+还有 [31 个任务，每个任务 5 条标注示例](examples/TASKS.zh-CN.md)，包括[普通话和粤语试听](examples/TASKS.zh-CN.md#试听普通话和粤语)。从任务到训练可参照[任务流程](docs/workflow-guide.md)、[数据格式](finetune/README.md)和[基准评测](benchmark/README.md)。集成时可参考[调用示例](examples/CALLING_EXAMPLES.md)、[FunASR AutoModel](#funasr-automodel) 和 [FunASR vLLM](docs/vllm.md)。
 
 ## 性能
 

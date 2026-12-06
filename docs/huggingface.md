@@ -20,6 +20,18 @@ To use the native Python API or CLI without cloning this repository, install the
 The FunASR vLLM backend reads these same checkpoints. Download the complete
 directory for your chosen variant, then follow the [vLLM installation and examples](vllm.md).
 
+### Task-specific Tiny weights
+
+Choose an adaptation if its question and labels match your application. For other questions, start with one of the original checkpoints above.
+
+| Task | What to download | Run it |
+| --- | --- | --- |
+| Ten environmental sound classes | [ESC-10 full checkpoint](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-ESC10) | [Transformers audio-classification pipeline](#classify-environmental-sounds-with-transformers) |
+| Ten English commands, other words and background sound | [Speech Commands full checkpoint](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-Speech-Commands) | [Compare your recording in the browser](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=command-unknown) |
+| Fraction of audio-only listeners who would label a delivery happy | [CREMA-D Noul head and scoring script](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-CREMA-D-Listener-Joy) | [Compare both heads on the same recording](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=listener-joy) |
+
+The listener-vote head is 2,234 bytes and requires the pinned original Tiny weights listed in its model card. The card includes a CPU scoring command. [Training recipes](../finetune/README.md)
+
 ### Checkpoint Directory
 
 Both variants use a complete HF Jev directory with `config.json`, tokenizer
