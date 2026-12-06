@@ -137,7 +137,7 @@ def main():
             archive = stack.enter_context(ZipFile(file))
             extract_split(archive, root / "source")
         rows = make_rows(root / "source" / SPLIT)
-        with (root / "test.jsonl").open("w", encoding="utf-8") as out:
+        with (root / "test.jsonl").open("w", encoding="utf-8", newline="\n") as out:
             for row in rows:
                 print(json.dumps(row, ensure_ascii=False), file=out)
         root.rename(args.output)
