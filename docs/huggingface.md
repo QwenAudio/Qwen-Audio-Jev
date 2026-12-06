@@ -23,8 +23,11 @@ Both variants use a complete HF Jev directory with `config.json`, tokenizer
 files, and `mel_filters.npz`. Weights can be stored in a single
 `model.safetensors` file or in shards listed in
 `model.safetensors.index.json`. If the model publisher includes
-`HF_EXPORT_COMPLETE.json`, the CLI verifies file sizes and SHA256 checksums
-against it.
+`HF_EXPORT_COMPLETE.json`, native CLI inference checks the size and SHA256 of
+every listed file except the root model card (`README.md`). The publisher can
+edit that card after export. When publishing a v1 receipt, include all model
+and processor assets and omit `README.md` so older CLI versions can also load
+the checkpoint after a card update.
 
 Both variants use decision-only checkpoints containing the audio encoder,
 adaptor, language decoder, and Choice / Noul / Score heads. AR text output
