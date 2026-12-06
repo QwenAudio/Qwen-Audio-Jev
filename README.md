@@ -5,7 +5,7 @@
 [![Hugging Face Jev-Tiny](https://img.shields.io/badge/Hugging%20Face-Jev--Tiny-FFD21E?style=flat-square&logo=huggingface&logoColor=black)](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny)
 [![ModelScope Jev](https://img.shields.io/badge/ModelScope-Jev-624AFF?style=flat-square)](https://modelscope.cn/models/FunAudioLLM/Qwen-Audio-3.1-Jev)
 [![ModelScope Jev-Tiny](https://img.shields.io/badge/ModelScope-Jev--Tiny-624AFF?style=flat-square)](https://modelscope.cn/models/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny)
-[![ZeroGPU Demo](https://img.shields.io/badge/ZeroGPU-Try%20it%20online-2EA44F?style=flat-square&logo=huggingface&logoColor=white)](https://huggingface.co/spaces/hugging-apps/qwen-audio-jev)
+[![Community ZeroGPU demo by hugging-apps](https://img.shields.io/badge/hugging--apps-ZeroGPU%20demo-2EA44F?style=flat-square&logo=huggingface&logoColor=white)](https://huggingface.co/spaces/hugging-apps/qwen-audio-jev)
 [![Demo](https://img.shields.io/badge/Demo-Try%20it%20online-2EA44F?style=flat-square)](https://qwenaudio.github.io/qwen-audio-jev/)
 
 [English](README.md) | [简体中文](README.zh-CN.md)
@@ -14,6 +14,8 @@ Qwen-Audio-Jev turns audio, a natural-language question, and an explicit answer
 space into a structured decision. A dedicated decision head returns probabilities
 or a rating in one question-conditioned forward pass, without autoregressive
 answer generation or free-text answer parsing.
+
+**Try the full model in your browser.** Use the [official Hugging Face Space](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev) to ask a multiple-choice question (Choice), test a yes/no proposition (Noul), or rate a clip on an ordered scale (Score).
 
 [Model Weights](docs/huggingface.md#weight-downloads) · [FunASR AutoModel](#funasr-automodel) ·
 [FunASR vLLM inference](docs/vllm.md) · [Task Demos](examples/TASKS.md) · [Roadmap](#roadmap) · [Citation](#citation)
