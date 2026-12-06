@@ -34,15 +34,15 @@ from imageio-ffmpeg 0.6.0 in the virtual environment.
 ## Install from a wheel
 
 Install matching PyTorch and TorchAudio builds and put FFmpeg on your PATH.
-To install the [published SDK wheel](https://github.com/QwenAudio/Qwen-Audio-Jev/releases/tag/sdk-v0.1.0) with the native Hugging Face runtime, run:
+To install the [published SDK wheel](https://github.com/QwenAudio/Qwen-Audio-Jev/releases/tag/sdk-v0.2.0) with the native Hugging Face runtime, run:
 
 ```bash
-python -m pip install "qwen-audio-jev[hf] @ https://github.com/QwenAudio/Qwen-Audio-Jev/releases/download/sdk-v0.1.0/qwen_audio_jev-0.1.0-py3-none-any.whl#sha256=014557e01f2a8792cfe9c2310ecff6e02e27a4badbd31fb28800eb316ab081be"
+python -m pip install "qwen-audio-jev[hf] @ https://github.com/QwenAudio/Qwen-Audio-Jev/releases/download/sdk-v0.2.0/qwen_audio_jev-0.2.0-py3-none-any.whl#sha256=fc58c9a13a81068a3b532a67a41ced9f2bae1ac5c3a2e53f6a2102de08142a21"
 ```
 
 To transfer the wheel offline, download it and `SHA256SUMS` from the release assets.
 To build your own wheel from a checkout, run `python -m pip wheel --no-deps . --wheel-dir dist`.
-Install a local copy with `python -m pip install './qwen_audio_jev-0.1.0-py3-none-any.whl[hf]'`.
+Install a local copy with `python -m pip install './qwen_audio_jev-0.2.0-py3-none-any.whl[hf]'`.
 With a complete Tiny checkpoint and a local WAV, run:
 
 ```bash
@@ -54,3 +54,20 @@ Set `JEV_CHECKPOINT` to the complete original Tiny checkpoint or a Tiny HF
 export from the FunASR recipe. The wheel bundles the audio frontend. Request
 artifacts use the system temporary directory by default with a wheel install.
 Use `--work-dir` or `JEV_WORK_DIR` to choose another location.
+
+### Use the training objectives
+
+With PyTorch installed, the wheel exposes the supervised, sampled calibration, and validation objectives in `qwen_audio_jev.training`. For example, evaluate a two-option decision with equal logits and a known reference:
+
+```python
+import torch
+from qwen_audio_jev.training import calibration_loss, rlcd_loss
+
+logits = torch.tensor([[0.0, 0.0]], requires_grad=True)
+question = {"task": "choice", "criteria": ["speech", "music"]}
+print(calibration_loss(logits, question, "speech").item())  # 0.5
+loss = rlcd_loss(logits, question, "speech", generator=torch.Generator().manual_seed(42))
+loss.backward()
+```
+
+For full training, resume, and export, the [FunASR recipe](https://github.com/modelscope/FunASR/blob/d7379ad0beb1cbfb848a084b04a27337ac3a943c/examples/qwen_audio_jev/finetune/README.md#calibrate-after-supervised-training) takes `--jev-source` pointing to the [recommended SDK checkout](https://github.com/QwenAudio/Qwen-Audio-Jev/tree/2379a53f6a5fdb6923d1a557ffa0df808fd963b3). The trainer and exporter live in FunASR. The example audio and `benchmark/run.py` and `benchmark/evaluate.py` live in the SDK checkout.
