@@ -7,6 +7,7 @@ and verified local import. The examples are separate from formal benchmark runs.
 
 Run these commands from the repository root.
 For copy-ready question/criteria patterns, see [Calling Examples](CALLING_EXAMPLES.md).
+For an application that combines Noul and Choice, see [Route a recording with Jev-Tiny and Oída](../docs/oida-audio-routing.md).
 
 ## Preview a task on CPU
 
