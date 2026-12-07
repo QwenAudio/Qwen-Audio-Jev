@@ -64,6 +64,7 @@ class DependencyInstallTests(unittest.TestCase):
                 path = Path(command[command.index("--constraint") + 1])
                 constraints.append(path.read_text())
                 self.assertNotIn("--upgrade", command)
+                self.assertFalse(any(arg.startswith("kernels") for arg in command))
             return subprocess.CompletedProcess(command, 0)
 
         with patch.object(DEPENDENCIES.metadata, "version", side_effect=version), \
@@ -71,6 +72,19 @@ class DependencyInstallTests(unittest.TestCase):
             plan = DEPENDENCIES.install("hf", execute=True)
         self.assertTrue(plan["installed"])
         self.assertEqual(constraints, ["torch==2.7.1+cu128\ntorchaudio==2.7.1+cu128\n"])
+
+    @patch.object(DEPENDENCIES.sys, "version_info", (3, 12, 0))
+    def test_hf_resolves_preinstalled_kernels_with_transformers(self):
+        binaries = {"torch": "2.11.0+cu130", "torchaudio": "2.11.0+cu130"}
+        with patch.object(DEPENDENCIES, "torch_constraints", return_value=binaries), \
+                patch.object(DEPENDENCIES.metadata, "version", return_value="0.16.1"), \
+                patch.object(DEPENDENCIES.subprocess, "run") as run:
+            plan = DEPENDENCIES.install("hf", execute=True)
+
+        command = run.call_args_list[0].args[0]
+        self.assertIn("kernels<0.15", command)
+        self.assertIn(str(DEPENDENCIES.PROFILES["hf"]), command)
+        self.assertEqual(plan["optional_requirements"], ["kernels<0.15"])
 
     def test_existing_triton_is_also_constrained(self):
         versions = {"torch": "2.7.1", "torchaudio": "2.7.1", "triton": "3.3.1"}

@@ -6,6 +6,9 @@ on:
       - 'src/qwen_audio_jev/**'
       - 'benchmark/**'
       - 'requirements/**'
+      - 'scripts/install_dependencies.py'
+      - 'scripts/setup_hf.py'
+      - 'tests/test_installation.py'
       - 'pyproject.toml'
       - 'third_party/runtime/FunASR/**'
       - 'tests/test_audio_decode.py'
@@ -74,6 +77,8 @@ jobs:
           python -c "import torch, torchaudio, safetensors, transformers; assert transformers.__version__ == '5.3.0'"
       - name: Verify CREMA-D listener vote targets and splits
         run: python -m unittest discover -v -s tests -p test_crema_d_training.py
+      - name: Verify installation around preinstalled packages
+        run: python -m unittest discover -v -s tests -p test_installation.py
       - name: Verify Speech Commands archive conversion
         run: python -m unittest discover -v -s tests -p test_speech_commands_archive.py
       - name: Verify Speech Commands training and validation splits

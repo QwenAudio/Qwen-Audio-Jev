@@ -17,6 +17,13 @@ For vendor images with existing pip dependency conflicts, pass
 TorchAudio, and Triton builds and rejects any new dependency conflicts.
 Model loading and worker startup happen when you run inference.
 
+If your image includes Hugging Face `kernels`, the setup command resolves
+`kernels<0.15` inside the Jev environment. Transformers 5.3.0 can fail at
+import with `Either a revision or a version must be specified` when paired
+with kernels 0.15 or 0.16. Inside a vendor environment you manage manually,
+use `python -m pip install -r requirements/hf.txt "kernels<0.15"` when
+`python -m pip show kernels` reports an installed version.
+
 `requirements/hf.txt` pins Transformers 5.3.0, Safetensors 0.7.0,
 Accelerate 1.12.0, and the audio frontend dependencies. FLA and causal-conv1d
 are optional accelerators. Transformers falls back to PyTorch when they are unavailable.
