@@ -1,0 +1,11 @@
+{
+  "name": "jev-hosted-head-example",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@gradio/client": "2.9.0"
+  }
+}

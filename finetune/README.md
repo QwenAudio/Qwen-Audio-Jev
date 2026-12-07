@@ -12,6 +12,8 @@ The [Speech Commands recipe](speech_commands.md) adapts the Choice head for ten 
 
 The [CREMA-D listener-vote recipe](crema_d.md) trains the Noul head on fractions from real audio-only ratings and holds out entire actors.
 
+After exporting a portable Tiny decision head, you can [compare it with the original head from Node.js or a browser](../examples/hosted-head/README.md). The hosted example returns both predictions and the head weight checksum.
+
 ## Choose a training entry point
 
 Both trainers accept the labelled JSONL format below and use Jev's processor, decision heads and supervised loss.

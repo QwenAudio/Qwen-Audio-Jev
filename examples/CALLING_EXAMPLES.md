@@ -1,5 +1,7 @@
 # Calling Examples
 
+To call the hosted Tiny model from Node.js or a browser, see [Compare a fine-tuned head from JavaScript](hosted-head/README.md). The Space runs both the original and adapted heads on the audio you upload.
+
 Run from the repository root. The `JevModel` patterns use the
 [Hugging Face environment](../docs/huggingface.md#dependencies).
 The [FunASR AutoModel example](#funasr-automodel) uses its linked FunASR environment.
