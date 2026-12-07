@@ -108,13 +108,26 @@ and `samples = np.frombuffer(packet, dtype="<i2").astype(np.int16, copy=True)`.
 With SDK 0.4.3 or earlier, pass `samples.astype(np.float32) / 32768` to `push`.
 
 The model stays in memory; each session owns separate history. Every completed
-2560-sample chunk emits one result. Each session reuses completed batches of audio embeddings. The current audio
+2560-sample chunk emits one result. By default the session reuses completed batches of audio embeddings. The current audio
 batch is encoded at its original shape, and the text decoder recomputes the
 causal prefix at each step. Context overflow raises an error without silently cropping history.
 Start a new session at an application-defined boundary. Do not mix recordings
 or questions in one session.
 
 The [paced packet benchmark](../benchmark/streaming_vad/latency/README.md) measures the time from each 160 ms audio boundary to the probability reaching the caller. It includes a four-thread M4 CPU, an L20Z GPU, and fresh processes with different amounts of warm-up.
+
+### Carry decoder state between windows
+
+With SDK v0.6.0, pass `use_cache=True` when creating a native Tiny session to encode each window once and retain its decoder state:
+
+```python
+session = JevStreamingSession(
+    model, processor, task="noul", question="Is human speech active now?",
+    question_id="vad", use_cache=True,
+)
+```
+
+Create a separate session per recording and question. Keep model weights fixed for its lifetime. The session enforces the same context limit and explicit final-padding rule in both modes. Cached decoding can change probabilities and the winning Choice or Score level. Check operating thresholds on the mode you deploy. Speed depends on hardware and warm-up. [Compare latency and per-window predictions](../benchmark/streaming_vad/latency/decoder-cache.md)
 
 ## Receive waveform chunks with native vLLM
 

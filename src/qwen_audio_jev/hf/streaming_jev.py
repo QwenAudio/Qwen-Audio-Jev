@@ -88,13 +88,17 @@ def probabilities_for(output, task, count, *, streaming=False):
 class JevStreamingSession:
     """Resident Qwen-Audio-3.1-Jev-Tiny model accepting mono 16 kHz waveform chunks via push().
 
-    The reference implementation recomputes the causal decoder prefix on each
-    decision; it does not claim a KV-cache optimization or real-time latency.
+    The default recomputes the causal prefix. Set use_cache=True to carry
+    decoder state across windows. Numerical outputs can differ between modes.
     """
     def __init__(self, model, processor, *, task, question, criteria=None,
-                 question_id="q1", score_values=None):
+                 question_id="q1", score_values=None, use_cache=False):
         if model.config.variant != "tiny" or model.training:
             raise ValueError("Streaming requires an eval-mode Qwen-Audio-3.1-Jev-Tiny checkpoint trained for streaming")
+        if type(use_cache) is not bool:
+            raise ValueError("use_cache must be a boolean")
+        if use_cache and type(model) is not JevForAudioDecision:
+            raise ValueError("Cached streaming requires a native Jev model with decoder-cache support")
         if criteria is None and task == "noul":
             criteria = [0, 1]
         self.request = dict(task=task, question_id=question_id)
@@ -109,7 +113,9 @@ class JevStreamingSession:
         self.buffer = torch.empty(0)
         self.speech = []
         self.closed = False
-        self._audio_groups = [] if type(model) is JevForAudioDecision else None
+        self._use_cache = use_cache
+        self._decoder_cache = None
+        self._audio_groups = [] if type(model) is JevForAudioDecision and not use_cache else None
         self._audio_context = None
 
     def _encoder_context(self):
@@ -143,6 +149,21 @@ class JevStreamingSession:
         # Commit only after the entire push succeeds, including multi-window packets.
         groups = self._audio_groups.copy() if self._audio_groups is not None else None
         context = self._audio_context
+        cache = self._decoder_cache
+        if self._use_cache and pending.numel() >= CHUNK_SAMPLES:
+            text_weight = self.model.get_input_embeddings().weight
+            device_type = text_weight.device.type
+            amp = torch.get_autocast_dtype(device_type) if torch.is_autocast_enabled(device_type) else None
+            context = (self._encoder_context(), text_weight.device, text_weight.dtype, amp)
+            if context != self._audio_context:
+                cache = None
+            # Decoder calls mutate their cache. If this push fails, replay only
+            # previously committed features on the next attempt.
+            self._decoder_cache = None
+            if cache is None:
+                with torch.inference_mode():
+                    for feature in self.speech:
+                        _, cache = self.model._cached_stream_step(feature, self.prefix, self.marker, cache)
         if groups is not None and pending.numel() >= CHUNK_SAMPLES:
             context = self._encoder_context()
             if context is None or (self._audio_context is not None and context != self._audio_context):
@@ -151,16 +172,19 @@ class JevStreamingSession:
         while pending.numel() >= CHUNK_SAMPLES:
             chunk, pending = pending[:CHUNK_SAMPLES], pending[CHUNK_SAMPLES:]
             speech.extend(chunk_features(self.processor, chunk))
-            inputs = packed_stream(self.prefix, self.marker, speech,
-                                   self.processor.max_length, all_positions=False)
             with torch.inference_mode():
-                device = next(self.model.parameters()).device
-                if groups is None:
-                    output = self.model(**inputs.to(device))
+                if self._use_cache:
+                    output, cache = self.model._cached_stream_step(speech[-1], self.prefix, self.marker, cache)
                 else:
-                    # encode_audio transfers only the active group to its own device.
-                    inputs["input_ids"] = inputs["input_ids"].to(device)
-                    output = self.model(**inputs, _stream_audio_groups=groups)
+                    inputs = packed_stream(self.prefix, self.marker, speech,
+                                           self.processor.max_length, all_positions=False)
+                    device = next(self.model.parameters()).device
+                    if groups is None:
+                        output = self.model(**inputs.to(device))
+                    else:
+                        # encode_audio transfers only the active group to its own device.
+                        inputs["input_ids"] = inputs["input_ids"].to(device)
+                        output = self.model(**inputs, _stream_audio_groups=groups)
             question = self.bundle["request"]["questions"][self.request["question_id"]]
             probability = probabilities_for(output, self.request["task"], len(question["criteria"]))
             step = len(speech)
@@ -169,6 +193,7 @@ class JevStreamingSession:
         self.speech = speech
         self._audio_groups = groups
         self._audio_context = context
+        self._decoder_cache = cache
         return results
 
     def finish(self, *, pad_final_chunk=False):
@@ -187,4 +212,5 @@ class JevStreamingSession:
                                padded_samples=padding)
         self.closed = True
         self._audio_groups = None
+        self._decoder_cache = None
         return results

@@ -47,20 +47,20 @@ from imageio-ffmpeg 0.6.0 in the virtual environment.
 
 Install matching PyTorch and TorchAudio builds. The native audio reader uses
 FFmpeg from your PATH when available. Otherwise the `[hf]` extra supplies it
-through `imageio-ffmpeg` on supported platforms. The 0.6.0 wheels include
+through `imageio-ffmpeg` on supported platforms. The `imageio-ffmpeg` 0.6.0 wheels include
 executables for glibc-based Linux (2.17 or newer) on x86-64 and ARM64, macOS Intel and Apple silicon, and
 32- and 64-bit x86 Windows. Other platforms can use a system FFmpeg.
-To install the [published SDK wheel](https://github.com/QwenAudio/Qwen-Audio-Jev/releases/tag/sdk-v0.5.0) with the native Hugging Face runtime, run:
+To install the [published SDK wheel](https://github.com/QwenAudio/Qwen-Audio-Jev/releases/tag/sdk-v0.6.0) with the native Hugging Face runtime, run:
 
 ```bash
-python -m pip install "qwen-audio-jev[hf] @ https://github.com/QwenAudio/Qwen-Audio-Jev/releases/download/sdk-v0.5.0/qwen_audio_jev-0.5.0-py3-none-any.whl#sha256=511efc69d0aff5f65389ccd363914b06737fa90bacf99a31a0062daad7f48b6e"
+python -m pip install "qwen-audio-jev[hf] @ https://github.com/QwenAudio/Qwen-Audio-Jev/releases/download/sdk-v0.6.0/qwen_audio_jev-0.6.0-py3-none-any.whl#sha256=ea7cf5af4e575ac610b93d194b4fcd2bfb08f93dbbeb8ab4f2f45f7ac8c953ab"
 ```
 
 Run the installed CLI on a public recording using the [Speech Commands Choice head](../examples/decision_heads/installed.md#speech-commands) or the [CREMA-D listener-joy Noul head](../examples/decision_heads/installed.md#crema-d-listener-joy). Both examples reuse one original Tiny checkpoint.
 
 To transfer the wheel offline, download it and `SHA256SUMS` from the release assets.
 To build your own wheel from a checkout, run `python -m pip wheel --no-deps . --wheel-dir dist`.
-Install a local copy with `python -m pip install './qwen_audio_jev-0.5.0-py3-none-any.whl[hf]'`.
+Install a local copy with `python -m pip install './qwen_audio_jev-0.6.0-py3-none-any.whl[hf]'`.
 With a complete Tiny checkpoint and a local WAV, run:
 
 ```bash

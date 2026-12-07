@@ -19,6 +19,8 @@ On one NVIDIA L20Z, 0 of 160 first-recording windows met a 160 ms deadline in fr
 
 The timing includes packet queueing, Python dispatch and inference. Model loading, creating the session, optional warm-up, microphone hardware, audio drivers and network transport are outside the clock. Each recording uses a fresh session on the same resident model. The first recording in each process includes first-use overhead. A separate warm-up session is closed before replay, so its silence never enters the recording’s context.
 
+SDK v0.6.0 also supports an optional decoder cache. See the [paired cached and full-prefix measurements](decoder-cache.md) for the effect on decision lag and probabilities.
+
 ## Reproduce
 
 Install the [native environment](../../../docs/environment.md), use SDK [v0.5.0](https://github.com/QwenAudio/Qwen-Audio-Jev/releases/tag/sdk-v0.5.0), and download [the Tiny checkpoint](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny/tree/63057b786f90c0faf5a98ffaa285e05c9bb76a5d). From a repository checkout, set `JEV_CHECKPOINT` to the local checkpoint directory. The command expects a new CSV filename.
