@@ -29,6 +29,7 @@ Choose an adaptation if its question and labels match your application. For othe
 | Ten environmental sound classes | [ESC-10 full checkpoint](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-ESC10) | [Transformers audio-classification pipeline](#classify-environmental-sounds-with-transformers) |
 | Ten English commands, other words and background sound | [Speech Commands full checkpoint](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-Speech-Commands) | [Compare your recording in the browser](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=command-unknown) |
 | Fraction of audio-only listeners who would label a delivery happy | [CREMA-D Noul head and scoring script](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-CREMA-D-Listener-Joy) | [Compare both heads on the same recording](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=listener-joy) |
+| Fourteen English banking intents | [MInDS-14 Choice head](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-MInDS14-en-US) (131,392 bytes, for the original Tiny model) | [Listen and compare both heads](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=minds14-banking) · [Run the head with ONNX on CPU](tiny-onnx.md#use-a-fine-tuned-decision-head) |
 
 The listener-vote head is 2,234 bytes and requires the pinned original Tiny weights listed in its model card. The card includes a CPU scoring command. [Training recipes](../finetune/README.md)
 
