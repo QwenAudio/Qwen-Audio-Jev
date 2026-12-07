@@ -1,0 +1,106 @@
+cff-version: 1.2.0
+message: "If you use Qwen-Audio-Jev, please cite the technical report below."
+type: software
+title: Qwen-Audio-Jev
+authors:
+  - name: Qwen-Audio-Jev Contributors
+repository-code: https://github.com/QwenAudio/Qwen-Audio-Jev
+preferred-citation:
+  type: article
+  title: "Qwen-Audio-Jev: A Unified Interface for Audio Decisions"
+  authors:
+    - family-names: Chen
+      given-names: Daren
+    - family-names: Chen
+      given-names: Guoguo
+    - family-names: Chen
+      given-names: Peixin
+    - family-names: Chen
+      given-names: Xie
+    - family-names: Chen
+      given-names: Yanni
+    - family-names: Chen
+      given-names: Zhigao
+    - family-names: Fan
+      given-names: Zhiyun
+    - family-names: Fang
+      given-names: Ying
+    - family-names: Gao
+      given-names: Zhifu
+    - family-names: Gu
+      given-names: Qing
+    - family-names: He
+      given-names: Jiajun
+    - family-names: Ji
+      given-names: Yunjie
+    - family-names: Jing
+      given-names: Kangqi
+    - family-names: Li
+      given-names: Jingbei
+    - family-names: Li
+      given-names: Xiangang
+    - family-names: Li
+      given-names: Yalin
+    - family-names: Li
+      given-names: Zengxi
+    - family-names: Liu
+      given-names: Baiji
+    - family-names: Liu
+      given-names: Yaming
+    - family-names: Liu
+      given-names: Ying
+    - family-names: Liu
+      given-names: Zhaoci
+    - family-names: Lu
+      given-names: Yexin
+    - family-names: Peng
+      given-names: Yiping
+    - family-names: Peng
+      given-names: Yuezhang
+    - family-names: Peng
+      given-names: Zhendong
+    - family-names: Pu
+      given-names: Yu
+    - family-names: Shi
+      given-names: Yang
+    - family-names: Shu
+      given-names: Xin
+    - family-names: Song
+      given-names: Xingchen
+    - family-names: Tian
+      given-names: Biao
+    - family-names: Tian
+      given-names: Xiaoyu
+    - family-names: Wang
+      given-names: Peiyao
+    - family-names: Wang
+      given-names: Tianzi
+    - family-names: Wang
+      given-names: Wupeng
+    - family-names: Wu
+      given-names: Yuzhong
+    - family-names: Xiao
+      given-names: Yunchong
+    - family-names: Xu
+      given-names: Menglong
+    - family-names: Yang
+      given-names: Nan
+    - family-names: Yu
+      given-names: Jianwei
+    - family-names: Yu
+      given-names: Jixing
+    - family-names: Yu
+      given-names: Renjie
+    - family-names: Zhang
+      given-names: Shimin
+    - family-names: Zhao
+      given-names: Sitong
+    - family-names: Zheng
+      given-names: Ruichen
+    - family-names: Zhou
+      given-names: Guangdong
+  journal: arXiv
+  year: 2026
+  version: "3"
+  doi: 10.48550/arXiv.2610.21614
+  url: https://arxiv.org/abs/2610.21614v3
