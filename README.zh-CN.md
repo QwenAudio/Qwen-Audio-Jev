@@ -47,7 +47,7 @@ Qwen-Audio-Jev 由音频编码器、音频到语言的适配器、语言骨干�
 
 可从 Hugging Face 下载原版 [Jev](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev) 和 [Tiny](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny) 权重，也可从 ModelScope 下载 [Jev](https://modelscope.cn/models/FunAudioLLM/Qwen-Audio-3.1-Jev) / [Tiny](https://modelscope.cn/models/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny)。也可以试用 [hugging-apps 的社区 ZeroGPU 演示](https://huggingface.co/spaces/hugging-apps/qwen-audio-jev)。
 
-在本地运行 Tiny 时，[CPU 上的 ONNX Runtime](docs/tiny-onnx.md) 和 [Apple GPU 上的 MLX](docs/tiny-mlx.md) 都可以用一段或两段录音回答同一个问题，也支持单段录音的流式推理。CPU 还可以使用 [C++ 和 Q8 GGUF](docs/tiny-cpu-gguf.md)。
+在本地运行 Tiny 时，[CPU 上的 ONNX Runtime](docs/tiny-onnx.md) 和 [Apple GPU 上的 MLX](docs/tiny-mlx.md) 都可以用一段或两段录音回答同一个问题，也支持单段录音的流式推理。CPU 还可以使用 [C++ 和 Q8 GGUF](docs/tiny-cpu-gguf.md)。[复现《揾食广东》的两阶段粤语发音判断](docs/canton-bite.md)，试听对照使用游戏自带的两张词卡。
 
 ## 支持的任务
 
