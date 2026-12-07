@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Prepare native HF inference around a caller-selected torch/torchaudio pair."""
 import argparse
-import json
 import importlib.util
+import json
 import os
 from pathlib import Path
 import platform
@@ -129,19 +129,24 @@ def main(argv=None):
     env = dict(os.environ, PATH=str(destination / "bin") + os.pathsep + os.environ.get("PATH", ""),
                PYTHONDONTWRITEBYTECODE="1", HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1")
     verify_child_stack(python, env, selected)
-    subprocess.run([str(python), "-m", "pip", "install", "-e", str(ROOT)], env=env, check=True)
+    # A strict editable puts this checkout on sys.path ahead of inherited SDK copies.
+    subprocess.run([str(python), "-m", "pip", "install", "--config-settings", "editable_mode=strict",
+                    "-e", str(ROOT)], env=env, check=True)
     command = [str(python), str(ROOT / "scripts/install_dependencies.py"), "--profile", "hf", "--install"]
     if args.allow_existing_conflicts:
         command.append("--allow-existing-conflicts")
     subprocess.run(command, env=env, check=True)
     ffmpeg = ensure_ffmpeg(python, destination, env)
-    env["PYTHONPATH"] = str(ROOT / "src")
-    check = "import torch,torchaudio,transformers; from qwen_audio_jev.hf import JevForAudioDecision; assert transformers.__version__=='5.3.0'"
+    check = ("import sys,torch,torchaudio,transformers,qwen_audio_jev; from pathlib import Path; "
+             "from qwen_audio_jev.hf import JevForAudioDecision; "
+             "assert transformers.__version__=='5.3.0'; "
+             "assert Path(qwen_audio_jev.__file__).samefile(sys.argv[1]), 'Another Jev checkout was imported'")
     if not args.skip_cuda_check:
         check += "; assert torch.cuda.is_available(), 'CUDA unavailable'"
     else:
         env["CUDA_VISIBLE_DEVICES"] = ""
-    subprocess.run([str(python), "-c", check], env=env, check=True)
+    subprocess.run([str(python), "-c", check, str(ROOT / "src/qwen_audio_jev/__init__.py")],
+                   env=env, check=True)
     preserved = verify_child_stack(python, env, selected)
     report = {"status": "FRONTEND_READY" if args.skip_cuda_check else "HF_GPU_READY", "backend": "huggingface",
               "venv": str(destination), "preserved_packages": preserved, "ffmpeg": ffmpeg,

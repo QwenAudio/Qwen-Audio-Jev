@@ -212,7 +212,10 @@ class EnvironmentSetupTests(unittest.TestCase):
             self.assertFalse(result['model_loaded'])
             probe = next(call for call in run.call_args_list if '-c' in call.args[0])
             self.assertEqual(probe.kwargs['env']['CUDA_VISIBLE_DEVICES'], '')
-            self.assertNotIn('cuda.is_available()', probe.args[0][-1])
+            self.assertNotIn('cuda.is_available()', probe.args[0][2])
+            self.assertIn('samefile', probe.args[0][2])
+            self.assertNotEqual(probe.kwargs['env'].get('PYTHONPATH'), str(SETUP.ROOT / 'src'))
+
 
 
 if __name__ == "__main__":
