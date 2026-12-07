@@ -7,7 +7,7 @@ Give Jev a recording, a question and a set of possible answers. In one forward p
 - **[Try your own audio in the browser](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev)**. In *General audio decisions*, choose Jev (GPU) or Tiny (CPU). Tiny accepts one or two clips totaling up to 30 seconds. To see when someone is speaking in 160 ms steps, switch to *Speech activity (Tiny)*.
 - **[Edit a CPU example in Colab](https://colab.research.google.com/github/QwenAudio/Qwen-Audio-Jev/blob/main/examples/first_audio_decision.ipynb)**. Upload a WAV, change the question and candidate answers, and compare their probabilities. [Preview or download the notebook](examples/first_audio_decision.ipynb).
 - **[Run Tiny on a local CPU](docs/environment.md#run-jev-tiny-on-cpu)**. Download the weights and run a first prediction with the commands in the guide. For GPU inference, follow the [quick start](#quick-start).
-- **[Fine-tune on your recordings](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/README.md)**. Prepare training and validation manifests, train with FunASR, resume a run and export its best checkpoint.
+- **[Fine-tune on your labeled recordings](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/task-guide.md)**. If you have a [Fun-ASR-Nano `wav.scp`](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/README.md#use-existing-fun-asr-nano-recordings), join recordings to labels by utterance ID. To try training, resuming and export with four generated WAV files, follow the [FunASR tutorial](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/README.md).
 
 ## Try a fine-tuned Tiny model
 
