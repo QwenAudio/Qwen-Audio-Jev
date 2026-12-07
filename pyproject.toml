@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "qwen-audio-jev"
-version = "0.4.3"
+version = "0.5.0"
 description = "Qwen-Audio-Jev audio decisions: Choice, Noul and Score"
 readme = "README.md"
 license = "MIT"
