@@ -1,6 +1,6 @@
 # Qwen-Audio-Jev
 
-English | [简体中文](README.zh-CN.md) · [Technical report](docs/technical_report.pdf)
+English | [简体中文](README.zh-CN.md) | [日本語ガイド](docs/quickstart-ja.md) · [Technical report](docs/technical_report.pdf)
 
 Give Jev a recording, a question and a set of possible answers. In one forward pass it returns probabilities for the candidates (Choice), the probability of a yes/no proposition (Noul), or a rating on an ordered scale (Score).
 
