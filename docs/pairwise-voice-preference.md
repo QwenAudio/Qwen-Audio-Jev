@@ -1,0 +1,55 @@
+# Check recording order in pairwise voice preferences
+
+When comparing two TTS voices with Choice, swapping the recordings changes which voice occupies the first audio slot. Reversing the two entries in `criteria` changes which option the model reads first. Test both changes independently. For a voice-naturalness comparison, use two renditions of the same text.
+
+| Trial | Recording in slots 0, 1 | Candidate keys in prompt order | Probability of physical recording A |
+| --- | --- | --- | --- |
+| 1 | A, B | `audio_0`, `audio_1` | `P(audio_0)` |
+| 2 | A, B | `audio_1`, `audio_0` | `P(audio_0)` |
+| 3 | B, A | `audio_0`, `audio_1` | `P(audio_1)` |
+| 4 | B, A | `audio_1`, `audio_0` | `P(audio_1)` |
+
+The example uses the same question, question ID, `input` roles and candidate descriptions for all four trials. In each request, `audio_0` always describes the first recording and `audio_1` the second.
+
+## Run your pairs
+
+Create a UTF-8 JSONL file with one unique ID per pair. List recording A first and B second. Paths are relative to this file.
+
+```json
+{"id":"sentence-01","audio":["voice-a/01.wav","voice-b/01.wav"]}
+{"id":"sentence-02","audio":["voice-a/02.wav","voice-b/02.wav"]}
+```
+
+From the repository root, run the [pairwise example](../examples/pairwise_voice_preference.py) with a local checkpoint. Each pair adds four decisions to one resident model session. Use a separate manifest per language or voice combination for group-specific summaries.
+
+```sh
+CUDA_VISIBLE_DEVICES=0 python examples/pairwise_voice_preference.py \
+  --checkpoint "$JEV_CHECKPOINT" --pairs pairs.jsonl > preferences.json
+```
+
+The default question is “Which recording has the more natural-sounding speaking voice?” Set `--question` to use your listening criterion. With the original Tiny checkpoint on CPU, use `--gpus 0`. [Environment setup](environment.md)
+
+## Read the results
+
+- `summary.second_slot_wins` counts trials where the second recording has strictly higher probability. Divide by `summary.trials` for the second-slot selection rate. The raw `choice` field can name a candidate on an exact tie. The audit counts equal probabilities separately.
+- `audio_swap_flips` counts changes of **physical winner** when the recordings swap and candidate order stays fixed. `criteria_swap_flips` does the same when only candidate order changes. Each factor has two matched comparisons per pair. Comparisons containing an exact tie are counted separately in `audio_swap_tied` and `criteria_swap_tied`.
+- Each pair includes the four raw probability vectors and `mean_p_a`, the average probability assigned to recording A after mapping each trial back to the underlying file. `unanimous` marks a strict four-way agreement. To examine uncertain preferences, retain the four probabilities and send disagreements for listening.
+
+Averaging all four orders gives each configuration equal weight. To measure whether this improves a TTS ranking, compare it with independent listener preferences on held-out pairs. [Community report](https://github.com/QwenAudio/Qwen-Audio-Jev/issues/72)
+
+## English and French TTS example
+
+We ran the original full Jev checkpoint in BF16 on one NVIDIA L20Z and Tiny in FP32 on an Apple M4 CPU. Both checkpoints received exactly the same 32 WAVs and English question. Each language contributed eight sentences rendered by the same two voices, making 16 pairs and 64 decisions per checkpoint. Each count below has 16 trials or matched comparisons in its denominator. [Full checkpoint](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev/tree/92bd91d082284235276c410ce4f2199d6a7198be) · [Tiny checkpoint](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny/tree/63057b786f90c0faf5a98ffaa285e05c9bb76a5d)
+
+| Checkpoint | Audio locale | Second slot wins with keys 0,1 | Second slot wins with keys 1,0 | Physical winner flips on audio swap | Physical winner flips on candidate swap |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Full | en-US | 9/16 | 16/16 | 11/16 | 7/16 |
+| Full | fr-FR | 6/16 | 16/16 | 12/16 | 9/16 |
+| Tiny | en-US | 12/16 | 12/16 | 8/16 | 0/16 |
+| Tiny | fr-FR | 15/16 | 13/16 | 12/16 | 2/16 |
+
+The full model assigned exactly 0.5 to each slot on one French trial with keys 0,1. It returned the first candidate in that tie. This table counts strict wins and flips. For the French full-model row, one of the 16 matched comparisons in each swap column involved the tie.
+
+With the full model, recording order and candidate order both changed which voice won. All 16 pairs had at least one disagreement or tie across the four configurations. These counts describe two voice pairs and this wording. The corpus contains no listener rankings, so it cannot establish which voice sounds better or how the results carry over to another corpus.
+
+The [input recipe](../benchmark/voice_preference/piper_order/README.md) regenerates the fixed WAVs and a ready-to-run manifest. In the [128 trial rows](../benchmark/voice_preference/piper_order/trials.csv), `p0` and `p1` are the probabilities of the first and second audio slots, `p_a` follows physical recording A, and `choice` is the label returned by the model. The CSV spells the two candidate orders as `01` and `10`.

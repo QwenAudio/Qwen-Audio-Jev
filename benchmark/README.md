@@ -20,6 +20,8 @@ recorded correct Jev-Tiny example for each of eight dialects, with audio,
 copy-ready calls and the original 16-candidate probabilities. These selected
 examples demonstrate calling conventions rather than full-test performance.
 
+For a paired TTS evaluation, [measure recording and candidate order effects](../docs/pairwise-voice-preference.md) on your own voices or regenerate the 16 English and French example pairs.
+
 ## Start with language identification
 
 Install the HF environment described in the root README and set

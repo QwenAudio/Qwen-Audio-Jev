@@ -80,7 +80,7 @@ producing `{"dog": "dog", "rain": "rain"}`. To omit the descriptions, pass
 `{"dog": null, "rain": null}`. The descriptions are part of the model prompt
 and can change the top answer. Keep both the order and the descriptions when
 replaying a request. The [ESC-50 example](benchmarks.md#esc-50-with-50-candidate-labels)
-includes the full inputs for two candidate orders.
+includes the full inputs for two candidate orders. For two TTS recordings, the [pairwise voice preference example](pairwise-voice-preference.md) varies the audio and candidate orders independently and maps each probability back to the same recording.
 
 Illustrative response:
 
