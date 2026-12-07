@@ -22,6 +22,23 @@ def hf_available():
 
 
 class HFCheckpointTests(unittest.TestCase):
+    def test_full_export_copies_the_runtimes_registered_by_the_base(self):
+        from finetune.train import copy_checkpoint_assets
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory) / "base"
+            output = Path(directory) / "full"
+            base.mkdir()
+            output.mkdir()
+            modules = ("feature_extraction_jev.py", "pipeline_jev.py", "modeling_jev_decision.py")
+            for name in modules:
+                (base / name).write_bytes(name.encode("ascii"))
+            (base / "HF_EXPORT_COMPLETE.json").write_bytes(b"original base receipt")
+            copy_checkpoint_assets(base, output)
+            self.assertEqual({path.name for path in output.iterdir()}, set(modules))
+            for name in modules:
+                self.assertEqual((output / name).read_bytes(), (base / name).read_bytes())
+
+
     def test_prepare_reports_public_variant_and_keeps_streaming_gate(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

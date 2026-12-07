@@ -16,6 +16,7 @@ on:
       - 'tests/test_task_workflows.py'
       - 'tests/test_speech_commands_archive.py'
       - 'tests/test_speech_commands_training.py'
+      - 'finetune/train.py'
       - 'finetune/prepare_speech_commands.py'
       - 'finetune/prepare_crema_d.py'
       - 'finetune/crema_d.md'

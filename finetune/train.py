@@ -11,6 +11,20 @@ from qwen_audio_jev.data import load_examples
 from qwen_audio_jev.training import decision_states, supervised_loss
 
 
+def copy_checkpoint_assets(checkpoint, output):
+    """Carry the tokenizer, frontend and optional Hub runtime modules into a full export."""
+    for pattern in (
+        "tokenizer*", "vocab*", "merges.txt", "added_tokens.json", "special_tokens_map.json",
+        "mel_filters.npz", "preprocessor_config.json", "processor_config.json", "chat_template.jinja",
+        "configuration_jev.py", "modeling_jev.py", "processing_jev.py", "tokenization_jev.py",
+        "audio_jev.py", "streaming_jev.py", "feature_extraction_jev.py",
+        "pipeline_jev.py", "modeling_jev_decision.py",
+    ):
+        for source in checkpoint.glob(pattern):
+            if source.is_file():
+                shutil.copy2(source,output / source.name)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--data',type=Path,required=True)
@@ -84,13 +98,7 @@ def main():
                 record = {'step':step,'epoch':epoch+1,'id':row['id'],'loss':loss.item()}
                 log.write(json.dumps(record)+'\n'); log.flush(); print(json.dumps(record),flush=True)
     model.eval().save_pretrained(args.output,max_shard_size='2GB',safe_serialization=True)
-    for pattern in ['tokenizer*','vocab*','merges.txt','added_tokens.json','special_tokens_map.json',
-                    'mel_filters.npz','preprocessor_config.json','processor_config.json','chat_template.jinja',
-                    'configuration_jev.py','modeling_jev.py','processing_jev.py','tokenization_jev.py',
-                    'audio_jev.py','streaming_jev.py']:
-        for source in args.checkpoint.glob(pattern):
-            if source.is_file():
-                shutil.copy2(source,args.output/source.name)
+    copy_checkpoint_assets(args.checkpoint, args.output)
     torch.save(optimizer.state_dict(),args.output/'optimizer.pt')
     receipt = {'status':'COMPLETE','source_checkpoint':{key:value for key,value in checkpoint.items() if key!='path'},'trainable':args.trainable,
                'trainable_parameters':sum(p.numel() for p in selected),'records':len(rows),'steps':step,
