@@ -33,13 +33,14 @@ def read_audio(path, max_windows):
     return np.frombuffer(payload, dtype="<i2").astype(np.int16, copy=True)
 
 
-def vad_session(model, processor):
+def vad_session(model, processor, use_cache=False):
+    options = {"use_cache": True} if use_cache else {}  # Support earlier SDKs for baseline runs.
     return JevStreamingSession(model, processor, task="noul", question_id="vad",
-                               question="Is human speech active now?")
+                               question="Is human speech active now?", **options)
 
 
-def measure(model, processor, audio):
-    session = vad_session(model, processor)
+def measure(model, processor, audio, *, use_cache=False):
+    session = vad_session(model, processor, use_cache)
     arrivals = queue.Queue()
     stop = threading.Event()
     packet_count = len(audio) // PACKET_SAMPLES
@@ -95,6 +96,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", required=True, help="local Tiny checkpoint directory")
     parser.add_argument("--device", choices=["cpu", "cuda:0"], default="cpu")
+    parser.add_argument("--decoder-cache", action="store_true", help="use the incremental native decoder (SDK 0.6+)")
     parser.add_argument("--threads", type=int, default=4, help="PyTorch intra-op CPU threads")
     parser.add_argument("--max-windows", type=int, help="limit each WAV to this many 160 ms windows")
     parser.add_argument("--warmup-windows", type=int, default=0, metavar="N",
@@ -116,7 +118,7 @@ def main():
     print(f"Model and processor load: {time.perf_counter() - before:.3f} s", flush=True)
     if args.warmup_windows:
         before = time.perf_counter()
-        session = vad_session(model, processor)
+        session = vad_session(model, processor, args.decoder_cache)
         silence = np.zeros(WINDOW_SAMPLES, dtype=np.int16)
         for _ in range(args.warmup_windows):
             if len(session.push(silence)) != 1:
@@ -128,7 +130,7 @@ def main():
     all_rows = []
     for run, wav in enumerate(args.wav, start=1):
         audio = read_audio(wav, args.max_windows)
-        rows = measure(model, processor, audio)
+        rows = measure(model, processor, audio, use_cache=args.decoder_cache)
         all_rows.extend(dict(run=run, wav=wav.name, **row) for row in rows)
         lag = np.array([r["result_lag_ms"] for r in rows])
         print(f"{wav.name}: {len(lag)} windows, median lag {np.median(lag):.1f} ms, "

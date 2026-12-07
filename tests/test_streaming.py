@@ -203,6 +203,8 @@ class NativeStreamingTests(unittest.TestCase):
                 return super().forward(input_ids, speech, feature_beg, fake_token_len, decision_position)
 
         custom = CustomModel(self.model.config).eval()
+        with self.assertRaisesRegex(ValueError, "native Jev"):
+            JevStreamingSession(custom, self.processor, task="noul", question="Speech?", use_cache=True)
         with mock.patch.dict(self.model.config.audio_config, max_windows_per_batch=2.0):
             for model in (self.model, custom):
                 with self.subTest(model=type(model).__name__):
@@ -236,6 +238,85 @@ class NativeStreamingTests(unittest.TestCase):
                         actual = cached.push(windows[2:].flatten())
                         self.assertEqual([len(args[0]) for args, _ in encode.call_args_list], [3, 4])
                     self.assertEqual(actual, original.push(windows[2:].flatten()))
+
+    def test_incremental_decoder_consumes_each_token_once_and_keeps_session_histories_separate(self):
+        import torch
+        from qwen_audio_jev import JevStreamingSession
+
+        question = dict(task="score", question="Quality?", criteria=["poor", "okay", "good"],
+                        score_values=[1, 3, 5])
+
+        def new():
+            return JevStreamingSession(self.model, self.processor, **question, use_cache=True)
+
+        audio = torch.randn(3 * 2560 + 93)
+        first, second = new(), new()
+        decoder = self.model._decoder
+        with mock.patch.object(decoder, "forward", wraps=decoder.forward) as forward:
+            self.assertEqual(first.push(audio[:320]), [])
+            steps = first.push(audio[320:5120])
+            lengths = [call.kwargs["inputs_embeds"].shape[1] for call in forward.call_args_list]
+            self.assertEqual(lengths, [len(first.prefix) + 2, 1, 1])
+        other = second.push(-audio)
+        steps.extend(first.push(audio[5120:]))
+        steps.extend(first.finish(pad_final_chunk=True))
+        self.assertEqual(steps[-1]["end_sample"], len(audio))
+        self.assertEqual(steps[-1]["padded_samples"], 2560 - 93)
+        alone = new()
+        self.assertEqual(other, alone.push(-audio))
+        whole = new()
+        self.assertEqual(steps, whole.push(audio) + whole.finish(pad_final_chunk=True))
+        reference = JevStreamingSession(self.model, self.processor, **question)
+        expected = reference.push(audio) + reference.finish(pad_final_chunk=True)
+        for actual, matched in zip(steps, expected):
+            a = actual["response"]["answers"]["q1"]
+            b = matched["response"]["answers"]["q1"]
+            torch.testing.assert_close(torch.tensor(list(a["probabilities"].values())),
+                                       torch.tensor(list(b["probabilities"].values())), atol=1e-4, rtol=1e-4)
+            self.assertAlmostEqual(a["mapped_score"], b["mapped_score"], places=3)
+
+    def test_incremental_session_replays_under_new_precision(self):
+        import torch
+        from qwen_audio_jev import JevStreamingSession
+
+        question = dict(task="noul", question="Speech?")
+        with self.assertRaisesRegex(ValueError, "boolean"):
+            JevStreamingSession(self.model, self.processor, **question, use_cache=1)
+        initial = JevStreamingSession(self.model, self.processor, **question, use_cache=True)
+        fresh = JevStreamingSession(self.model, self.processor, **question, use_cache=True)
+        samples = torch.randn(3 * 2560)
+        initial.push(samples[:2560])
+        with torch.autocast("cpu", dtype=torch.bfloat16):
+            # Replay the actual FP32 feature received before autocast was enabled.
+            with mock.patch("qwen_audio_jev.hf.streaming_jev.chunk_features", return_value=initial.speech):
+                fresh.push(samples[:2560])
+            self.assertEqual(initial.push(samples[2560:]), fresh.push(samples[2560:]))
+
+    def test_incremental_session_recovers_after_a_partially_advanced_decoder(self):
+        import torch
+        from qwen_audio_jev import JevStreamingSession
+
+        question = dict(task="noul", question="Speech?", use_cache=True)
+        actual = JevStreamingSession(self.model, self.processor, **question)
+        expected = JevStreamingSession(self.model, self.processor, **question)
+        audio = torch.randn(4 * 2560)
+        self.assertEqual(actual.push(audio[:2750]), expected.push(audio[:2750]))
+        decoder = self.model._decoder
+        forward = decoder.forward
+        calls = []
+
+        def interrupt(**kwargs):
+            response = forward(**kwargs)
+            calls.append(response)
+            if len(calls) == 3:
+                raise RuntimeError("interrupted with decoder history partially updated")
+            return response
+
+        with mock.patch.object(decoder, "forward", side_effect=interrupt):
+            with self.assertRaisesRegex(RuntimeError, "interrupted"):
+                actual.push(-audio[2750:])
+        self.assertEqual(actual.push(audio[2750:]), expected.push(audio[2750:]))
+        self.assertEqual(actual.finish(), [])
 
     def test_file_padding_and_context_overflow_are_explicit(self):
         import torch

@@ -135,6 +135,27 @@ class JevForAudioDecision(PreTrainedModel):
         return [torch.cat([outputs[key] for key in sorted(outputs) if key[0] == index])
                 for index in range(len(speech))]
 
+    def _cached_stream_step(self, feature, prefix, marker, cache):
+        """Advance the Tiny decoder by one acoustic token and one decision token."""
+        if self.training or torch.is_grad_enabled():
+            raise RuntimeError("Jev inference requires eval() and disabled gradients")
+        embedding = self.get_input_embeddings()
+        device = embedding.weight.device
+        ids = prefix + [marker] if cache is None else [marker]
+        text = embedding(torch.tensor([ids], device=device))
+        audio = self.encode_audio([feature])[0].unsqueeze(0).to(text)
+        if audio.shape != text[:, -1:].shape:
+            raise ValueError("Each cached streaming window must produce one acoustic token")
+        if cache is None:
+            inputs = torch.cat((text[:, :-1], audio, text[:, -1:]), dim=1)
+            decoded = self._decoder(inputs_embeds=inputs, use_cache=True)
+        else:
+            # The pinned Qwen3.5 gated-delta layers consume existing recurrent
+            # state only for single-token continuations.
+            decoded = self._decoder(inputs_embeds=audio, past_key_values=cache, use_cache=True)
+            decoded = self._decoder(inputs_embeds=text, past_key_values=decoded.past_key_values, use_cache=True)
+        return self._head_output(decoded.last_hidden_state[:, -1]), decoded.past_key_values
+
     def forward(self, input_ids, speech, feature_beg, fake_token_len, decision_position=None,
                 attention_mask=None, position_ids=None, decision_positions=None, _stream_audio_groups=None, **kwargs):
         if self.training or torch.is_grad_enabled():
@@ -177,6 +198,9 @@ class JevForAudioDecision(PreTrainedModel):
         hidden = self._decoder(inputs_embeds=embeds, attention_mask=attention_mask,
                                position_ids=position_ids, use_cache=False).last_hidden_state
         state = hidden[:, positions] if decision_positions is not None else hidden[:, positions[0]]
+        return self._head_output(state)
+
+    def _head_output(self, state):
         heads = self.jev_decision_head
         return JevModelOutput(choice_logits=heads.choice(state), noul_logits=heads.noul(state).squeeze(-1),
                               score_logits=heads.score(state), decision_state=state)
