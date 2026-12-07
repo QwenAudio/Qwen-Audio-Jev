@@ -11,8 +11,9 @@ Run these commands from the SDK checkout with FFmpeg on your path. Install this 
 
 ```bash
 python -m pip install -e '.[hf]'
-export JEV_CHECKPOINT="$(hf download FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny \
-  --revision 63057b786f90c0faf5a98ffaa285e05c9bb76a5d)"
+export JEV_CHECKPOINT="$(python -c 'from huggingface_hub import snapshot_download
+print(snapshot_download("FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny",
+                       revision="63057b786f90c0faf5a98ffaa285e05c9bb76a5d"))')"
 
 hf download FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-Speech-Commands \
   adapters/choice.safetensors --revision 7b7285991854b070ac6561db5921958d94612a91 \
