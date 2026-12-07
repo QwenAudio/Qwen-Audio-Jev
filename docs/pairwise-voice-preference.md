@@ -37,6 +37,21 @@ The default question is “Which recording has the more natural-sounding speakin
 
 Averaging all four orders gives each configuration equal weight. To measure whether this improves a TTS ranking, compare it with independent listener preferences on held-out pairs. [Community report](https://github.com/QwenAudio/Qwen-Audio-Jev/issues/72)
 
+## Compare with listener votes on Taiwan Mandarin TTS
+
+The zh-TW TTS Arena collected 74 ballots on 71 same-text pairs from 25 sentences. Listeners chose the recording they found more natural, pleasant to hear and correctly pronounced, or selected “平手 / 分不出” (tie / cannot distinguish) on eight ballots. Each endpoint combines a synthesis system and an input condition. The dataset keeps the original WAVs and counts votes for the same physical recording even when the Arena presented it second. [Listen to the pairs and inspect the votes](https://huggingface.co/datasets/FunAudioLLM/Jev-TTS-Listener-Preference-zh-TW) · [Original Arena ballots](https://huggingface.co/datasets/JacobLinCool/zh-tw-tts-arena-votes/tree/bf3c55d532ba402b78fd6836916d04ed8e3b5291)
+
+From the repository root, the following commands rebuild the inputs, run Tiny on CPU with the study question, and compare the four-order predictions with the individual ballots. For the original full checkpoint, set `JEV_CHECKPOINT` to its local directory and change `--gpus 0` to `--gpus 1`. The agreement denominator is the 66 ballots that chose a recording. Listener ties are reported separately, and 68 pairs received just one ballot.
+
+```sh
+hf download FunAudioLLM/Jev-TTS-Listener-Preference-zh-TW \
+  evaluation/prepare.py evaluation/score_votes.py --repo-type dataset --local-dir arena-study
+python arena-study/evaluation/prepare.py --output arena-study/inputs
+python examples/pairwise_voice_preference.py --checkpoint "$JEV_CHECKPOINT" --gpus 0 \
+  --pairs arena-study/inputs/pairs.jsonl --question '哪一段語音比較自然、好聽、發音正確？' > arena-study/tiny.json
+python arena-study/evaluation/score_votes.py arena-study/inputs/gold.csv arena-study/tiny.json
+```
+
 ## English and French TTS example
 
 We ran the original full Jev checkpoint in BF16 on one NVIDIA L20Z and Tiny in FP32 on an Apple M4 CPU. Both checkpoints received exactly the same 32 WAVs and English question. Each language contributed eight sentences rendered by the same two voices, making 16 pairs and 64 decisions per checkpoint. Each count below has 16 trials or matched comparisons in its denominator. [Full checkpoint](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev/tree/92bd91d082284235276c410ce4f2199d6a7198be) · [Tiny checkpoint](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny/tree/63057b786f90c0faf5a98ffaa285e05c9bb76a5d)
