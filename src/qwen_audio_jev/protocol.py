@@ -20,9 +20,16 @@ def compact(value):
 def criteria_for(task, value):
     if task == "choice":
         if isinstance(value, list):
-            if not all(isinstance(x, str) for x in value) or len(set(value)) != len(value):
-                raise ValueError("Choice options must be distinct strings")
-            value = {x: x for x in value}
+            if all(isinstance(option, str) for option in value):
+                pairs = [(name, name) for name in value]
+            elif all(isinstance(option, dict) and option.keys() == {"name", "description"}
+                     and isinstance(option["name"], str) for option in value):
+                pairs = [(option["name"], option["description"]) for option in value]
+            else:
+                raise ValueError("Choice arrays must contain names or records with name and description")
+            value = dict(pairs)
+            if len(value) != len(pairs):
+                raise ValueError("Choice option names must be distinct")
         if not isinstance(value, dict) or not 2 <= len(value) <= 64:
             raise ValueError("Choice criteria must contain 2–64 options")
         if not all(isinstance(k, str) and k.strip() and

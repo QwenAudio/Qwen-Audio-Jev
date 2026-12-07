@@ -82,6 +82,30 @@ and can change the top answer. Keep both the order and the descriptions when
 replaying a request. The [ESC-50 example](benchmarks.md#esc-50-with-50-candidate-labels)
 includes the full inputs for two candidate orders. For two TTS recordings, the [pairwise voice preference example](pairwise-voice-preference.md) varies the audio and candidate orders independently and maps each probability back to the same recording.
 
+When an encoder sorts object keys (for example, Go's `encoding/json`), use
+an array of records in the SDK request to preserve each candidate's position
+and description. This form requires the [SDK source installation](dependencies.md)
+after v0.4.3. Save this request in `examples/` to replay the included recording.
+
+```json
+{
+  "task": "choice",
+  "question_id": "audio_content",
+  "question": "What type of sound is primarily heard in audio_0?",
+  "audio": ["audios/tasks/9b2fc975dcc5c77ddeb2bad6.wav"],
+  "criteria": [
+    {"name": "speech", "description": "Clear human speech"},
+    {"name": "music", "description": "Musical instrument or singing"},
+    {"name": "noise", "description": "Background or environmental noise"}
+  ]
+}
+```
+
+Use a distinct `name` and an explicit `description` (text or `null`) in
+every record. The SDK builds the model's named criteria object in array
+order. When calling a service that expects the native `questions` object
+directly, preserve the order of its named criteria in the serialized JSON.
+
 Illustrative response:
 
 ```json
