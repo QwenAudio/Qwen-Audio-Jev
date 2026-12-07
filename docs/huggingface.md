@@ -7,8 +7,8 @@ and the Choice, Noul, and Score decision heads. Qwen-Audio-3.1-Jev uses a mixtur
 `JevProcessor` prepares the audio and question, and the model returns logits
 for the three decision heads.
 
-To use the native Python API or CLI without cloning this repository, install the
-[SDK wheel with its Hugging Face dependencies](dependencies.md#install-from-a-wheel).
+To ask a custom question using Transformers directly, run the [Tiny CPU example](#ask-your-own-questions-with-the-transformers-decision-pipeline).
+For the native Python API or CLI, install the [SDK wheel with its Hugging Face dependencies](dependencies.md#install-from-a-wheel).
 
 ## Weight Downloads
 
@@ -96,6 +96,57 @@ tiny_result = tiny.infer(request, base_dir=path.parent)
 
 See [Inference Environments and Model Weights](environment.md) for BF16 weight sizes and
 [Input and Output](input-output.md) for request fields.
+
+## Ask your own questions with the Transformers decision pipeline
+
+The original Tiny checkpoint accepts Choice, Noul and Score questions in Transformers 5.26.0. In a fresh Python 3.12 environment, install the CPU dependencies below and put FFmpeg on your PATH. The native SDK uses a separate environment with Transformers 5.3.0.
+
+```bash
+python -m pip install "torch==2.10.0" "transformers==5.26.0"
+```
+
+The example fetches a five-second ESC-50 recording of sea waves by ikbenraar (CC BY). Transformers downloads and caches the pinned Tiny checkpoint on the first run. [Recording credit and license](https://github.com/karolpiczak/ESC-50/blob/33c8ce9eb2cf0b1c2f8bcf322eb349b6be34dbb6/LICENSE#L510)
+
+```python
+from urllib.request import urlopen
+
+import torch
+from transformers import pipeline
+
+url = (
+    "https://raw.githubusercontent.com/karolpiczak/ESC-50/"
+    "33c8ce9eb2cf0b1c2f8bcf322eb349b6be34dbb6/audio/5-200461-A-11.wav"
+)
+with urlopen(url) as source:
+    audio = source.read()
+
+decide = pipeline(
+    "decision",
+    model="FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny",
+    revision="7f2287fa927c0194cec8021a95de9d4489517683",
+    trust_remote_code=True,
+    device="cpu",
+    dtype=torch.float32,
+)
+answers = decide({
+    "state": {"audio": [{"id": "audio_0", "role": "input"}]},
+    "assets": {"audio_0": audio},
+    "questions": {
+        "source": {"type": "choice", "instructions": "Which sound is most prominent in audio_0?",
+                   "criteria": {"sea waves": "sea waves", "dog": "dog"}},
+        "speech": {"type": "noul", "instructions": "Does audio_0 contain speech?"},
+        "waves": {"type": "score", "instructions": "How prominent are the sea waves in audio_0?",
+                  "criteria": ["absent", "in the background", "in the foreground"]},
+    },
+})
+print(answers["source"]["probabilities"])
+print(answers["speech"]["noul"])
+print(answers["waves"]["score"])
+```
+
+On a float32 CPU run, Choice assigned **0.9981** to sea waves, Noul estimated **0.2156** for speech, and Score returned **1.3620** on the 0–2 scale. Score is the probability-weighted index of the levels in the order supplied. Each question uses its own forward pass.
+
+For your own recording, replace `audio` in `assets` with a local WAV path and edit the questions and criteria. The Tiny model card describes how to compare two recordings. The Base model card gives the corresponding GPU setup. [Tiny model card](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny#ask-choice-noul-and-score-questions-with-transformers) · [Base model card](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev#ask-choice-noul-and-score-questions-with-transformers)
 
 ## Classify environmental sounds with Transformers
 
