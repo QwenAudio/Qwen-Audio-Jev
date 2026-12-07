@@ -1,6 +1,6 @@
 # Qwen-Audio-Jev
 
-[English](README.md) | 简体中文 · [技术报告](docs/technical_report.pdf)
+[English](README.md) | 简体中文 | [日本語ガイド](docs/quickstart-ja.md) · [技术报告](docs/technical_report.pdf)
 
 给 Jev 一段录音、一个问题和一组可选答案。一次前向计算就能得到各选项的概率（Choice）、命题成立的概率（Noul），或有序量表上的评分（Score）。
 
