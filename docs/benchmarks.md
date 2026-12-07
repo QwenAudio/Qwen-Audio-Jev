@@ -29,17 +29,29 @@ in the dedicated 12-class Speech Commands v2 test archive, see the
 
 ### ESC-50 with 50 candidate labels
 
-With the original Tiny checkpoint, each of the 2,000 recordings was classified
-twice using the same English question and the same 50 sound labels. Order A
-shuffled the labels deterministically for each file. Order B moved its first 25
-labels to the end. The top prediction stayed the same on **117/2,000
-recordings (5.9%)**. Top-1 accuracy was 426/2,000 (21.3%)
-in order A and 484/2,000 (24.2%) in order B.
+Both original checkpoints answered “Which sound is most prominent in audio_0?”
+twice for every ESC-50 clip. Order A shuffled the 50 labels deterministically
+for each filename. Order B moved its first 25 labels to the end. Each clip,
+question and label set was identical across checkpoints. Every Choice label was
+also used as its own description.
 
-The evaluation used all five original folds with 40 recordings per class and
-no task-specific fitting. Pretraining overlap is unknown. The downloadable
-manifests run with the [standard benchmark runner](../benchmark/README.md).
-[Per-recording results, candidate orders and source credits](https://huggingface.co/datasets/FunAudioLLM/Jev-Tiny-ESC50-Option-Order)
+| Measure | Qwen-Audio-3.1-Jev | Qwen-Audio-3.1-Jev-Tiny |
+| --- | ---: | ---: |
+| Accuracy, order A | 1,028/2,000 (51.40%) | 426/2,000 (21.30%) |
+| Accuracy, order B | 1,023/2,000 (51.15%) | 484/2,000 (24.20%) |
+| Same top label in A and B | 406/2,000 (20.30%) | 117/2,000 (5.85%) |
+| Accuracy, two-pass probability mean | 1,551/2,000 (77.55%) | 747/2,000 (37.35%) |
+
+The two-pass mean averages the probabilities for each **sound label** across
+orders. It requires two forward passes per clip. The evaluation covers all
+2,000 clips and five original folds, with 40 clips per class. Neither checkpoint
+was fitted on ESC-50 for this run. Original pretraining overlap is unknown.
+
+[Per-clip answers, all 400,000 probabilities, source audio and runnable manifests](https://huggingface.co/datasets/FunAudioLLM/Jev-ESC50-Base-Tiny-Option-Order/tree/6f34b4edddb812b51be473aaf5985e47cc1b993d) ·
+[Standard benchmark runner](../benchmark/README.md) ·
+[Try order A](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=esc50-order-a) ·
+[Try order B on the same recording](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=esc50-order-b) ·
+[Earlier Tiny evaluation](https://huggingface.co/datasets/FunAudioLLM/Jev-Tiny-ESC50-Option-Order)
 
 ## Noul
 

@@ -74,9 +74,13 @@ existing trained token; inference never adds a random embedding. See
 
 ## Choice
 
-`criteria` is an object with 2–64 distinct candidates. Values can be descriptions
-or `null`. A list of distinct strings is also accepted. Inference preserves
-the supplied candidate order.
+`criteria` accepts 2–64 distinct candidates in presentation order. For a list
+such as `["dog", "rain"]`, the SDK uses each name as its own description,
+producing `{"dog": "dog", "rain": "rain"}`. To omit the descriptions, pass
+`{"dog": null, "rain": null}`. The descriptions are part of the model prompt
+and can change the top answer. Keep both the order and the descriptions when
+replaying a request. The [ESC-50 example](benchmarks.md#esc-50-with-50-candidate-labels)
+includes the full inputs for two candidate orders.
 
 Illustrative response:
 
