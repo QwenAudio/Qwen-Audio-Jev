@@ -19,7 +19,9 @@ Both trainers accept the labelled JSONL format below and use Jev's processor, de
 | Entry point | Data and checkpoints |
 | --- | --- |
 | [Jev's single-GPU trainer](train.py) | Pass the training manifest with `--data`. The run writes a complete HF model directory and `TRAINING_COMPLETE.json` when training finishes. |
-| [FunASR recipe](https://github.com/modelscope/FunASR/blob/1ef6fd11ac06775a08a496c486dc33de42716ad5/examples/qwen_audio_jev/finetune/README.md) · [中文版](https://github.com/modelscope/FunASR/blob/1ef6fd11ac06775a08a496c486dc33de42716ad5/examples/qwen_audio_jev/finetune/README_zh.md) | Pass separate `--train` and `--validation` manifests. FunASR saves and validates each epoch, can resume from the last completed epoch and can export the best checkpoint as an HF directory or a single trained head. |
+| [FunASR recipe](https://github.com/modelscope/FunASR/blob/68b9971ff952f1ea868a58009a4ad9ab480cfb8f/examples/qwen_audio_jev/finetune/README.md) · [中文版](https://github.com/modelscope/FunASR/blob/68b9971ff952f1ea868a58009a4ad9ab480cfb8f/examples/qwen_audio_jev/finetune/README_zh.md) | Pass separate `--train` and `--validation` manifests. FunASR saves and validates each epoch, can resume from the last completed epoch and can export the best checkpoint as an HF directory or a single trained head. |
+
+To fine-tune on a CPU, set `export JEV_TRAIN_DEVICE=cpu` in the FunASR walkthrough above. This selects `--device cpu --trainable heads` for Tiny and trains in float32. GPU training remains the default. The [Speech Commands CPU tutorial](https://huggingface.co/datasets/FunAudioLLM/Jev-Tiny-Speech-Commands-CPU-Tutorial) uses 48 training, 12 validation and 36 held-out recordings from separate speakers to fit a yes/no/other classifier.
 
 Score the original HF checkpoint and the trained HF directory against the same held-out test manifest. [Compare Tiny checkpoints on a CPU](../benchmark/README.md#compare-tiny-checkpoints-on-a-cpu) · [Jev benchmark](../benchmark/README.md) · [Using your own data with FunASR](https://github.com/modelscope/FunASR/blob/1ef6fd11ac06775a08a496c486dc33de42716ad5/examples/qwen_audio_jev/finetune/task-guide.md)
 
