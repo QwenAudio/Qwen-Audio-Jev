@@ -52,11 +52,11 @@ word coverage. Both manifests carry the provenance for each recording.
 Use Linux, FFmpeg, matching CUDA builds of PyTorch and TorchAudio, and one GPU
 with native BF16 support. Keep the variables from the previous block in the
 same shell. Clone FunASR into a new directory under `WORK` and install the
-training dependencies. [FunASR setup](https://github.com/modelscope/FunASR/blob/ff240b7fc524417e867f77a5a29b816e724583d1/examples/qwen_audio_jev/finetune/README.md)
+training dependencies. [FunASR setup](https://github.com/modelscope/FunASR/blob/02926a2e583ceecc75a049c6f75085b64be87da9/examples/qwen_audio_jev/finetune/README.md)
 
 ```bash
 git clone https://github.com/modelscope/FunASR.git "$WORK/FunASR"
-git -C "$WORK/FunASR" checkout --detach ff240b7fc524417e867f77a5a29b816e724583d1
+git -C "$WORK/FunASR" checkout --detach 02926a2e583ceecc75a049c6f75085b64be87da9
 export RECIPE="$WORK/FunASR/examples/qwen_audio_jev/finetune"
 python -m pip install -e "$WORK/FunASR[train]" -r "$JEV_SOURCE/requirements/hf.txt" openai-whisper
 hf download FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny \
@@ -68,25 +68,30 @@ inputs=(--jev-source "$JEV_SOURCE" --checkpoint "$WORK/original" --seq-length 20
 python "$RECIPE/train.py" "${inputs[@]}" --check-inputs
 python "$RECIPE/train.py" "${inputs[@]}" --output "$WORK/train" \
   --trainable heads --epochs 3 --learning-rate 0.0001 --seed 42
-python "$RECIPE/export.py" --run "$WORK/train" --weights model.pt.best --output "$WORK/export"
+python "$RECIPE/export.py" --run "$WORK/train" --weights model.pt.best --jev-source "$JEV_SOURCE" \
+  --decision-head --output "$WORK/choice-head"
 ```
 
 FunASR trains only the active Choice head and saves the checkpoint with the
 lowest validation loss as `model.pt.best`. Training uses an effective batch
 size of one. To continue an interrupted run, repeat the training command with
 `--resume`, keeping the same input files, settings and output directory.
-The export is a complete Jev checkpoint that can run through the standard SDK.
+The export writes `decision-head.json` and `choice.safetensors`. SDK 0.3.0 or later can run this head on the original Tiny checkpoint. The full HF export is also available. [Choose an export and run one recording](README.md#export-your-funasr-checkpoint)
 
 ## Compare both checkpoints
 
 ```bash
-for checkpoint in original export; do
+for version in original tuned; do
+  head=()
+  if [ "$version" = tuned ]; then
+    head=(--decision-head "$WORK/choice-head/decision-head.json")
+  fi
   python benchmark/run.py --data "$WORK/test/test.jsonl" \
-    --checkpoint "$WORK/$checkpoint" --gpus 1 --seq-length 2048 \
-    --output "$WORK/results/$checkpoint.jsonl"
+    --checkpoint "$WORK/original" "${head[@]}" --gpus 1 --seq-length 2048 \
+    --output "$WORK/results/$version.jsonl"
   python benchmark/evaluate.py --data "$WORK/test/test.jsonl" \
-    --predictions "$WORK/results/$checkpoint.jsonl" \
-    --output "$WORK/results/$checkpoint-metrics.json"
+    --predictions "$WORK/results/$version.jsonl" \
+    --output "$WORK/results/$version-metrics.json"
 done
 ```
 
