@@ -114,6 +114,8 @@ causal prefix at each step. Context overflow raises an error without silently cr
 Start a new session at an application-defined boundary. Do not mix recordings
 or questions in one session.
 
+The [paced packet benchmark](../benchmark/streaming_vad/latency/README.md) measures the time from each 160 ms audio boundary to the probability reaching the caller. It includes a four-thread M4 CPU, an L20Z GPU, and fresh processes with different amounts of warm-up.
+
 ## Receive waveform chunks with native vLLM
 
 Install the [FunASR vLLM environment](vllm.md#installation). Create a native Tiny engine,
