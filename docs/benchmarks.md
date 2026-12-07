@@ -53,6 +53,8 @@ was fitted on ESC-50 for this run. Original pretraining overlap is unknown.
 [Try order B on the same recording](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=esc50-order-b) ·
 [Earlier Tiny evaluation](https://huggingface.co/datasets/FunAudioLLM/Jev-Tiny-ESC50-Option-Order)
 
+For a spoken-word example, [reverse the two French variety candidates](../benchmark/language/french-pronunciation-order/README.md) on eight human recordings of the same two words.
+
 ## Noul
 
 Accuracy, ROC AUC, and EER are percentages. Brier scores use probabilities

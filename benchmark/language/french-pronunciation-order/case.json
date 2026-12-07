@@ -1,0 +1,124 @@
+{
+  "question_id": "french_variety",
+  "question": "Which variety of spoken French do you hear in audio_0?",
+  "criteria": {
+    "fr_CA": "French as spoken in Québec, Canada.",
+    "fr_FR": "French as spoken in metropolitan France."
+  },
+  "orders": [
+    [
+      "fr_CA",
+      "fr_FR"
+    ],
+    [
+      "fr_FR",
+      "fr_CA"
+    ]
+  ],
+  "recordings": [
+    {
+      "word": "pâte",
+      "reference": "fr_FR",
+      "location": "France (Paris)",
+      "entry": "https://fr.wiktionary.org/w/index.php?oldid=39887655",
+      "speaker_and_recorder": "GrandCelinien",
+      "source": "https://commons.wikimedia.org/w/index.php?oldid=760824430",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/e/ec/LL-Q150_%28fra%29-GrandCelinien-p%C3%A2te.wav",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "bytes": 92972,
+      "sha256": "1a4ae0f101a6dbba0a9d02e2de0d166237a4c377aa5b5bcbf19e03620c3edbf8"
+    },
+    {
+      "word": "arbre",
+      "reference": "fr_CA",
+      "location": "Canada (Sainte-Marie)",
+      "entry": "https://fr.wiktionary.org/w/index.php?oldid=40066320",
+      "speaker_and_recorder": "Webfil",
+      "source": "https://commons.wikimedia.org/w/index.php?oldid=1004998475",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/c/c2/LL-Q150_%28fra%29-Webfil-arbre.wav",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "bytes": 109356,
+      "sha256": "284996a09a3d8d378a48c2b830036215260d7e22789dd2aa5768b71a5a1636a7"
+    },
+    {
+      "word": "pâte",
+      "reference": "fr_FR",
+      "location": "Normandie (France)",
+      "entry": "https://fr.wiktionary.org/w/index.php?oldid=39887655",
+      "speaker_and_recorder": "Roptat",
+      "source": "https://commons.wikimedia.org/w/index.php?oldid=760825857",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/0/01/LL-Q150_%28fra%29-Roptat-p%C3%A2te.wav",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "bytes": 91412,
+      "sha256": "4b318fedd5d95747d50a2bf0106f0528576dc7cb846d70c71f312378dd38d5e7"
+    },
+    {
+      "word": "arbre",
+      "reference": "fr_CA",
+      "location": "Canada (Laurentides)",
+      "entry": "https://fr.wiktionary.org/w/index.php?oldid=40066320",
+      "speaker_and_recorder": "Benoit Rochon",
+      "source": "https://commons.wikimedia.org/w/index.php?oldid=751424927",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/d/d2/LL-Q150_%28fra%29-Benoit_Rochon-arbre.wav",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "bytes": 92972,
+      "sha256": "ab52596e12b7ff2a82f2cceea0f5d5377c709694891c1431ae0dc5cdf5658daf"
+    },
+    {
+      "word": "pâte",
+      "reference": "fr_CA",
+      "location": "Canada (Shawinigan)",
+      "entry": "https://fr.wiktionary.org/w/index.php?oldid=39887655",
+      "speaker_and_recorder": "DenisdeShawi",
+      "source": "https://commons.wikimedia.org/w/index.php?oldid=1109668908",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/c/c3/LL-Q150_%28fra%29-DenisdeShawi-p%C3%A2te.wav",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "bytes": 91412,
+      "sha256": "b6d70d84f2c50157f4364a54ac27934310ef86a2bb17c8029d260e94fe0617d7"
+    },
+    {
+      "word": "pâte",
+      "reference": "fr_CA",
+      "location": "Canada (Chicoutimi)",
+      "entry": "https://fr.wiktionary.org/w/index.php?oldid=39887655",
+      "speaker_and_recorder": "Simon Villeneuve",
+      "source": "https://commons.wikimedia.org/w/index.php?oldid=1251241479",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/a/af/LL-Q150_%28fra%29-Simon_Villeneuve-p%C3%A2te.wav",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "bytes": 109356,
+      "sha256": "b94732b2e7f242c57fbea77492c7932c0ee9cb228144773c3901905027c1c6b4"
+    },
+    {
+      "word": "arbre",
+      "reference": "fr_FR",
+      "location": "France (Vosges)",
+      "entry": "https://fr.wiktionary.org/w/index.php?oldid=40066320",
+      "speaker_and_recorder": "LoquaxFR",
+      "source": "https://commons.wikimedia.org/w/index.php?oldid=1287458971",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/8/88/LL-Q150_%28fra%29-LoquaxFR-arbre.wav",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "bytes": 74796,
+      "sha256": "df8dcccdeb38328d1e44aeb4e0a442514e597015febbfd39d55eed4f27373fb4"
+    },
+    {
+      "word": "arbre",
+      "reference": "fr_FR",
+      "location": "France (Lyon)",
+      "entry": "https://fr.wiktionary.org/w/index.php?oldid=40066320",
+      "speaker_and_recorder": "WikiLucas00",
+      "source": "https://commons.wikimedia.org/w/index.php?oldid=751425567",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/e/e4/LL-Q150_%28fra%29-WikiLucas00-arbre.wav",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "bytes": 101164,
+      "sha256": "f7fbef630ffe6a387fefacc870d22677ef13c5eba58761b27ba9434105654a9e"
+    }
+  ]
+}
