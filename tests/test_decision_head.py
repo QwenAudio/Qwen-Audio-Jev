@@ -51,6 +51,49 @@ class DecisionHeadTests(unittest.TestCase):
             layer.load_state_dict(result)
             self.assertEqual(layer(torch.ones(3)).item(), 3)
 
+    def test_snapshot_symlinks_and_standalone_descriptor_alias(self):
+        snapshot = self.root / "snapshots" / "revision"
+        blobs = self.root / "blobs"
+        snapshot.mkdir(parents=True)
+        blobs.mkdir()
+        descriptor_blob = blobs / digest(self.desc)
+        weight_blob = blobs / digest(self.raw)
+        self.desc.rename(descriptor_blob)
+        self.raw.rename(weight_blob)
+        alias = snapshot / self.desc.name
+        weight_alias = snapshot / self.raw.name
+        try:
+            alias.symlink_to(Path("../../blobs") / descriptor_blob.name)
+            weight_alias.symlink_to(Path("../../blobs") / weight_blob.name)
+        except OSError as error:
+            self.skipTest(f"Directory does not support symlinks: {error}")
+
+        def load():
+            return verified_tensors(self.base, read_descriptor(alias))
+
+        self.assertTrue(torch.equal(load()["weight"], self.source["weight"]))
+
+        project = self.root / "project"
+        project.mkdir()
+        outside_alias = project / "my-head.json"
+        outside_alias.symlink_to(Path("../snapshots/revision") / self.desc.name)
+        nested = verified_tensors(self.base, read_descriptor(outside_alias))
+        self.assertTrue(torch.equal(nested["weight"], self.source["weight"]))
+
+        # Some local setups link only the descriptor, next to the original weights.
+        weight_alias.unlink()
+        weight_blob.rename(blobs / self.raw.name)
+        self.assertTrue(torch.equal(load()["bias"], self.source["bias"]))
+
+        # A local sibling is authoritative. A corrupt or dangling link must fail.
+        weight_alias.write_bytes(b"corrupt weights")
+        with self.assertRaisesRegex(ValueError, "SHA-256"):
+            load()
+        weight_alias.unlink()
+        weight_alias.symlink_to(blobs / "missing")
+        with self.assertRaises(FileNotFoundError):
+            load()
+
     def test_loader_replaces_only_named_head_and_accepts_an_index(self):
         from qwen_audio_jev.hf.inference import load_inference_model
         from qwen_audio_jev.hf.modeling_jev import JevForAudioDecision

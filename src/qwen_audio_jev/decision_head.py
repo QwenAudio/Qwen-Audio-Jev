@@ -8,7 +8,7 @@ import re
 
 def read_descriptor(path):
     """Resolve a portable JSON descriptor without importing the inference runtime."""
-    path = Path(path).expanduser().resolve()
+    path = Path(path).expanduser().absolute()
     spec = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(spec, dict) or set(spec) != {"task", "weights", "sha256", "base_receipt_sha256"}:
         raise ValueError("Expected task, weights, sha256 and base_receipt_sha256 in decision head descriptor")
@@ -20,7 +20,18 @@ def read_descriptor(path):
     for key in ("sha256", "base_receipt_sha256"):
         if not isinstance(spec[key], str) or not re.fullmatch(r"[a-f0-9]{64}", spec[key]):
             raise ValueError("Invalid decision head SHA-256 for " + key)
-    spec["weights"] = str(path.parent / name)
+    weights = path.with_name(name)
+    # A project alias may point to a Hub snapshot that links both siblings
+    # to content-addressed blobs. Check each directory before following its link.
+    seen = set()
+    while path.is_symlink() and not (weights.exists() or weights.is_symlink()):
+        link = path.parent.resolve() / path.name
+        if link in seen or len(seen) >= 64:
+            raise ValueError("Decision head descriptor symlink chain is cyclic or too long")
+        seen.add(link)
+        path = path.parent / path.readlink()
+        weights = path.with_name(name)
+    spec["weights"] = str(weights)
     return spec
 
 
