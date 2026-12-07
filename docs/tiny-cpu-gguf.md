@@ -1,6 +1,6 @@
-# Run Jev-Tiny Q8 on an Apple Silicon CPU
+# Run Jev-Tiny Q8 on Linux x86-64 or Apple Silicon
 
-The community port by 0xShug0 runs Jev-Tiny from a single GGUF file. This walkthrough builds the C++ CLI and classifies a bundled instrument recording using the same question and 11 candidates as the Python example. It was tested on an Apple M4 with macOS 26.5.1 and four inference threads. [Community implementation](https://github.com/0xShug0/audio.cpp/tree/6f2aa494b0a129401d0b853b51b318d697c8e9b3) · [Community GGUF files](https://huggingface.co/audio-cpp/Audio-Decision/tree/main/qwen-audio-jev)
+The community port by 0xShug0 runs Jev-Tiny from a single GGUF file. This walkthrough builds the C++ CLI and classifies a bundled instrument recording using the same question and 11 candidates as the Python example. The classification example was tested with four inference threads on Linux x86-64 and an Apple M4 running macOS 26.5.1. [Community implementation](https://github.com/0xShug0/audio.cpp/tree/6f2aa494b0a129401d0b853b51b318d697c8e9b3) · [Community GGUF files](https://huggingface.co/audio-cpp/Audio-Decision/tree/main/qwen-audio-jev)
 
 ## Build the CPU runtime
 
@@ -62,7 +62,19 @@ jev_output=$("$jev_work/build/bin/audiocpp_cli" --task cls --family qwen_audio_j
 
 Success prints one JSON object with a candidate from the request and a probability between 0 and 1. A nonzero exit means there is no usable answer. Check the runtime diagnostic first; for a result-format error, inspect `"$jev_output"` and compare the runtime revision above before retrying.
 
-The measured result was `bass` with probability `0.999987` across the 11 candidates. The CLI's `custom_schema_output` line includes the full probability distribution. For other decision types and the 160 ms streaming interface, see the [audio.cpp model guide](https://github.com/0xShug0/audio.cpp/blob/6f2aa494b0a129401d0b853b51b318d697c8e9b3/docs/models/qwen_audio_jev.md).
+The M4 selected `bass` with probability `0.999987` across the 11 candidates. The CLI's `custom_schema_output` line includes the full probability distribution. For other decision types and the 160 ms streaming interface, see the [audio.cpp model guide](https://github.com/0xShug0/audio.cpp/blob/6f2aa494b0a129401d0b853b51b318d697c8e9b3/docs/models/qwen_audio_jev.md).
+
+### Linux timing and memory
+
+On an Intel Xeon Platinum 8558 running Ubuntu 24.04.2 (GCC 13.3, Release build), three fresh CLI processes each classified the same four-second NSynth WAV as `bass` with probability `0.999984`. All three used the CPU backend and four inference threads.
+
+| Run | Wall time, including model load | Peak RSS (KiB) |
+| --- | ---: | ---: |
+| 1 | 2.54 s | 1,511,892 |
+| 2 | 2.06 s | 1,511,904 |
+| 3 | 2.12 s | 1,512,396 |
+
+The largest process used **1.44 GiB** of resident memory. The container allowed 32 GiB. The weight checksum had already read the file, and the OS could reuse its page cache between runs. On Linux with GNU time installed, insert `/usr/bin/time -f 'wall=%e s peak_rss=%M KiB'` just before `"$jev_work/build/bin/audiocpp_cli"` inside the command substitution above. GNU time writes the measurements to stderr and leaves the classifier output on stdout.
 
 ## Stream speech activity from PCM on stdin
 
