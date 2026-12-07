@@ -1,10 +1,14 @@
 """Check the boundary between FFmpeg and the bundled Jev audio frontend."""
 import importlib.util
+import os
 from pathlib import Path
+import shutil
 import struct
 import subprocess
+import tempfile
 import unittest
 from unittest.mock import patch
+import wave
 
 
 DECODER = (Path(__file__).resolve().parents[1] / "third_party" / "runtime" /
@@ -22,8 +26,11 @@ class AudioDecodeTests(unittest.TestCase):
 
     def decode(self, status, pcm):
         result = subprocess.CompletedProcess(["ffmpeg"], status, stdout=pcm, stderr=b"")
-        with patch.object(self.decoder.subprocess, "run", return_value=result):
-            return self.decoder.load_audio("clip.wav", duration=-1)
+        with patch.object(shutil, "which", return_value="/local/bin/ffmpeg"), \
+             patch.object(self.decoder.subprocess, "run", return_value=result) as run:
+            samples = self.decoder.load_audio("clip.wav", duration=-1)
+        self.assertEqual(run.call_args.args[0][0], "/local/bin/ffmpeg")
+        return samples
 
     def test_nonzero_exit_discards_partial_audio(self):
         with self.assertRaisesRegex(ValueError, "FFmpeg.*7"):
@@ -39,3 +46,15 @@ class AudioDecodeTests(unittest.TestCase):
 
     def test_success_preserves_decoded_samples(self):
         self.assertEqual(self.decode(0, struct.pack("<ff", 0.25, -0.5)).tolist(), [0.25, -0.5])
+
+    @unittest.skipUnless(importlib.util.find_spec("imageio_ffmpeg"), "Optional HF audio dependencies")
+    def test_decode_without_ffmpeg_on_path(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "three samples.wav"
+            with wave.open(str(path), "wb") as audio:
+                audio.setparams((1, 2, 16000, 0, "NONE", ""))
+                audio.writeframes(struct.pack("<hhh", 8192, -16384, 0))
+            with patch.dict(os.environ, {"PATH": directory}):
+                os.environ.pop("IMAGEIO_FFMPEG_EXE", None)
+                samples = self.decoder.load_audio(str(path), duration=2 / 16000)
+        self.assertEqual(samples.tolist(), [0.25, -0.5])

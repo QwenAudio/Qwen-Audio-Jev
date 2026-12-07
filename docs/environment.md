@@ -15,18 +15,20 @@ The HF reference environment used x86_64 Linux and Python 3.12. Transformers
 
 ## Run Jev-Tiny on CPU
 
-Start in a Qwen-Audio-Jev checkout on Linux x86-64 with Python 3.10–3.12 and
-FFmpeg on your PATH. Use the same virtual environment for the CPU builds of
+Start in a Qwen-Audio-Jev checkout on Linux x86-64 with Python 3.10–3.12.
+Use the same virtual environment for the CPU builds of
 PyTorch and TorchAudio and the Jev SDK. The worker runs in float32. A
 five-second clip used about 6.4 GiB of process memory in a two-core Linux run.
 
 ```bash
-ffmpeg -version
 python -m venv .venv-cpu
 source .venv-cpu/bin/activate
 python -m pip install torch==2.10.0+cpu torchaudio==2.10.0+cpu --extra-index-url https://download.pytorch.org/whl/cpu
 python -m pip install '.[hf]'
 ```
+
+The native audio reader uses FFmpeg from your PATH when available. Otherwise
+it uses the executable supplied by the `imageio-ffmpeg` wheel.
 
 Stop and fix any setup error before continuing. Installing the SDK does not
 install model weights. If you already have a complete Tiny snapshot, replace

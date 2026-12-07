@@ -104,6 +104,8 @@ Qwen-Audio-Jev 由音频编码器、音频到语言的适配器、语言骨干�
 
 ### 2. 安装
 
+在 Python 应用中使用 Jev，可以[用 pip 安装 SDK 发行包](docs/dependencies.md#install-from-a-wheel)。要运行仓库自带的示例，请先克隆代码。
+
 ```bash
 git clone https://github.com/QwenAudio/Qwen-Audio-Jev.git
 cd Qwen-Audio-Jev
