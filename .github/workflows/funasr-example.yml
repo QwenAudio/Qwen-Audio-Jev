@@ -30,6 +30,8 @@ on:
       - 'examples/speech_commands_onnx.py'
       - 'examples/tasks/speech_command/demo.json'
       - 'tests/test_tiny_onnx_example.py'
+      - 'tests/test_onnx_head.py'
+      - 'docs/tiny-onnx.md'
       - 'tests/test_pairwise_voice_preference.py'
       - 'finetune/esc10.ipynb'
       - 'tests/test_esc10_notebook.py'
@@ -61,6 +63,13 @@ jobs:
           python3 -m unittest discover -s tests -p test_packet_example.py
           python3 -m unittest discover -s tests -p test_tiny_onnx_example.py
           python3 -m unittest discover -s tests -p test_pairwise_voice_preference.py
+      - name: Verify compact ONNX head layouts and integrity
+        env:
+          PYTHONPATH: src
+        run: |
+          python3 -m venv "$RUNNER_TEMP/onnx-head"
+          "$RUNNER_TEMP/onnx-head/bin/python" -m pip install numpy safetensors==0.8.0
+          "$RUNNER_TEMP/onnx-head/bin/python" -m unittest discover -s tests -p test_onnx_head.py
       - name: Validate the CPU tutorial's bundled language request (no weights)
         env:
           PYTHONPATH: src
