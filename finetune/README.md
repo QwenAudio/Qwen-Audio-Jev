@@ -19,13 +19,37 @@ Both trainers accept the labelled JSONL format below and use Jev's processor, de
 | Entry point | Data and checkpoints |
 | --- | --- |
 | [Jev's single-GPU trainer](train.py) | Pass the training manifest with `--data`. The run writes a complete HF model directory and `TRAINING_COMPLETE.json` when training finishes. |
-| [FunASR recipe](https://github.com/modelscope/FunASR/blob/02926a2e583ceecc75a049c6f75085b64be87da9/examples/qwen_audio_jev/finetune/README.md) · [中文版](https://github.com/modelscope/FunASR/blob/02926a2e583ceecc75a049c6f75085b64be87da9/examples/qwen_audio_jev/finetune/README_zh.md) | Pass separate `--train` and `--validation` manifests. FunASR saves and validates each epoch, can resume from the last completed epoch and can export the best checkpoint as an HF directory or a single trained head. |
+| [FunASR recipe](https://github.com/modelscope/FunASR/blob/1ef6fd11ac06775a08a496c486dc33de42716ad5/examples/qwen_audio_jev/finetune/README.md) · [中文版](https://github.com/modelscope/FunASR/blob/1ef6fd11ac06775a08a496c486dc33de42716ad5/examples/qwen_audio_jev/finetune/README_zh.md) | Pass separate `--train` and `--validation` manifests. FunASR saves and validates each epoch, can resume from the last completed epoch and can export the best checkpoint as an HF directory or a single trained head. |
 
-Score the original HF checkpoint and the trained HF directory against the same held-out test manifest. [Compare Tiny checkpoints on a CPU](../benchmark/README.md#compare-tiny-checkpoints-on-a-cpu) · [Jev benchmark](../benchmark/README.md) · [Using your own data with FunASR](https://github.com/modelscope/FunASR/blob/02926a2e583ceecc75a049c6f75085b64be87da9/examples/qwen_audio_jev/finetune/task-guide.md)
+Score the original HF checkpoint and the trained HF directory against the same held-out test manifest. [Compare Tiny checkpoints on a CPU](../benchmark/README.md#compare-tiny-checkpoints-on-a-cpu) · [Jev benchmark](../benchmark/README.md) · [Using your own data with FunASR](https://github.com/modelscope/FunASR/blob/1ef6fd11ac06775a08a496c486dc33de42716ad5/examples/qwen_audio_jev/finetune/task-guide.md)
+
+## Use Fun-ASR-Nano recordings for language identification
+
+If your recordings are already indexed in `wav.scp`, the FunASR recipe joins each audio path to a decision label by utterance ID. The Nano tutorial uses its original English and Chinese recordings. A one-epoch Tiny run trained on 20 clips and validated on 10. Both the original and fitted heads classified all 10 correctly. Some speakers occur in both splits. [Run the Nano tutorial](https://github.com/modelscope/FunASR/blob/1ef6fd11ac06775a08a496c486dc33de42716ad5/examples/qwen_audio_jev/finetune/README.md#use-existing-fun-asr-nano-recordings) · [中文教程](https://github.com/modelscope/FunASR/blob/1ef6fd11ac06775a08a496c486dc33de42716ad5/examples/qwen_audio_jev/finetune/README_zh.md#复用-fun-asr-nano-的录音索引)
+
+To classify a new recording on CPU, complete the tutorial and its lightweight export, then use the same `RECIPE`, `WORK`, `JEV_SOURCE` and `JEV_CHECKPOINT` paths. Install the SDK 0.3.0 or later with the HF runtime and put FFmpeg on your path. The command below adds one audio path to the training template. It preserves the question, its ID (`language`), candidate order and descriptions. The SDK expands a string list to labels with matching text descriptions, so keep the template’s explicit `null` values for this classifier. [Install the SDK](../docs/dependencies.md#install-from-a-wheel) · [Training request](https://github.com/modelscope/FunASR/blob/1ef6fd11ac06775a08a496c486dc33de42716ad5/examples/qwen_audio_jev/finetune/nano_language/request.json)
+
+```bash
+AUDIO="$JEV_SOURCE/examples/audios/noul-reference.wav"  # Or set this to your own recording.
+python - "$RECIPE/nano_language/request.json" "$AUDIO" "$WORK/new-language-request.json" <<'PYTHON'
+import json
+import sys
+from pathlib import Path
+
+template, audio, output = map(Path, sys.argv[1:])
+request = json.loads(template.read_text(encoding="utf-8"))
+request["audio"] = [str(audio.expanduser().resolve(strict=True))]
+output.write_text(json.dumps(request, ensure_ascii=False), encoding="utf-8")
+PYTHON
+qwen-audio-jev --gpus 0 --checkpoint "$JEV_CHECKPOINT" \
+  --decision-head "$WORK/compact/decision-head.json" --input "$WORK/new-language-request.json"
+```
+
+The bundled LibriSpeech clip comes from a different speaker and is outside both Nano splits. With the one-epoch head, the two-thread CPU run returned `English` at 0.99387 and `Chinese` at 0.00613 under `answers.language`. [Recording credits](../examples/AUDIO_ATTRIBUTION.md)
 
 ## Export your FunASR checkpoint
 
-Choose the output for the validation-selected `model.pt.best`. Set `RUN` to the completed training directory, `RECIPE` to `examples/qwen_audio_jev/finetune` in your FunASR checkout, and `JEV_SOURCE` to the Jev SDK source checkout. Both commands below are supported in FunASR commit `02926a2e583c`. [FunASR export guide](https://github.com/modelscope/FunASR/blob/02926a2e583ceecc75a049c6f75085b64be87da9/examples/qwen_audio_jev/finetune/README.md#export-one-lightweight-decision-head)
+Choose the output for the validation-selected `model.pt.best`. Set `RUN` to the completed training directory, `RECIPE` to `examples/qwen_audio_jev/finetune` in your FunASR checkout, and `JEV_SOURCE` to the Jev SDK source checkout. Both commands below are supported in FunASR commit `1ef6fd11ac06`. [FunASR export guide](https://github.com/modelscope/FunASR/blob/1ef6fd11ac06775a08a496c486dc33de42716ad5/examples/qwen_audio_jev/finetune/README.md#export-one-lightweight-decision-head)
 
 **A lightweight head** works for `--trainable heads` with a single active Choice, Noul or Score task and an original HF base with a verified export receipt. Run the export on the original training base. For inference, set `JEV_CHECKPOINT` to a local copy of that exact base. For Tiny on CPU, use SDK 0.3.0 or later and set `REQUEST` to a request JSON with the trained question, ID and criteria order. [Install the SDK](../docs/dependencies.md#install-from-a-wheel)
 
@@ -170,12 +194,12 @@ python finetune/train.py --data data/my-language/train.jsonl --validate-only
 
 ## Check the recordings before a FunASR run
 
-Use the [FunASR recipe environment](https://github.com/modelscope/FunASR/blob/02926a2e583ceecc75a049c6f75085b64be87da9/examples/qwen_audio_jev/finetune/README.md#install-training-dependencies-and-get-the-tiny-checkpoint) with its `JEV_SOURCE` and `JEV_CHECKPOINT` variables. From the Jev repository root, set `DATA` to the directory with your train and validation JSONL files. Set `FUNASR_SOURCE` to the FunASR clone used for setup. The commands create a separate worktree for the input check. If you already have this revision checked out, set `FUNASR_DIR` to it and run the Python command.
+Use the [FunASR recipe environment](https://github.com/modelscope/FunASR/blob/1ef6fd11ac06775a08a496c486dc33de42716ad5/examples/qwen_audio_jev/finetune/README.md#install-training-dependencies-and-get-the-tiny-checkpoint) with its `JEV_SOURCE` and `JEV_CHECKPOINT` variables. From the Jev repository root, set `DATA` to the directory with your train and validation JSONL files. Set `FUNASR_SOURCE` to the FunASR clone used for setup. The commands create a separate worktree for the input check. If you already have this revision checked out, set `FUNASR_DIR` to it and run the Python command.
 
 ```bash
 DATA="$PWD/data/my-language"
 FUNASR_DIR=$(mktemp -d)
-revision=02926a2e583ceecc75a049c6f75085b64be87da9
+revision=1ef6fd11ac06775a08a496c486dc33de42716ad5
 git -C "$FUNASR_SOURCE" fetch -q --depth 1 origin "$revision" &&
   git -C "$FUNASR_SOURCE" worktree add -q --detach "$FUNASR_DIR" "$revision"
 PYTHONPATH="$FUNASR_DIR" python "$FUNASR_DIR/examples/qwen_audio_jev/finetune/train.py" \
