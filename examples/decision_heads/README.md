@@ -7,6 +7,8 @@ The native HF backend can load a trained Choice, Noul or Score layer into memory
 | [Speech Commands](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-Speech-Commands/tree/7b7285991854b070ac6561db5921958d94612a91/adapters) | 131,344 bytes | Choice over ten words, silence and unknown |
 | [CREMA-D listener joy](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-CREMA-D-Listener-Joy/tree/2a140376dec6b3a372c85e71d5d3d84e062030c4) | 2,234 bytes | Noul estimate of the fraction of audio-only listeners selecting happy |
 
+With the installed SDK, [run either head on its public example without a checkout](installed.md).
+
 Run these commands from the SDK checkout with FFmpeg on your path. Install this checkout to get the native loader and CLI. If you already have the pinned base, set `JEV_CHECKPOINT` to its directory and skip the base download.
 
 ```bash
