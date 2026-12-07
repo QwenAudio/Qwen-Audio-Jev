@@ -84,8 +84,8 @@ includes the full inputs for two candidate orders. For two TTS recordings, the [
 
 When an encoder sorts object keys (for example, Go's `encoding/json`), use
 an array of records in the SDK request to preserve each candidate's position
-and description. This form requires the [SDK source installation](dependencies.md)
-after v0.4.3. Save this request in `examples/` to replay the included recording.
+and description. This form is available in [SDK 0.5.0](dependencies.md#install-from-a-wheel)
+and later. Save this request in `examples/` to replay the included recording.
 
 ```json
 {
