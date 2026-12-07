@@ -34,15 +34,17 @@ from imageio-ffmpeg 0.6.0 in the virtual environment.
 ## Install from a wheel
 
 Install matching PyTorch and TorchAudio builds and put FFmpeg on your PATH.
-To install the [published SDK wheel](https://github.com/QwenAudio/Qwen-Audio-Jev/releases/tag/sdk-v0.2.0) with the native Hugging Face runtime, run:
+To install the [published SDK wheel](https://github.com/QwenAudio/Qwen-Audio-Jev/releases/tag/sdk-v0.3.0) with the native Hugging Face runtime, run:
 
 ```bash
-python -m pip install "qwen-audio-jev[hf] @ https://github.com/QwenAudio/Qwen-Audio-Jev/releases/download/sdk-v0.2.0/qwen_audio_jev-0.2.0-py3-none-any.whl#sha256=fc58c9a13a81068a3b532a67a41ced9f2bae1ac5c3a2e53f6a2102de08142a21"
+python -m pip install "qwen-audio-jev[hf] @ https://github.com/QwenAudio/Qwen-Audio-Jev/releases/download/sdk-v0.3.0/qwen_audio_jev-0.3.0-py3-none-any.whl#sha256=873aef2401a6281f5622f5a471df9f45ed931f93c7f122c9e395a324b90b1643"
 ```
+
+Run the installed CLI on a public recording using the [Speech Commands Choice head](../examples/decision_heads/installed.md#speech-commands) or the [CREMA-D listener-joy Noul head](../examples/decision_heads/installed.md#crema-d-listener-joy). Both examples reuse one original Tiny checkpoint.
 
 To transfer the wheel offline, download it and `SHA256SUMS` from the release assets.
 To build your own wheel from a checkout, run `python -m pip wheel --no-deps . --wheel-dir dist`.
-Install a local copy with `python -m pip install './qwen_audio_jev-0.2.0-py3-none-any.whl[hf]'`.
+Install a local copy with `python -m pip install './qwen_audio_jev-0.3.0-py3-none-any.whl[hf]'`.
 With a complete Tiny checkpoint and a local WAV, run:
 
 ```bash
