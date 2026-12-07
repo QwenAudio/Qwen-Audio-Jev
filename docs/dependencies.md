@@ -15,7 +15,12 @@ source .venv/bin/activate
 For vendor images with existing pip dependency conflicts, pass
 `--allow-existing-conflicts`. The setup script preserves the installed PyTorch,
 TorchAudio, and Triton builds and rejects any new dependency conflicts.
-Model loading and worker startup happen when you run inference.
+If the selected binaries are installed in an active Python virtual environment,
+run the setup command from that environment and choose a new directory for
+`--venv`. The managed environment installs its own dependencies and reuses the
+selected binaries from their original locations. Keep that parent environment
+available. To install directly into the activated environment, use the
+manual commands below. Model loading and worker startup happen when you run inference.
 
 If your image includes Hugging Face `kernels`, the setup command resolves
 `kernels<0.15` inside the Jev environment. Transformers 5.3.0 can fail at

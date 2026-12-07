@@ -7,8 +7,8 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
-from types import SimpleNamespace
 import unittest
+import venv
 from unittest.mock import patch
 
 
@@ -112,6 +112,45 @@ class DependencyInstallTests(unittest.TestCase):
 
 
 class EnvironmentSetupTests(unittest.TestCase):
+    @unittest.skipUnless(sys.platform.startswith("linux"), "The managed setup targets Linux")
+    def test_nested_venv_inherits_selected_packages_after_activation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            parent = Path(directory) / "parent"
+            child = Path(directory) / "child"
+            venv.EnvBuilder(symlinks=True).create(parent)
+            caller = str(parent / "bin/python")
+            site_dir = subprocess.check_output(
+                [caller, "-c", "import sysconfig; print(sysconfig.get_path('purelib'))"], text=True
+            ).strip()
+            marker = Path(site_dir) / "jev_parent_venv_probe.py"
+            marker.write_text("SELECTED = 42\n")
+            create = ["-c", "import sys,setup_hf; setup_hf.prepare_venv(sys.argv[1])", str(child)]
+            subprocess.run([caller, *create], cwd=SCRIPTS, check=True)
+            child_python = str(child / "bin/python")
+            for interpreter in (caller, child_python):
+                subprocess.run([interpreter, *create], cwd=SCRIPTS, check=True)
+            source = subprocess.check_output(
+                [child_python, "-I", "-c", "import jev_parent_venv_probe as m; print(m.__file__)"],
+                text=True,
+            ).strip()
+            self.assertEqual(Path(source), marker)
+
+    def test_rejects_different_binary_origin_before_pip(self):
+        identity = {"torch": ["2.10", "/parent/site/torch/__init__.py"]}
+        other = {"torch": ["2.10", "/system/site/torch/__init__.py"]}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with patch.object(SETUP, "protected_stack", return_value=identity), \
+                    patch.object(SETUP, "read_child_stack", return_value=other), \
+                    patch.object(SETUP.platform, "system", return_value="Linux"), \
+                    patch.object(SETUP.sys, "version_info", (3, 12)), \
+                    patch.object(SETUP, "prepare_venv", return_value=(root, root / "bin/python")), \
+                    patch.object(SETUP.subprocess, "run") as run:
+                with self.assertRaisesRegex(ValueError, "different.*torch"):
+                    SETUP.main(["--venv", str(root)])
+                run.assert_not_called()
+            self.assertFalse((root / "jev-hf-setup-result.json").exists())
+
     def test_existing_unowned_directory_is_not_modified(self):
         with tempfile.TemporaryDirectory() as directory:
             existing = Path(directory) / 'valuable.txt'
@@ -159,8 +198,9 @@ class EnvironmentSetupTests(unittest.TestCase):
     def test_frontend_only_setup_never_reports_gpu_ready(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            dependencies = SimpleNamespace(torch_constraints=lambda: {'torch': 'fixture', 'torchaudio': 'fixture'})
-            with patch.dict(sys.modules, {'install_dependencies': dependencies}), \
+            selected = {name: ['fixture', '/' + name] for name in ('torch', 'torchaudio')}
+            with patch.object(SETUP, 'protected_stack', return_value=selected), \
+                    patch.object(SETUP, 'read_child_stack', return_value=selected), \
                     patch.object(SETUP.sys, 'version_info', (3, 12, 3)), \
                     patch.object(SETUP.platform, 'system', return_value='Linux'), \
                     patch.object(SETUP, 'prepare_venv', return_value=(root, root / 'bin/python')), \
