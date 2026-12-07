@@ -20,7 +20,7 @@ recorded correct Jev-Tiny example for each of eight dialects, with audio,
 copy-ready calls and the original 16-candidate probabilities. These selected
 examples demonstrate calling conventions rather than full-test performance.
 
-For a paired TTS evaluation, [measure recording and candidate order effects](../docs/pairwise-voice-preference.md) on your own voices or regenerate the 16 English and French example pairs.
+For a paired TTS evaluation, [measure recording and candidate order effects](../docs/pairwise-voice-preference.md) on your own voices, regenerate the 16 English and French example pairs, or [compare with listener votes on Taiwan Mandarin TTS](../docs/pairwise-voice-preference.md#compare-with-listener-votes-on-taiwan-mandarin-tts).
 
 ## Start with language identification
 
