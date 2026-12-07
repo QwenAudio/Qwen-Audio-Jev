@@ -50,15 +50,21 @@ def score_pair(pair_id, trials, responses):
 
 def summarize(pairs):
     """Count strict winner reversals; report comparisons containing a tie separately."""
+    order_keys = {("audio_0", "audio_1"): "01", ("audio_1", "audio_0"): "10"}
+    by_order = {key: {"trials": 0, "second_slot_wins": 0, "slot_ties": 0}
+                for key in order_keys.values()}
     result = {"pairs": len(pairs), "trials": 4 * len(pairs), "second_slot_wins": 0, "slot_ties": 0,
+              "second_slot_by_criteria_order": by_order,
               "comparisons_per_factor": 2 * len(pairs), "audio_swap_flips": 0, "audio_swap_tied": 0,
               "criteria_swap_flips": 0, "criteria_swap_tied": 0}
     for pair in pairs:
         rows = pair["trials"]
         for row in rows:
             p = row["probabilities"]
-            result["second_slot_wins"] += int(p["audio_1"] > p["audio_0"])
-            result["slot_ties"] += int(p["audio_1"] == p["audio_0"])
+            cell = by_order[order_keys[tuple(row["criteria_order"])]]
+            cell["trials"] += 1
+            cell["second_slot_wins"] += int(p["audio_1"] > p["audio_0"])
+            cell["slot_ties"] += int(p["audio_1"] == p["audio_0"])
         for factor, indices in (("audio", ((0, 2), (1, 3))), ("criteria", ((0, 1), (2, 3)))):
             for left, right in indices:
                 a, b = rows[left]["winner"], rows[right]["winner"]
@@ -66,6 +72,8 @@ def summarize(pairs):
                     result[factor + "_swap_tied"] += 1
                 elif a != b:
                     result[factor + "_swap_flips"] += 1
+    for field in ("second_slot_wins", "slot_ties"):
+        result[field] = sum(cell[field] for cell in by_order.values())
     return result
 
 

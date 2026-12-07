@@ -32,10 +32,24 @@ The default question is “Which recording has the more natural-sounding speakin
 ## Read the results
 
 - `summary.second_slot_wins` counts trials where the second recording has strictly higher probability. Divide by `summary.trials` for the second-slot selection rate. The raw `choice` field can name a candidate on an exact tie. The audit counts equal probabilities separately.
+- To see whether **candidate order** changes that rate, use `summary.second_slot_by_criteria_order`. In cell `01` the prompt lists `audio_0` first; in `10` it lists `audio_1` first. Each cell includes **both recording orders**. Divide its `second_slot_wins` by its own `trials`; exact ties are included in that denominator and reported in `slot_ties`. For example, the French full-checkpoint rows below give 6/16 and 16/16. The pooled 22/32 hides the difference.
 - `audio_swap_flips` counts changes of **physical winner** when the recordings swap and candidate order stays fixed. `criteria_swap_flips` does the same when only candidate order changes. Each factor has two matched comparisons per pair. Comparisons containing an exact tie are counted separately in `audio_swap_tied` and `criteria_swap_tied`.
 - Each pair includes the four raw probability vectors and `mean_p_a`, the average probability assigned to recording A after mapping each trial back to the underlying file. `unanimous` marks a strict four-way agreement. To examine uncertain preferences, retain the four probabilities and send disagreements for listening.
 
 Averaging all four orders gives each configuration equal weight. To measure whether this improves a TTS ranking, compare it with independent listener preferences on held-out pairs. [Community report](https://github.com/QwenAudio/Qwen-Audio-Jev/issues/72)
+
+Already have a `preferences.json` from an older run of this example? Recompute the breakdown from its saved trials using the current checkout. From the repository root, this prints only the two cells; it does not load a checkpoint or rerun inference.
+
+```sh
+PYTHONPATH=src python - <<'PY'
+import json
+from pathlib import Path
+from examples.pairwise_voice_preference import summarize
+
+pairs = json.loads(Path("preferences.json").read_text(encoding="utf-8"))["pairs"]
+print(json.dumps(summarize(pairs)["second_slot_by_criteria_order"], indent=2))
+PY
+```
 
 ## Compare with listener votes on Taiwan Mandarin TTS
 

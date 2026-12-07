@@ -56,6 +56,15 @@ class PairwiseVoicePreferenceTest(unittest.TestCase):
         self.assertEqual((totals["audio_swap_flips"], totals["criteria_swap_flips"]), (0, 2))
         self.assertEqual(totals["second_slot_wins"], 2)
 
+    def test_second_slot_by_criteria_order_counts_slots_not_physical_voices(self):
+        row = self.scores([(.75, .25), (.25, .75), (.5, .5), (.125, .875)])
+        totals = summarize([row])
+        self.assertEqual((totals["trials"], totals["second_slot_wins"], totals["slot_ties"]), (4, 2, 1))
+        self.assertEqual(totals["second_slot_by_criteria_order"], {
+            "01": {"trials": 2, "second_slot_wins": 0, "slot_ties": 1},
+            "10": {"trials": 2, "second_slot_wins": 2, "slot_ties": 0},
+        })
+
     def test_manifest_resolves_paths_and_rejects_duplicate_ids(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
