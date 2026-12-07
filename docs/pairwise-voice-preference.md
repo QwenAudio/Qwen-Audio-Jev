@@ -45,7 +45,7 @@ From the repository root, the following commands rebuild the inputs, run Tiny on
 
 ```sh
 hf download FunAudioLLM/Jev-TTS-Listener-Preference-zh-TW \
-  evaluation/prepare.py evaluation/score_votes.py --repo-type dataset --local-dir arena-study
+  evaluation/prepare.py evaluation/score_votes.py evaluation/protocol.json --repo-type dataset --local-dir arena-study
 python arena-study/evaluation/prepare.py --output arena-study/inputs
 python examples/pairwise_voice_preference.py --checkpoint "$JEV_CHECKPOINT" --gpus 0 \
   --pairs arena-study/inputs/pairs.jsonl --question '哪一段語音比較自然、好聽、發音正確？' > arena-study/tiny.json
