@@ -25,6 +25,7 @@ def main():
     inspected = inspect_hf_checkpoint(checkpoint, variant=data["checkpoint"].get("variant"))
     if inspected["stat_sha256"] != data["checkpoint"]["stat_sha256"]:
         raise ValueError("HF checkpoint changed during request preparation")
+    decision_head = data["checkpoint"].get("decision_head")
     processor = JevProcessor.from_pretrained(checkpoint, max_length=data["max_length"])
     streaming = data["simple_request"].get("streaming", False)
     samples = None
@@ -38,6 +39,9 @@ def main():
         inputs = processor(data["simple_request"])
     question = data["request"]["questions"][data["question_id"]]
     if args.mode == "check-inputs":
+        if decision_head is not None:
+            from ..decision_head import verified_tensors
+            verified_tensors(checkpoint, decision_head)
         atomic_json(args.bundle.parent / "input_check.json", {
             "status": "INPUT_CHECK_PASS", "backend": "huggingface", "task": question["type"],
             "variant": inspected["variant"],
@@ -49,10 +53,10 @@ def main():
         return
     gpus = data.get("gpus", 1)
     device = inference_device(gpus, inspected["variant"])
-    if verify_export_receipt(checkpoint):
+    if decision_head is None and verify_export_receipt(checkpoint):
         print("JEV_HF_EXPORT_SHA256_VERIFIED", flush=True)
     started = time.monotonic()
-    model = load_inference_model(checkpoint, device)
+    model = load_inference_model(checkpoint, device, decision_head=decision_head)
     print("JEV_HF_MODEL_LOADED", type(model).__name__, "transformers=" + transformers.__version__,
           "parameters=" + str(sum(p.numel() for p in model.parameters())), flush=True)
     with torch.inference_mode():

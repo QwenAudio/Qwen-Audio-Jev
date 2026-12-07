@@ -23,6 +23,8 @@ Both trainers accept the labelled JSONL format below and use Jev's processor, de
 
 Score the original HF checkpoint and the trained HF directory against the same held-out test manifest. [Compare Tiny checkpoints on a CPU](../benchmark/README.md#compare-tiny-checkpoints-on-a-cpu) · [Jev benchmark](../benchmark/README.md) · [Using your own data with FunASR](https://github.com/modelscope/FunASR/blob/ff240b7fc524417e867f77a5a29b816e724583d1/examples/qwen_audio_jev/finetune/task-guide.md)
 
+Use a shared Tiny checkpoint with the published Speech Commands or CREMA-D listener-joy weights. [Load a lightweight decision head](../examples/decision_heads/README.md)
+
 ## Calibrate a supervised checkpoint
 
 For the ms-swift decision trainer, use the [Jev-Tiny RLCD plugin and CPU recipe](ms_swift/README.md).

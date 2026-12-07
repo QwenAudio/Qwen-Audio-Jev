@@ -348,7 +348,7 @@ class BenchmarkDeviceTests(unittest.TestCase):
                     patch('torch.cuda.device_count', side_effect=AssertionError('unexpected GPU check')):
                 processor.return_value.return_value = BatchFeature(data=inputs)
                 main(args + ['--gpus', '0'])
-            loader.assert_called_once_with(ckpt, 'cpu')
+            loader.assert_called_once_with(ckpt, 'cpu', decision_head=None)
             rows = load_examples(data)
             answers = [json.loads(line) for line in predictions.read_text().splitlines()]
             self.assertEqual([v['id'] for v in answers], ['clip', 'windows'])

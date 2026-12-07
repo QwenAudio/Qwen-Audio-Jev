@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 
+from .decision_head import read_descriptor
 from .protocol import (bundle_for, normalize_request, validate_response, validation_report,
                        validate_stream_response)
 from .variants import JEV, JEV_TINY, normalize_variant
@@ -53,12 +54,17 @@ def digest_file(path):
     return digest.hexdigest()
 
 
-def verify_export_receipt(checkpoint):
-    """Verify the optional v1 receipt, excluding the editable root model card."""
+def verify_export_receipt(checkpoint, *, required_files=None, expected_sha256=None):
+    """Verify the optional v1 receipt, or a named subset of required files."""
     receipt = checkpoint / "HF_EXPORT_COMPLETE.json"
     if not receipt.exists():
+        if expected_sha256 is not None:
+            raise ValueError("Decision head requires its original base export receipt")
         return False
-    manifest = json.loads(receipt.read_text())
+    raw = receipt.read_bytes()
+    if expected_sha256 is not None and hashlib.sha256(raw).hexdigest() != expected_sha256:
+        raise ValueError("Decision head requires its original base export receipt")
+    manifest = json.loads(raw)
     if manifest.get("status") != "PASS" or manifest.get("format") != "huggingface_qwen_audio_jev_v1":
         raise ValueError("Incomplete HF export")
 
@@ -70,8 +76,14 @@ def verify_export_receipt(checkpoint):
         if Path(name).name != name or path.stat().st_size != record["bytes"] or digest_file(path) != record["sha256"]:
             raise ValueError("HF export integrity check failed: " + name)
 
+    records = manifest["files"]
+    if required_files is not None:
+        records = [record for record in records if record["file"] in required_files]
+        missing = required_files - {record["file"] for record in records}
+        if missing:
+            raise ValueError("Base receipt does not cover " + ", ".join(sorted(missing)))
     with ThreadPoolExecutor(max_workers=4) as pool:
-        list(pool.map(verify, manifest["files"]))
+        list(pool.map(verify, records))
     return True
 
 
@@ -138,12 +150,13 @@ def inspect_hf_checkpoint(path, *, variant=None):
 
 class JevModel:
     """HF-only public runner; each request starts one local Python worker."""
-    def __init__(self, checkpoint=None, *, variant=None, work_dir=None, gpus=1, seq_length=2048):
+    def __init__(self, checkpoint=None, *, variant=None, work_dir=None, gpus=1, seq_length=2048, decision_head=None):
         if gpus not in (0, 1):
             raise ValueError("Use gpus=0 for Tiny CPU inference or gpus=1 for single-GPU inference")
         if seq_length not in (2048, 4096, 8192):
             raise ValueError("Unsupported sequence length")
         self.checkpoint = str(checkpoint or os.environ.get("JEV_CHECKPOINT", ""))
+        self.decision_head = decision_head
         self.variant = normalize_variant(variant) if variant is not None else None
         work_dir = work_dir or os.environ.get("JEV_WORK_DIR")
         if work_dir is None:
@@ -161,6 +174,8 @@ class JevModel:
         checkpoint = inspect_hf_checkpoint(self.checkpoint, variant=self.variant)
         if self.gpus == 0 and checkpoint["variant"] != JEV_TINY:
             raise ValueError("CPU inference requires a Jev-Tiny checkpoint")
+        if self.decision_head is not None:
+            checkpoint["decision_head"] = read_descriptor(self.decision_head)
         return checkpoint
 
     def infer(self, request, *, base_dir=None, mode="infer"):
