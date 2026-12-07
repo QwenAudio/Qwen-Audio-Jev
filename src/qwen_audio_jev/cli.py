@@ -37,6 +37,7 @@ def parser():
                         help="Explicitly zero-pad a final partial streaming chunk")
     result.add_argument("--checkpoint", "--ckpt", type=Path,
                         help="Complete HF Jev weight directory; alternatively set JEV_CHECKPOINT")
+    result.add_argument("--decision-head", type=Path, help="Apply a local head descriptor to its exact HF base export")
     result.add_argument("--variant", type=normalize_variant, choices=VARIANTS,
                         help="Expected Jev variant; defaults to the checkpoint configuration")
     result.add_argument("--work-dir", type=Path, help="Private run artifacts; defaults to JEV_WORK_DIR, checkout/runs, or the system temporary directory")
@@ -127,6 +128,8 @@ def main(argv=None):
         mode = _mode(args)
         if args.gpus == 0 and args.backend == "vllm":
             raise ValueError("CPU inference requires the HF backend")
+        if args.decision_head and args.backend != "hf":
+            raise ValueError("--decision-head requires --backend hf")
         use_vllm = args.backend == "vllm" and mode == "infer"
         if args.backend == "vllm" and mode not in ("infer", "validate-only"):
             raise ValueError("The vLLM backend supports inference and --validate-only")
@@ -145,7 +148,7 @@ def main(argv=None):
             model = JevVLLMModel(args.checkpoint, variant=args.variant, seq_length=args.seq_length, **engine_args)
         else:
             model = JevModel(args.checkpoint, variant=args.variant, work_dir=args.work_dir,
-                             gpus=args.gpus, seq_length=args.seq_length)
+                             gpus=args.gpus, seq_length=args.seq_length, decision_head=args.decision_head)
         output = _ensure_new_output(args.output, model.checkpoint)
         if args.batch:
             requests = load_batch(args.batch)

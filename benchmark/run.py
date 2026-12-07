@@ -15,6 +15,7 @@ def main(argv=None):
     p.add_argument('--data', type=Path, required=True)
     p.add_argument('--checkpoint', type=Path)
     p.add_argument('--output', type=Path)
+    p.add_argument('--decision-head', type=Path, help='Apply a local head descriptor to its exact HF base export')
     p.add_argument('--seq-length', type=int, choices=[2048,4096,8192], default=8192)
     p.add_argument('--gpus', type=int, choices=[0, 1], default=1,
                    help='Use 0 for Jev-Tiny on CPU (float32), or 1 for one GPU (bfloat16, default)')
@@ -27,6 +28,7 @@ def main(argv=None):
         p.error('Inference requires --checkpoint and --output')
     if args.output.exists() or args.output.with_suffix('.run.json').exists():
         raise ValueError('Choose a new output filename')
+    from qwen_audio_jev.decision_head import read_descriptor
     from qwen_audio_jev.hf_runner import inspect_hf_checkpoint, atomic_json
     inspected = inspect_hf_checkpoint(args.checkpoint)
     if args.checkpoint.resolve() in args.output.resolve().parents:
@@ -42,7 +44,10 @@ def main(argv=None):
     from qwen_audio_jev.protocol import bundle_for, response_for, stream_response_for
     device = inference_device(args.gpus, inspected['variant'])
     processor = JevProcessor.from_pretrained(args.checkpoint, max_length=args.seq_length)
-    model = load_inference_model(args.checkpoint, device)
+    head = read_descriptor(args.decision_head) if args.decision_head else None
+    model = load_inference_model(args.checkpoint, device, decision_head=head)
+    if head is not None:
+        inspected['decision_head'] = {key: value for key, value in head.items() if key != 'weights'}
     args.output.parent.mkdir(parents=True, exist_ok=True)
     started = time.monotonic()
     with args.output.open('x', encoding='utf-8') as out, torch.inference_mode():
