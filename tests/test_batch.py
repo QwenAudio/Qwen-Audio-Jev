@@ -28,6 +28,57 @@ class BatchTests(unittest.TestCase):
             code = main(arguments)
         return code, stdout.getvalue(), stderr.getvalue()
 
+    def test_multilingual_json_on_legacy_and_utf8_output_streams(self):
+        request = dict(self.request("language"), task="choice", criteria=["日本語", "français"])
+        root = Path(self.audio).parent
+        request_file = root / "request.json"
+        request_file.write_text(json.dumps(request, ensure_ascii=False), encoding="utf-8")
+        for encoding in ("ascii", "cp1252", "utf-8"):
+            for batch in (False, True):
+                with self.subTest(encoding=encoding, batch=batch):
+                    output = root / f"結果-{encoding}-{batch}.json"
+                    args = ["--batch" if batch else "--input", str(request_file),
+                            "--validate-only", "--output", str(output)]
+                    buffer = io.BytesIO()
+                    with io.TextIOWrapper(buffer, encoding=encoding, write_through=True) as stream:
+                        with redirect_stdout(stream), redirect_stderr(io.StringIO()):
+                            self.assertEqual(main(args), 0)
+                        raw = buffer.getvalue()
+                    displayed = json.loads(raw.decode("utf-8"))
+                    saved = json.loads(output.read_bytes())
+                    if batch:
+                        self.assertEqual(displayed["output"], str(output.resolve()))
+                        saved = saved["response"]
+                    else:
+                        self.assertEqual(displayed, saved)
+                    self.assertEqual(list(saved["criteria"]), ["日本語", "français"])
+                    self.assertIn("日本語".encode(), output.read_bytes())
+                    self.assertEqual(any(b > 127 for b in raw), encoding == "utf-8")
+
+    def test_read_worker_response_uses_its_utf8_encoding(self):
+        from subprocess import CompletedProcess
+        from qwen_audio_jev.hf_runner import atomic_json
+        from qwen_audio_jev.protocol import response_for
+
+        request = dict(self.request("language"), task="choice", criteria=["日本語", "英語"])
+        model = JevModel(work_dir=Path(self.audio).parent / "runs", gpus=0)
+        def fake_worker(command, **kwargs):
+            folder = Path(kwargs["cwd"])
+            bundle = json.loads((folder / "request.json").read_bytes())
+            atomic_json(folder / "response.json", response_for(bundle, [0.8, 0.2]))
+            return CompletedProcess(command, 0)
+
+        # Reproduce the system locale independently of the machine running this test.
+        read_text = Path.read_text
+        def read_with_legacy_default(file, encoding=None, **kwargs):
+            return read_text(file, encoding=encoding or "ascii", **kwargs)
+
+        inspected = {"variant": "qwen-audio-3.1-jev-tiny"}
+        with patch.object(model, "preflight", return_value=inspected), \
+                patch("qwen_audio_jev.hf_runner.subprocess.run", side_effect=fake_worker), \
+                patch.object(Path, "read_text", read_with_legacy_default):
+            self.assertEqual(model.infer(request)["answers"]["language"]["choice"], "日本語")
+
     def test_bundled_examples_use_task_specific_wav_files(self):
         examples = Path(__file__).resolve().parents[1] / "examples"
         batch = [request for _, request in load_batch(examples / "batch.jsonl")]

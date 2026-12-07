@@ -1,6 +1,7 @@
 """Single-request and sequential JSONL inference command line interface."""
 
 import argparse
+import codecs
 from contextlib import closing, nullcontext
 import json
 import os
@@ -116,6 +117,13 @@ def _write_result(path, result):
         os.fsync(stream.fileno())
 
 
+def _print_json(value, *, indent=None):
+    # Escape non-ASCII text for legacy pipes and redirected consoles.
+    encoding = getattr(sys.stdout, "encoding", None)
+    ascii_only = bool(encoding and codecs.lookup(encoding).name != "utf-8")
+    print(json.dumps(value, ensure_ascii=ascii_only, indent=indent, allow_nan=False))
+
+
 def main(argv=None):
     args = parser().parse_args(argv)
     try:
@@ -175,8 +183,8 @@ def main(argv=None):
                     stream.write(json.dumps(record, ensure_ascii=False, allow_nan=False) + "\n")
                     stream.flush()
                     os.fsync(stream.fileno())
-            print(json.dumps({"status": "BATCH_COMPLETE", "mode": mode,
-                              "requests": len(requests), "output": str(output)}, ensure_ascii=False))
+            _print_json({"status": "BATCH_COMPLETE", "mode": mode,
+                         "requests": len(requests), "output": str(output)})
             return 0
         if args.input:
             request = load_request(args.input)
@@ -205,7 +213,7 @@ def main(argv=None):
         result = model.infer(request) if use_vllm else model.run_request(request, mode=mode)
         if output is not None:
             _write_result(output, result)
-        print(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False))
+        _print_json(result, indent=2)
         return 0
     except Exception as error:
         print(f"{type(error).__name__}: {error}", file=sys.stderr)

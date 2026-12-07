@@ -95,7 +95,7 @@ def inspect_hf_checkpoint(path, *, variant=None):
     config_path = root / "config.json"
     if not config_path.is_file():
         raise ValueError("Provide a complete HF Jev directory containing config.json and safetensors")
-    config = json.loads(config_path.read_text())
+    config = json.loads(config_path.read_bytes())
     if config.get("model_type") != "qwen_audio_jev":
         raise ValueError("This checkpoint is not a complete HF Jev model")
     actual_variant = normalize_variant(config.get("variant", "base"))
@@ -107,7 +107,7 @@ def inspect_hf_checkpoint(path, *, variant=None):
         raise ValueError(f"Incompatible language model configuration for Jev {actual_variant}")
     index_path = root / "model.safetensors.index.json"
     if index_path.is_file():
-        mapping = json.loads(index_path.read_text())["weight_map"]
+        mapping = json.loads(index_path.read_bytes())["weight_map"]
         files = sorted(set(mapping.values()))
     else:
         mapping, files = None, ["model.safetensors"]
@@ -228,9 +228,9 @@ class JevModel:
         if result.returncode:
             raise RuntimeError(f"HF backend exited with code {result.returncode}; inspect {run / 'runtime.log'}")
         if mode == "check-inputs":
-            return json.loads((run / "input_check.json").read_text())
+            return json.loads((run / "input_check.json").read_bytes())
         validate = validate_stream_response if request.get("streaming") else validate_response
-        return validate(data, json.loads((run / "response.json").read_text()))
+        return validate(data, json.loads((run / "response.json").read_bytes()))
 
     def _worker_env(self, *, inference):
         if inference and self.gpus == 1:

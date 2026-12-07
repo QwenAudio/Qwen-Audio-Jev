@@ -32,7 +32,7 @@ class JevProcessor:
     @classmethod
     def from_pretrained(cls, path, *, max_length=2048, local_files_only=True, **kwargs):
         root = Path(path).expanduser().resolve()
-        config = json.loads((root / "config.json").read_text())
+        config = json.loads((root / "config.json").read_bytes())
         audio = config.get("audio_config") or {}
         tiny = config.get("variant") in ("tiny", "qwen-audio-3.1-jev-tiny")
         downsample = 4 * audio.get("adaptor_downsample_rate", 4 if tiny else 2)
@@ -67,7 +67,7 @@ class JevProcessor:
             raise ValueError("JevProcessor returns PyTorch tensors")
         if isinstance(request, (str, Path)):
             path = Path(request).expanduser().resolve()
-            request, base_dir = json.loads(path.read_text()), path.parent
+            request, base_dir = json.loads(path.read_bytes()), path.parent
         normalized = normalize_request(request, base_dir)
         if normalized.get("streaming"):
             raise ValueError("Use JevStreamingSession or streaming_inputs for a streaming request")
