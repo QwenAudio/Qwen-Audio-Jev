@@ -68,11 +68,22 @@ def install(profile: str, *, execute: bool = False, allow_existing_conflicts=Fal
     plan = {"profile": profile, "requirements": str(requirement.relative_to(ROOT)),
             "preserved_packages": preserved, "installed": False,
             "gpu_backend_installed": False, "model_loaded": False}
+    optional_requirements = []
+    if profile == "hf":
+        try:
+            metadata.version("kernels")
+        except metadata.PackageNotFoundError:
+            pass
+        else:
+            # Transformers 5.3 constructs LayerRepository without a revision.
+            # kernels 0.15+ requires one, even when using native SDPA.
+            optional_requirements.append("kernels<0.15")
+            plan["optional_requirements"] = optional_requirements
     if not execute:
         return plan
     before = pip_conflicts() if allow_existing_conflicts else []
     with tempfile.TemporaryDirectory(prefix="jev-dependencies-") as temporary:
-        command = [sys.executable, "-m", "pip", "install", "-r", str(requirement)]
+        command = [sys.executable, "-m", "pip", "install", "-r", str(requirement), *optional_requirements]
         if preserved:
             constraint = Path(temporary) / "preserve-torch.txt"
             constraint.write_text("".join(f"{name}=={version}\n"
