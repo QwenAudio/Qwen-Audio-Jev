@@ -4,7 +4,7 @@ from .hf_runner import JevModel
 from .vllm_runner import JevVLLMModel
 
 __all__ = ["JevModel", "JevVLLMModel", "JevConfig", "JevForAudioDecision", "JevProcessor", "JevStreamingSession"]
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 
 def __getattr__(name):

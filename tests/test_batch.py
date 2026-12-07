@@ -8,6 +8,7 @@ import wave
 from unittest.mock import patch
 
 from qwen_audio_jev.cli import load_batch, load_request, main
+from qwen_audio_jev.hf_runner import JevModel
 
 
 class BatchTests(unittest.TestCase):
@@ -56,6 +57,21 @@ class BatchTests(unittest.TestCase):
             self.assertEqual([record["line"] for record in records], [1, 3])
             self.assertEqual([record["question_id"] for record in records], ["first", "second"])
             self.assertEqual(json.loads(stdout)["requests"], 2)
+
+    def test_python_batch_validates_before_loading_and_resolves_relative_files(self):
+        model = JevModel(gpus=0)
+        with patch.object(model, "preflight", return_value={"variant": "tiny"}) as inspect:
+            self.assertEqual(model.infer_batch([]), [])
+            with self.assertRaisesRegex(ValueError, "sequence"):
+                model.infer_batch(self.request("single"))
+            with self.assertRaises(ValueError):
+                model.infer_batch([self.request("first"), {**self.request("bad"), "task": "invalid"}])
+            inspect.assert_not_called()
+            request = {**self.request("relative"), "audio": ["audio.wav"]}
+            with patch.object(model, "_batch_responses", return_value=iter([{"ok": 1}])) as run:
+                self.assertEqual(model.infer_batch([request], base_dir=Path(self.audio).parent), [{"ok": 1}])
+            self.assertEqual(run.call_args.args[0][0]["audio"], [str(Path(self.audio).resolve())])
+            inspect.assert_called_once()
 
     def test_all_input_records_validated_before_output_or_model(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -108,8 +124,12 @@ class BatchTests(unittest.TestCase):
             root = Path(directory)
             batch, output = root / "requests.jsonl", root / "output.jsonl"
             batch.write_text("\n".join(json.dumps(self.request(qid)) for qid in ["first", "second"]))
+            def responses():
+                yield {"ok": 1}
+                raise RuntimeError("worker failed")
+
             with patch("qwen_audio_jev.cli.JevModel.preflight"), patch(
-                    "qwen_audio_jev.cli.JevModel.run_request", side_effect=[{"ok": 1}, RuntimeError("worker failed")]):
+                    "qwen_audio_jev.cli.JevModel._batch_responses", return_value=responses()):
                 code, stdout, stderr = self.invoke(["--batch", str(batch), "--output", str(output)])
             self.assertEqual(code, 2)
             self.assertIn("line 2", stderr)

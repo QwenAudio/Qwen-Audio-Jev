@@ -183,7 +183,7 @@ original line number, question ID, and response. All requests in a batch use
 the same checkpoint, runtime, GPU, and sequence length.
 
 The CLI validates all input lines before inference. The default Hugging Face
-backend processes requests sequentially and writes each completed response.
+backend loads one model and processor, processes requests sequentially, and writes each completed response. If a later request fails, the output retains earlier completed records.
 With `--backend vllm`, one FunASR engine processes the requests in batches.
 The CLI opens the output after batch inference returns and writes the responses
 in input order. Choose a new output path for each run. See the
