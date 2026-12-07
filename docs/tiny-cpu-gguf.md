@@ -76,6 +76,30 @@ On an Intel Xeon Platinum 8558 running Ubuntu 24.04.2 (GCC 13.3, Release build),
 
 The largest process used **1.44 GiB** of resident memory. The container allowed 32 GiB. The weight checksum had already read the file, and the OS could reuse its page cache between runs. On Linux with GNU time installed, insert `/usr/bin/time -f 'wall=%e s peak_rss=%M KiB'` just before `"$jev_work/build/bin/audiocpp_cli"` inside the command substitution above. GNU time writes the measurements to stderr and leaves the classifier output on stdout.
 
+## Rate telephone speech with a fine-tuned Score head
+
+The 1.26 GB NISQA Live Q8 file includes both Tiny and the trained Score head. To run this example, use the CPU build above and download the model, its five-level question and one WAV from the same revision.
+
+```sh
+(
+  set -eu
+  export AUDIOCPP_CLI="$jev_work/build/bin/audiocpp_cli"
+  mkdir -p "$jev_work/nisqa-live"
+  cd "$jev_work/nisqa-live"
+  model_url=https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-NISQA-Live/resolve/2ab230d58a2dc33c8bf1a539052a38f0f34e4082
+  curl -fsSL --retry 2 "$model_url/gguf/qwen-audio-3.1-jev-tiny-nisqa-live-q8_0.gguf" -o nisqa-live.gguf
+  curl -fsSL --retry 2 "$model_url/gguf/score.sh" -o score.sh
+  curl -fsSL --retry 2 "$model_url/example.wav" -o example.wav
+  printf '%s\n' \
+    '10f8df1bd947bcce6f4f5c09c5044ee7d2f9cd003d57d8a5f50dc2df11f73579  nisqa-live.gguf' \
+    '4fbf0892fc587052e7b76d1152a0c706b0b51de7c907dedc9de22068da0ca909  score.sh' \
+    'f3840d09ae70ee57c427e3c69e5dc09677350d2cec475fd5510bd3805aebd35f  example.wav' | shasum -a 256 -c -
+  sh score.sh nisqa-live.gguf example.wav
+)
+```
+
+Read `data.answers.quality.mapped_score` from the `custom_schema_output` line. With four CPU threads, the noise-impaired reference clip scored **3.310/5 on an Apple M4** and **3.267/5 on Linux x86-64**. Its 24 listeners averaged **1.375/5**. Substitute your own WAV in the last command. Across 200 German call recordings and 32 reference-condition clips on the M4, the original and tuned Q8 files built with the same converter had mean absolute errors of **1.767** and **0.431** rating points. [Reproduce the comparison](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-NISQA-Live/blob/2ab230d58a2dc33c8bf1a539052a38f0f34e4082/gguf/README.md)
+
 ## Stream speech activity from PCM on stdin
 
 This Python 3 example uses the first 3.2 seconds of a bundled AMI meeting recording with 1.28 seconds of digital silence on either side. The audio is mono, 16 kHz, signed 16-bit little-endian PCM. Each 2,560-sample packet contains 5,120 bytes and covers 160 ms. The script sends one packet, prints the end time in seconds and the Noul probability of speech, then sends the next packet. [AMI Meeting Corpus Consortium, CC BY 4.0](../examples/tasks/streaming_vad/audio_sources.json)
