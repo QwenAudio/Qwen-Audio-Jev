@@ -5,6 +5,7 @@ English | [简体中文](README.zh-CN.md) · [Technical report](docs/technical_r
 Give Jev a recording, a question and a set of possible answers. In one forward pass it returns probabilities for the candidates (Choice), the probability of a yes/no proposition (Noul), or a rating on an ordered scale (Score).
 
 - **[Try your own audio in the browser](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev)**. In *General audio decisions*, choose Jev (GPU) or Tiny (CPU). Tiny accepts one or two clips totaling up to 30 seconds. To see when someone is speaking in 160 ms steps, switch to *Speech activity (Tiny)*.
+- **[Edit a CPU example in Colab](https://colab.research.google.com/github/QwenAudio/Qwen-Audio-Jev/blob/main/examples/first_audio_decision.ipynb)**. Upload a WAV, change the question and candidate answers, and compare their probabilities. [Preview or download the notebook](examples/first_audio_decision.ipynb).
 - **[Run Tiny on a local CPU](docs/environment.md#run-jev-tiny-on-cpu)**. Download the weights and run a first prediction with the commands in the guide. For GPU inference, follow the [quick start](#quick-start).
 - **[Fine-tune on your recordings](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/README.md)**. Prepare training and validation manifests, train with FunASR, resume a run and export its best checkpoint.
 
