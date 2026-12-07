@@ -1,6 +1,6 @@
 # Run Jev-Tiny with ONNX Runtime on CPU
 
-Use a single recording and a Jev request JSON to classify a sound, test a proposition or score an ordered set of levels. The same runner can return speech activity and rolling SNR over 160 ms windows. It uses ahmadw’s community INT8 conversion with ONNX Runtime’s CPU provider. The original model’s CC BY-NC-SA 4.0 license applies to the converted weights. [Community model and licenses](https://huggingface.co/ahmadw/Qwen-Audio-3.1-Jev-Tiny-ONNX-INT8) · [Runtime source](https://huggingface.co/spaces/ahmadw/Qwen-Audio-Jev-Tiny-ONNX/tree/fbee0b143da67aad8238cfe509b9d156460b8bb4)
+Use a Jev request JSON to classify a sound, compare two recordings or score an ordered set of levels. The same runner can return speech activity and rolling SNR over 160 ms windows. It uses ahmadw’s community INT8 conversion with ONNX Runtime’s CPU provider. The original model’s CC BY-NC-SA 4.0 license applies to the converted weights. [Community model and licenses](https://huggingface.co/ahmadw/Qwen-Audio-3.1-Jev-Tiny-ONNX-INT8) · [Runtime source](https://huggingface.co/spaces/ahmadw/Qwen-Audio-Jev-Tiny-ONNX/tree/fbee0b143da67aad8238cfe509b9d156460b8bb4)
 
 ## Set up
 
@@ -27,13 +27,25 @@ Run the bundled instrument example from the repository root.
 python examples/tiny_onnx.py examples/tasks/instrument/demo.json --model-dir "$JEV_ONNX_MODEL"
 ```
 
-Read `answers.instrument.choice` for the selected label and `answers.instrument.probabilities` for all eleven scores. To classify your own recording, copy the request, edit its question and candidates, and set `audio` to a file path relative to the new JSON. The runtime accepts one recording with the `input` role. It decodes the file to mono 16 kHz float32 with FFmpeg. Whole-clip requests need at least 201 decoded samples for the frontend’s reflection padding. [Instrument request](../examples/tasks/instrument/demo.json) · [Sample attribution](../examples/tasks/instrument/README.md)
+Read `answers.instrument.choice` for the selected label and `answers.instrument.probabilities` for all eleven scores. To classify your own recording, copy the request, edit its question and candidates, and set `audio` to a file path relative to the new JSON. FFmpeg decodes each file to mono 16 kHz float32. For whole-clip requests, each recording needs at least 201 decoded samples for the frontend’s reflection padding. [Instrument request](../examples/tasks/instrument/demo.json) · [Sample attribution](../examples/tasks/instrument/README.md)
 
 The same executable accepts Noul requests and Score requests with ordered labels and an optional numeric scale. This example returns the expected rating on a 1–5 scale in `answers.quality.mapped_score`.
 
 ```sh
 python examples/tiny_onnx.py examples/tasks/quality/demo.json --model-dir "$JEV_ONNX_MODEL"
 ```
+
+### Compare two recordings
+
+Run the speaker-verification example on two different LibriSpeech utterances from speaker 6930. The output field `answers.speaker_verification.noul` is the estimated probability that the two voices belong to the same speaker. [Request and recordings](../examples/tasks/speaker_verification/README.md)
+
+```sh
+python examples/tiny_onnx.py examples/tasks/speaker_verification/demo.json --model-dir "$JEV_ONNX_MODEL"
+```
+
+For your own pair, keep `audio` in reference/comparison order and set `audio_roles` to `["reference", "comparison"]`. The question can refer to `audio_0` and `audio_1` in that order. The runner encodes each file separately and places both in the same 2,048-token context with the question and criteria. Offline pairs work with Choice, Noul and Score. Streaming uses one `input` recording.
+
+With four CPU threads on an Apple M4, the example gave 0.9965 with INT8 ONNX and 0.9962 with native FP32. Keeping the first recording and substituting [an utterance from speaker 1089](../examples/audios/tasks/0b1785dba56f22af426ccb25.wav) for the second gave 0.1318 and 0.1288, respectively. These two comparisons are examples of the output scale. [Recording credits](../examples/tasks/speaker_gender/audio_sources.json)
 
 ## Classify a spoken command with the specialist
 
