@@ -32,7 +32,7 @@ The recipe reserves actor 1001 for `demo.jsonl` and assigns the other actors by 
 
 ## Validate and train with FunASR
 
-Prepare the [FunASR training checkout and Tiny checkpoint](https://github.com/modelscope/FunASR/blob/d7379ad0beb1cbfb848a084b04a27337ac3a943c/examples/qwen_audio_jev/finetune/README.md). Set `RECIPE` to its `examples/qwen_audio_jev/finetune` directory and `JEV_CHECKPOINT` to the local original Tiny checkpoint. The first command only needs the source checkouts and audio.
+Prepare the [FunASR training checkout and Tiny checkpoint](https://github.com/modelscope/FunASR/blob/02926a2e583ceecc75a049c6f75085b64be87da9/examples/qwen_audio_jev/finetune/README.md). Set `RECIPE` to its `examples/qwen_audio_jev/finetune` directory and `JEV_CHECKPOINT` to the local original Tiny checkpoint. The first command only needs the source checkouts and audio.
 
 ```bash
 python "$RECIPE/train.py" --jev-source "$JEV_SOURCE" --train "$DATA/train.jsonl" \
@@ -44,18 +44,18 @@ python "$RECIPE/train.py" --jev-source "$JEV_SOURCE" --train "$DATA/train.jsonl"
 
 ## Score against listener vote fractions
 
-Export the best validation checkpoint. For each checkpoint, run inference on the held-out test actors, then score the predictions by their recording IDs. Use a fresh output directory for each experiment.
+Export the best validation epoch as `decision-head.json` and `noul.safetensors`. With SDK 0.3.0 or later, the two runs below use the same original Tiny checkpoint. Score the held-out actors by recording ID. Use fresh output paths. [Full HF export and base requirements](README.md#export-your-funasr-checkpoint)
 
 ```bash
 python "$RECIPE/export.py" --run "$JEV_SOURCE/runs/crema-joy-fit" --weights model.pt.best \
-  --output "$JEV_SOURCE/runs/crema-joy-export"
+  --jev-source "$JEV_SOURCE" --decision-head --output "$JEV_SOURCE/runs/crema-joy-head"
 export PYTHONPATH="$JEV_SOURCE/src${PYTHONPATH:+:$PYTHONPATH}"
 for version in original tuned; do
-  ckpt="$JEV_CHECKPOINT"
+  head=()
   if [ "$version" = tuned ]; then
-    ckpt="$JEV_SOURCE/runs/crema-joy-export"
+    head=(--decision-head "$JEV_SOURCE/runs/crema-joy-head/decision-head.json")
   fi
-  python benchmark/run.py --gpus 1 --seq-length 2048 --checkpoint "$ckpt" \
+  python benchmark/run.py --gpus 1 --seq-length 2048 --checkpoint "$JEV_CHECKPOINT" "${head[@]}" \
     --data "$DATA/test.jsonl" --output "$DATA/$version.predictions.jsonl"
   python benchmark/evaluate.py --data "$DATA/test.jsonl" \
     --predictions "$DATA/$version.predictions.jsonl" --noul-vote-baseline "$DATA/train.jsonl" \
@@ -63,7 +63,7 @@ for version in original tuned; do
 done
 ```
 
-The output fields `vote_fraction_mse` and `training_mean_baseline_mse` are errors on the same test clips. `training_target_mean` is the probability assigned by the constant predictor. Squared differences are averaged equally over clips. Lower is better. Each recorded fraction is based on 4–12 responses, and the same actor can contribute multiple test clips. [FunASR export and evaluation](https://github.com/modelscope/FunASR/blob/d7379ad0beb1cbfb848a084b04a27337ac3a943c/examples/qwen_audio_jev/finetune/README.md)
+The output fields `vote_fraction_mse` and `training_mean_baseline_mse` are errors on the same test clips. `training_target_mean` is the probability assigned by the constant predictor. Squared differences are averaged equally over clips. Lower is better. Each recorded fraction is based on 4–12 responses, and the same actor can contribute multiple test clips. [FunASR export and evaluation](https://github.com/modelscope/FunASR/blob/02926a2e583ceecc75a049c6f75085b64be87da9/examples/qwen_audio_jev/finetune/README.md)
 
 ## Results on held-out actors
 

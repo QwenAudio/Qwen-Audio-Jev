@@ -30,11 +30,11 @@ python benchmark/prepare_speech_commands.py \
 
 ## 训练并导出
 
-使用 Linux、一张支持原生 BF16 的 GPU、FFmpeg 以及 CUDA 版本相匹配的 PyTorch 和 TorchAudio。保持在前一步的同一个 Bash 中。以下命令会下载指定版本的 FunASR 和原版模型，先在 CPU 上逐条检查清单，再开始训练。[FunASR 训练环境](https://github.com/modelscope/FunASR/blob/ff240b7fc524417e867f77a5a29b816e724583d1/examples/qwen_audio_jev/finetune/README_zh.md)
+使用 Linux、一张支持原生 BF16 的 GPU、FFmpeg 以及 CUDA 版本相匹配的 PyTorch 和 TorchAudio。保持在前一步的同一个 Bash 中。以下命令会下载指定版本的 FunASR 和原版模型，先在 CPU 上逐条检查清单，再开始训练。[FunASR 训练环境](https://github.com/modelscope/FunASR/blob/02926a2e583ceecc75a049c6f75085b64be87da9/examples/qwen_audio_jev/finetune/README_zh.md)
 
 ```bash
 git clone https://github.com/modelscope/FunASR.git "$WORK/FunASR"
-git -C "$WORK/FunASR" checkout --detach ff240b7fc524417e867f77a5a29b816e724583d1
+git -C "$WORK/FunASR" checkout --detach 02926a2e583ceecc75a049c6f75085b64be87da9
 export RECIPE="$WORK/FunASR/examples/qwen_audio_jev/finetune"
 python -m pip install -e "$WORK/FunASR[train]" -r "$JEV_SOURCE/requirements/hf.txt" openai-whisper
 hf download FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny \
@@ -46,21 +46,26 @@ inputs=(--jev-source "$JEV_SOURCE" --checkpoint "$WORK/original" --seq-length 20
 python "$RECIPE/train.py" "${inputs[@]}" --check-inputs
 python "$RECIPE/train.py" "${inputs[@]}" --output "$WORK/train" \
   --trainable heads --epochs 3 --learning-rate 0.0001 --seed 42
-python "$RECIPE/export.py" --run "$WORK/train" --weights model.pt.best --output "$WORK/export"
+python "$RECIPE/export.py" --run "$WORK/train" --weights model.pt.best --jev-source "$JEV_SOURCE" \
+  --decision-head --output "$WORK/choice-head"
 ```
 
-模型仅更新 Choice 分类头的权重和偏置，有效批大小为 1。三轮验证损失依次为 0.39922、0.36382、0.35272，FunASR 选中第 3 轮的 `model.pt.best`。如果训练中断，在相同命令末尾加上 `--resume`，使用同一组清单、训练参数和输出目录继续。导出的完整检查点可通过 SDK 加载。[检查点选择记录](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-Speech-Commands/blob/9afcace609c64bcd7645d468a9a5494e0ff7ccbb/training/selection.json)
+模型仅更新 Choice 分类头的权重和偏置，有效批大小为 1。三轮验证损失依次为 0.39922、0.36382、0.35272，FunASR 选中第 3 轮的 `model.pt.best`。如果训练中断，在相同命令末尾加上 `--resume`，使用同一组清单、训练参数和输出目录继续。导出目录含有 `decision-head.json` 和 `choice.safetensors`。SDK 0.3.0 及以上版本可以用原版 Tiny 加载这两个文件。需要完整 HF 目录时，请使用[完整导出命令](README.md#export-your-funasr-checkpoint)。[检查点选择记录](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-Speech-Commands/blob/9afcace609c64bcd7645d468a9a5494e0ff7ccbb/training/selection.json)
 
 ## 比较原版和微调版
 
 ```bash
-for checkpoint in original export; do
+for version in original tuned; do
+  head=()
+  if [ "$version" = tuned ]; then
+    head=(--decision-head "$WORK/choice-head/decision-head.json")
+  fi
   python benchmark/run.py --data "$WORK/test/test.jsonl" \
-    --checkpoint "$WORK/$checkpoint" --gpus 1 --seq-length 2048 \
-    --output "$WORK/results/$checkpoint.jsonl"
+    --checkpoint "$WORK/original" "${head[@]}" --gpus 1 --seq-length 2048 \
+    --output "$WORK/results/$version.jsonl"
   python benchmark/evaluate.py --data "$WORK/test/test.jsonl" \
-    --predictions "$WORK/results/$checkpoint.jsonl" \
-    --output "$WORK/results/$checkpoint-metrics.json"
+    --predictions "$WORK/results/$version.jsonl" \
+    --output "$WORK/results/$version-metrics.json"
 done
 ```
 
