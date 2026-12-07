@@ -28,6 +28,8 @@ python examples/task_demo.py --task speaker_verification --sample 1 --validate-o
 python examples/task_demo.py --task speaker_verification --sample 1 --checkpoint "$JEV_CHECKPOINT"
 ```
 
+To run this pair on CPU with the community INT8 graphs, follow the [ONNX speaker comparison](../../../docs/tiny-onnx.md#compare-two-recordings).
+
 Select `--sample 2`, `3`, `4` or `5` for another record. Use `--audio`,
 `--question` and `--criteria` to supply your own inputs. Streaming requires a
 streaming-trained Tiny checkpoint with its matching tokenizer. Validation checks

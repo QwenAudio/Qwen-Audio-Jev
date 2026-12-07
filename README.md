@@ -63,7 +63,7 @@ a Choice, Noul, or Score result. Both variants omit the AR text output head.
 
 Download the original [Jev](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev) and [Tiny](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny) weights from Hugging Face or use ModelScope ([Jev](https://modelscope.cn/models/FunAudioLLM/Qwen-Audio-3.1-Jev), [Tiny](https://modelscope.cn/models/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny)). A [community ZeroGPU demo by hugging-apps](https://huggingface.co/spaces/hugging-apps/qwen-audio-jev) also hosts Jev.
 
-Run Tiny locally with a community runtime. Use [ONNX Runtime on CPU](docs/tiny-onnx.md) for single recordings and streaming, [MLX on the Apple GPU](docs/tiny-mlx.md) for one or two recordings and streaming, or [C++ with Q8 GGUF on CPU](docs/tiny-cpu-gguf.md).
+Run Tiny locally with a community runtime. Both [ONNX Runtime on CPU](docs/tiny-onnx.md) and [MLX on Apple GPU](docs/tiny-mlx.md) accept one or two recordings per decision, or a single recording in streaming mode. You can also run [C++ with Q8 GGUF on CPU](docs/tiny-cpu-gguf.md).
 
 ## Supported Tasks
 
