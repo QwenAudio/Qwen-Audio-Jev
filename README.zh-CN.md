@@ -7,7 +7,7 @@
 - **[上传录音，在线试用](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev)**。在 *General audio decisions* 选择 Jev（GPU）或 Tiny（CPU）。Tiny 接受一到两段录音，总长最多 30 秒。想看每 160 毫秒有没有人说话，可切换到 *Speech activity (Tiny)*。
 - **[在 Colab 编辑 CPU 推理示例](https://colab.research.google.com/github/QwenAudio/Qwen-Audio-Jev/blob/main/examples/first_audio_decision.ipynb)**。上传 WAV，修改问题和候选答案，查看每个选项的概率。[预览或下载 notebook](examples/first_audio_decision.ipynb)。
 - **[在本地 CPU 上运行 Tiny](docs/environment.md#run-jev-tiny-on-cpu)**。指南包含权重下载和第一条推理命令。GPU 部署见[快速开始](#快速开始)。
-- **[用自己的标注录音微调](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/task-guide_zh.md)**。已有 [Fun-ASR-Nano 的 `wav.scp`](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/README_zh.md#复用-fun-asr-nano-的录音索引) 时，可以按录音 ID 匹配标签。想先用四段自动生成的 WAV 跑通训练、续训和导出，可跟随 [FunASR 入门教程](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/README_zh.md)。
+- **[用自己的标注录音微调](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/task-guide_zh.md)**。已有 [Fun-ASR-Nano 的 `wav.scp`](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/README_zh.md#复用-fun-asr-nano-的录音索引) 时，可以按录音 ID 匹配标签。使用 [Hugging Face Audio 分片](https://github.com/modelscope/FunASR/blob/29096a3ed28277d1b3f98a3cb74abe18c219f957/examples/qwen_audio_jev/finetune/README_zh.md#导入-hugging-face-audio-数据集) 时，可直接从 Parquet 提取内嵌录音并还原类别名称。想先用四段自动生成的 WAV 跑通训练、续训和导出，可跟随 [FunASR 入门教程](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/README_zh.md)。
 
 ## 试用已微调的 Tiny
 
