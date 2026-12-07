@@ -5,6 +5,7 @@
 给 Jev 一段录音、一个问题和一组可选答案。一次前向计算就能得到各选项的概率（Choice）、命题成立的概率（Noul），或有序量表上的评分（Score）。
 
 - **[上传录音，在线试用](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev)**。在 *General audio decisions* 选择 Jev（GPU）或 Tiny（CPU）。Tiny 接受一到两段录音，总长最多 30 秒。想看每 160 毫秒有没有人说话，可切换到 *Speech activity (Tiny)*。
+- **[在 Colab 编辑 CPU 推理示例](https://colab.research.google.com/github/QwenAudio/Qwen-Audio-Jev/blob/main/examples/first_audio_decision.ipynb)**。上传 WAV，修改问题和候选答案，查看每个选项的概率。[预览或下载 notebook](examples/first_audio_decision.ipynb)。
 - **[在本地 CPU 上运行 Tiny](docs/environment.md#run-jev-tiny-on-cpu)**。指南包含权重下载和第一条推理命令。GPU 部署见[快速开始](#快速开始)。
 - **[用自己的音频微调](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/README_zh.md)**。按示例准备训练和验证清单，用 FunASR 训练、断点续训并导出最佳模型。
 
