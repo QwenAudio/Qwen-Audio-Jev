@@ -193,6 +193,37 @@ class NativeHFTests(unittest.TestCase):
         return {"input_ids": torch.tensor([[1, 0, 0, 0, 0, 2, 3, 4]]), "speech": [torch.randn(32, 8)],
                 "feature_beg": [1], "fake_token_len": [4], "decision_position": 7}
 
+    def test_batch_worker_reuses_processor_and_loaded_model(self):
+        import io
+        import sys
+        from contextlib import redirect_stdout
+        from transformers.feature_extraction_utils import BatchFeature
+        from qwen_audio_jev.hf import JevForAudioDecision, worker
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            checkpoint = root / "tiny"
+            JevForAudioDecision(self.config("tiny")).save_pretrained(checkpoint)
+            audio = root / "audio.wav"
+            audio.write_bytes(b"placeholder")
+            model = JevModel(checkpoint, gpus=0, work_dir=root / "runs")
+            runs = [Path(model.predict(task=kind, question_id="reused", audio=str(audio), question="Which?",
+                                       criteria=criteria, mode="prepare-only")["run_dir"])
+                    for kind, criteria in [("choice", ["A", "B"]), ("noul", None), ("score", ["low", "high"])]]
+            instructions = "".join(json.dumps(str(run / "request.json")) + "\n" for run in runs)
+            with patch.object(worker.JevProcessor, "from_pretrained") as processor, \
+                    patch.object(worker, "load_inference_model", wraps=worker.load_inference_model) as load, \
+                    patch.object(sys, "argv", ["worker", "--batch"]), \
+                    patch.object(sys, "stdin", io.StringIO(instructions)), redirect_stdout(io.StringIO()):
+                inputs = self.inputs()
+                inputs["fake_token_len"] = [2]
+                processor.return_value.return_value = BatchFeature(data=inputs)
+                worker.main()
+            processor.assert_called_once()
+            load.assert_called_once()
+            self.assertEqual([json.loads((run / "response.json").read_bytes())["answers"]["reused"]["type"]
+                              for run in runs], ["choice", "noul", "score"])
+
     def test_cpu_worker_runs_tiny_and_reports_zero_gpu_allocation(self):
         import io
         import sys

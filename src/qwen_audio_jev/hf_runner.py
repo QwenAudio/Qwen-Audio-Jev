@@ -1,5 +1,6 @@
 """Single-process HF inference. Checkpoints and model libraries load only on demand."""
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import suppress
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -149,7 +150,7 @@ def inspect_hf_checkpoint(path, *, variant=None):
 
 
 class JevModel:
-    """HF-only public runner; each request starts one local Python worker."""
+    """HF-only runner with isolated single-request and resident batch workers."""
     def __init__(self, checkpoint=None, *, variant=None, work_dir=None, gpus=1, seq_length=2048, decision_head=None):
         if gpus not in (0, 1):
             raise ValueError("Use gpus=0 for Tiny CPU inference or gpus=1 for single-GPU inference")
@@ -190,8 +191,9 @@ class JevModel:
                 request[name] = value
         return self.infer(request, mode=mode)
 
-    def prepare(self, request):
-        checkpoint = self.preflight()
+    def prepare(self, request, *, checkpoint=None):
+        if checkpoint is None:
+            checkpoint = self.preflight()
         if request.get("streaming") and checkpoint["variant"] != JEV_TINY:
             raise ValueError("Streaming requires Qwen-Audio-3.1-Jev-Tiny trained with <decide_streaming>")
         data = bundle_for(request)
@@ -218,16 +220,7 @@ class JevModel:
             return {"status": "DRY_RUN_PASS", "backend": "huggingface", "run_dir": str(run),
                     "variant": data["checkpoint"]["variant"],
                     "checks": {"single_gpu_only": self.gpus == 1, "native_hf_model": True, "distributed_launcher": False}}
-        if mode == "infer" and self.gpus == 1:
-            import torch
-            if torch.cuda.device_count() != 1:
-                raise ValueError("Expected exactly 1 visible GPU; set CUDA_VISIBLE_DEVICES")
-        env = dict(os.environ)
-        if self.gpus == 0:
-            env["CUDA_VISIBLE_DEVICES"] = ""
-        env["PYTHONPATH"] = str(PACKAGE_PARENT)
-        env["HF_HUB_OFFLINE"] = env["TRANSFORMERS_OFFLINE"] = "1"
-        env["TOKENIZERS_PARALLELISM"] = "false"
+        env = self._worker_env(inference=mode == "infer")
         command = [sys.executable, "-m", "qwen_audio_jev.hf.worker", "--bundle", str(run / "request.json"),
                    "--mode", mode]
         with (run / "runtime.log").open("w") as log:
@@ -238,3 +231,59 @@ class JevModel:
             return json.loads((run / "input_check.json").read_text())
         validate = validate_stream_response if request.get("streaming") else validate_response
         return validate(data, json.loads((run / "response.json").read_text()))
+
+    def _worker_env(self, *, inference):
+        if inference and self.gpus == 1:
+            import torch
+            if torch.cuda.device_count() != 1:
+                raise ValueError("Expected exactly 1 visible GPU; set CUDA_VISIBLE_DEVICES")
+        env = dict(os.environ)
+        if self.gpus == 0:
+            env["CUDA_VISIBLE_DEVICES"] = ""
+        env["PYTHONPATH"] = str(PACKAGE_PARENT)
+        env["HF_HUB_OFFLINE"] = env["TRANSFORMERS_OFFLINE"] = "1"
+        env["TOKENIZERS_PARALLELISM"] = "false"
+        return env
+
+    def infer_batch(self, requests, *, base_dir=None):
+        """Run an ordered sequence of requests with one HF model and processor."""
+        if isinstance(requests, dict):
+            raise ValueError("infer_batch expects a sequence of request objects")
+        normalized = [normalize_request(request, base_dir) for request in requests]
+        if not normalized:
+            return []
+        return list(self._batch_responses(normalized, self.preflight()))
+
+    def _batch_responses(self, requests, checkpoint):
+        """Yield validated responses in order, keeping model state in one child."""
+        env = self._worker_env(inference=True)
+        self.work_dir.mkdir(parents=True, exist_ok=True)
+        batch = Path(tempfile.mkdtemp(prefix="batch_", dir=self.work_dir)).resolve()
+        command = [sys.executable, "-m", "qwen_audio_jev.hf.worker", "--batch"]
+        with (batch / "runtime.log").open("w", encoding="utf-8") as log:
+            process = subprocess.Popen(command, cwd=batch, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                       stderr=log, text=True, encoding="utf-8")
+            try:
+                for request in requests:
+                    run, data = self.prepare(request, checkpoint=checkpoint)
+                    try:
+                        process.stdin.write(json.dumps(str(run / "request.json")) + "\n")
+                        process.stdin.flush()
+                    except BrokenPipeError:
+                        pass
+                    for message in process.stdout:
+                        if message.rstrip() == "JEV_BATCH_RECORD_DONE":
+                            break
+                        log.write(message)
+                    else:
+                        raise RuntimeError(f"HF batch worker exited with code {process.wait()}; "
+                                           f"inspect {run / 'runtime.log'} and {batch / 'runtime.log'}")
+                    validate = validate_stream_response if request.get("streaming") else validate_response
+                    yield validate(data, json.loads((run / "response.json").read_bytes()))
+            finally:
+                if sys.exc_info()[0] is not None and process.poll() is None:
+                    process.terminate()
+                with suppress(BrokenPipeError):
+                    process.stdin.close()
+                process.stdout.close()
+                process.wait()

@@ -10,6 +10,7 @@ on:
       - 'third_party/runtime/FunASR/**'
       - 'tests/test_audio_decode.py'
       - 'tests/test_hf.py'
+      - 'tests/test_batch.py'
       - 'tests/test_decision_head.py'
       - 'examples/decision_heads/**'
       - 'tests/test_rlcd.py'
@@ -77,6 +78,10 @@ jobs:
         run: python -m unittest discover -v -s tests -p test_speech_commands_archive.py
       - name: Verify Speech Commands training and validation splits
         run: python -m unittest discover -v -s tests -p test_speech_commands_training.py
+      - name: HF batch worker and output contracts
+        run: |
+          python -m unittest discover -v -s tests -p test_batch.py
+          python -m unittest discover -v -s tests -p test_hf.py -k batch_worker
       - name: Decision head compatibility and integrity
         run: python -m unittest discover -v -s tests -p test_decision_head.py
       - name: Sampled calibration gradients

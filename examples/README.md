@@ -84,10 +84,11 @@ qwen-audio-jev --task noul \
 
 ### Batch requests
 
-Use one request per JSONL line. The default Hugging Face CLI starts a worker
-for each request. In the [vLLM environment](../docs/vllm.md#installation),
-all requests in one invocation share a resident FunASR engine. Both backends
-return one record per input line in the original order.
+Use one request per JSONL line. With SDK 0.4.0 or later, the default Hugging Face
+backend loads the model and audio processor once per batch. It writes each
+completed response in input order, including its original line number and
+question ID. In the [vLLM environment](../docs/vllm.md#installation), all
+requests in one invocation share a resident FunASR engine.
 
 ```bash
 # Hugging Face
@@ -97,6 +98,20 @@ qwen-audio-jev --batch examples/batch.jsonl --output "$JEV_RUN_DIR/batch.jsonl"
 ```bash
 # FunASR vLLM
 qwen-audio-jev --backend vllm --batch examples/batch.jsonl --output "$JEV_RUN_DIR/batch-vllm.jsonl"
+```
+
+To get the responses as a Python list on a Tiny CPU, pass the same requests
+and the directory used to resolve their audio paths:
+
+```python
+import json
+from pathlib import Path
+from qwen_audio_jev import JevModel
+
+batch = Path("examples/batch.jsonl")
+requests = [json.loads(line) for line in batch.read_text().splitlines() if line.strip()]
+answers = JevModel(gpus=0).infer_batch(requests, base_dir=batch.parent)
+print(answers[1]["answers"]["same_speaker"]["noul"])
 ```
 
 ### Python

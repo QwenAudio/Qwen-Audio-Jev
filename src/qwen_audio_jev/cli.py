@@ -1,6 +1,7 @@
 """Single-request and sequential JSONL inference command line interface."""
 
 import argparse
+from contextlib import closing, nullcontext
 import json
 import os
 from pathlib import Path
@@ -15,7 +16,7 @@ from .vllm_runner import JevVLLMModel
 def parser():
     result = argparse.ArgumentParser(
         description="Qwen-Audio-Jev audio decisions: Choice / Noul / Score.",
-        epilog="HF batches reload the model per request. vLLM batches share a resident pooling engine.")
+        epilog="HF and vLLM batches process requests in order with one resident model.")
     source = result.add_mutually_exclusive_group()
     source.add_argument("--input", type=Path, help="One simple request JSON; audio paths are relative to this file")
     source.add_argument("--batch", type=Path, help="JSONL requests; requires --output")
@@ -152,19 +153,20 @@ def main(argv=None):
         output = _ensure_new_output(args.output, model.checkpoint)
         if args.batch:
             requests = load_batch(args.batch)
+            rows = [request for _, request in requests]
             if use_vllm:
-                results = iter(model.infer_batch([request for _, request in requests]))
+                results = nullcontext(iter(model.infer_batch(rows)))
             else:
-                # Catch missing weights/runtime before creating even an empty output.
-                model.preflight(mode)
-                print("Sequential batch: each model request starts a worker and reloads the checkpoint. "
-                      "On failure, completed records remain in the output; existing output is never overwritten.",
-                      file=sys.stderr)
+                checkpoint = model.preflight(mode)
+                if mode == "infer":
+                    results = closing(model._batch_responses(rows, checkpoint))
+                else:
+                    results = closing(model.run_request(request, mode=mode) for request in rows)
             output.parent.mkdir(parents=True, exist_ok=True)
-            with output.open("x", encoding="utf-8") as stream:
+            with output.open("x", encoding="utf-8") as stream, results as responses:
                 for number, request in requests:
                     try:
-                        response = next(results) if use_vllm else model.run_request(request, mode=mode)
+                        response = next(responses)
                     except Exception as error:
                         raise RuntimeError(f"Batch line {number} "
                                            f"(question_id={request['question_id']!r}): {error}. "
