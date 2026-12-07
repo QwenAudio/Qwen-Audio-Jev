@@ -25,6 +25,31 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(result["choice"], "B")
         self.assertEqual(list(result["probabilities"]), ["B", "A"])
 
+    def test_ordered_choice_records_survive_sorted_object_keys(self):
+        options = {"speech": "Clear human speech", "music": None}
+        records = [{"name": name, "description": desc} for name, desc in options.items()]
+        for streaming in (False, True):
+            request = {"task": "choice", "question": "What is audible?", "audio": self.audio,
+                       "question_id": "sound", "streaming": streaming}
+            canonical = normalize_request({**request, "criteria": options})
+            wire = json.dumps({**request, "criteria": records}, sort_keys=True)
+            received = normalize_request(json.loads(wire))
+            self.assertEqual(list(received["criteria"].items()), list(options.items()))
+            self.assertEqual(bundle_for(received)["example"]["messages"],
+                             bundle_for(canonical)["example"]["messages"])
+            self.assertEqual(response_for(bundle_for(received), [.7, .3])["answers"]["sound"]["choice"],
+                             "speech")
+
+    def test_ordered_choice_records_reject_ambiguous_or_invalid_entries(self):
+        good = {"name": "bird", "description": None}
+        invalid = [good, "dog", {"name": "dog"}, {"description": "an animal"},
+                   {"name": "dog", "description": "an animal", "id": 2},
+                   {"name": [], "description": None}, {"name": "  ", "description": None},
+                   {"name": "dog", "description": False}, {"name": "dog", "description": " "}]
+        for entry in invalid:
+            with self.subTest(entry=entry), self.assertRaises(ValueError):
+                criteria_for("choice", [good, entry])
+
     def test_null_descriptions_preserved(self):
         criteria = {"bass": None, "brass": None}
         bundle = make_request("choice", "Which instrument?", criteria, [self.audio])
