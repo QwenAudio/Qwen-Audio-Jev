@@ -144,3 +144,27 @@ PYTHON
 The runtime replaces the step artifact on every emission. Reading it before sending the next packet preserves all 36 decisions. At EOF, the CLI also writes the completed timeline under `data.steps` in `custom_schema_output`.
 
 On the M4 above, the first printed decision took 3.1 s including model startup. The remaining decisions arrived about 28 ms apart with this packet-at-a-time driver. At a threshold of 0.5, the first speech detection ended at 1.60 s. Digital silence resumed at 4.48 s, and the next five windows still scored above threshold. The first score below threshold was 0.2205 at 5.44 s. Allow for startup and this observed endpoint delay when using a live microphone.
+
+## Use a browser microphone with RapidSpeech.cpp
+
+[RapidSpeech.cpp](https://github.com/RapidAI/RapidSpeech.cpp/blob/e7d3336459e19fe42f63e5484e107ae00049fe4c/docs/audio-jev.md#server-and-browser) provides a local web interface for Tiny. On macOS with Git, CMake, a C++ compiler and Python 3, build its server and convert the official checkpoint to the GGUF format its loader expects. The [Tiny weights and conversions](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny/blob/63057b786f90c0faf5a98ffaa285e05c9bb76a5d/LICENSE) carry CC BY-NC-SA 4.0.
+
+```bash
+git clone https://github.com/RapidAI/RapidSpeech.cpp.git
+cd RapidSpeech.cpp
+git checkout e7d3336459e19fe42f63e5484e107ae00049fe4c
+git submodule update --init --recursive
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DRS_BUILD_TESTS=OFF -DRS_METAL=OFF -DGGML_METAL=OFF
+cmake --build build --target rs-server --parallel 4
+
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install gguf numpy safetensors huggingface_hub
+checkpoint=$(python -c 'from huggingface_hub import snapshot_download; print(snapshot_download("FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny", revision="63057b786f90c0faf5a98ffaa285e05c9bb76a5d"))')
+python scripts/convert_audio_jev_to_gguf.py "$checkpoint" tiny-f16.gguf
+./build/rs-server --jev-model tiny-f16.gguf --cpu --threads 4 --host 127.0.0.1 --port 8765 --ws-port 8766
+```
+
+Open [the local workbench](http://127.0.0.1:8765/jev/). Select **流式** (streaming), **语音活动检测** (speech activity), then **麦克风** and **开始推理**. Allow microphone access, speak, and choose **停止录音**. The timeline shows a speech probability for each 160 ms of audio. You can also upload the [one-second “stop” WAV from Speech Commands](https://huggingface.co/datasets/FunAudioLLM/Jev-Tiny-Voice-Turn-Replay/resolve/5d22253b2eba2401032031ec5cc35c0655d59ffa/audio/stop-0cb74144.wav). With tail padding enabled, this recording yields six full steps and a final step at 1.00 s. [Recording credit and CC BY 4.0 license](https://huggingface.co/datasets/FunAudioLLM/Jev-Tiny-Voice-Turn-Replay#sources-selection-and-license)
+
+To connect another client, read `GET /v1/audio/jev` for the WebSocket port and path. Open one connection per recording, send the JSON start request, wait for `ready`, then send binary 16 kHz mono PCM16LE frames. Send `{"type":"finish"}` once and read through `done` to collect the final steps. A partial last chunk requires `pad_final_chunk: true` in this runtime. In a CPU replay, overlapping speech and silence connections each returned the same seven probabilities as when run alone. [Client protocol and examples](https://github.com/RapidAI/RapidSpeech.cpp/blob/e7d3336459e19fe42f63e5484e107ae00049fe4c/docs/audio-jev.md#server-and-browser)
