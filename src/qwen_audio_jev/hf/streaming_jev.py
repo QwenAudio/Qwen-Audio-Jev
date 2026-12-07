@@ -125,7 +125,13 @@ class JevStreamingSession:
     def push(self, samples):
         if self.closed:
             raise ValueError("Streaming session is closed")
-        samples = torch.as_tensor(samples).detach().to(device="cpu", dtype=torch.float32)
+        samples = torch.as_tensor(samples).detach()
+        if samples.dtype == torch.int16:
+            samples = samples.to(device="cpu", dtype=torch.float32) / 32768
+        elif samples.is_floating_point():
+            samples = samples.to(device="cpu", dtype=torch.float32)
+        else:
+            raise ValueError("push expects floating-point waveform samples or signed PCM16")
         if samples.ndim != 1 or not torch.isfinite(samples).all():
             raise ValueError("push expects finite mono 16 kHz samples")
         pending = torch.cat((self.buffer, samples))

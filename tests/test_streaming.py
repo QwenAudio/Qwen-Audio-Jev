@@ -91,6 +91,39 @@ class NativeStreamingTests(unittest.TestCase):
             torch.testing.assert_close(getattr(full, name)[:, :2], getattr(short, name), rtol=1e-4, atol=1e-5)
             torch.testing.assert_close(getattr(full, name)[:, :2], getattr(future, name)[:, :2], rtol=0, atol=0)
 
+    def test_session_scales_pcm16_and_preserves_float_packets(self):
+        import numpy as np
+        import torch
+        from qwen_audio_jev.hf.streaming_jev import JevStreamingSession
+
+        def session():
+            return JevStreamingSession(self.model, self.processor, task="noul", question="Speech?")
+
+        pcm = np.array([-32768, -1, 0, 1, 32767], dtype=np.int16)
+        encoded, reference = session(), session()
+        self.assertEqual(encoded.push(pcm), [])
+        self.assertEqual(reference.push(pcm.astype(np.float32) / 32768), [])
+        torch.testing.assert_close(encoded.buffer, reference.buffer, rtol=0, atol=0)
+        # The same scale applies even when an entire packet is very quiet.
+        quiet = torch.ones(2560, dtype=torch.int16)
+        self.assertEqual(encoded.push(quiet), reference.push(quiet.float() / 32768))
+        self.assertEqual(encoded.finish(pad_final_chunk=True), reference.finish(pad_final_chunk=True))
+        original = session()
+        original.push(torch.tensor([0.5, -1.25], dtype=torch.float64))
+        self.assertEqual(original.buffer.tolist(), [0.5, -1.25])
+
+    def test_session_rejects_ambiguous_sample_formats_before_buffering(self):
+        import torch
+        from qwen_audio_jev.hf.streaming_jev import JevStreamingSession
+
+        session = JevStreamingSession(self.model, self.processor, task="noul", question="Speech?")
+        session.push([0.25])
+        for packet in (torch.tensor([1], dtype=torch.uint8), torch.tensor([1], dtype=torch.int32),
+                       [1, 0], [True], torch.tensor([1+2j])):
+            with self.subTest(packet=packet), self.assertRaisesRegex(ValueError, "PCM16"):
+                session.push(packet)
+            self.assertEqual(session.buffer.tolist(), [0.25])
+
     def test_resident_session_emits_per_chunk_and_matches_file_decoding(self):
         import torch
         from qwen_audio_jev.hf.streaming_jev import (JevStreamingSession, chunk_features,

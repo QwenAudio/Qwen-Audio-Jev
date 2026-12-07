@@ -91,12 +91,21 @@ session = JevStreamingSession(
     criteria={'true': 'Human speech is active now.', 'false': 'No human speech is active now.'},
 )
 for samples in incoming_mono_16khz_chunks:
-    # One-dimensional float waveform at 16 kHz; arbitrary packet sizes.
+    # One-dimensional float or signed PCM16 packet at 16 kHz, of any length.
     for result in session.push(samples):
         print(result['time_seconds'], result['response'])
 for result in session.finish(pad_final_chunk=True):
     print(result['time_seconds'], result['response'])
 ```
+
+Pass mono waveform samples at 16 kHz. Floating-point packets keep their supplied
+amplitude (full scale is typically −1 to +1). For signed 16-bit NumPy arrays or
+PyTorch tensors, `-32768` maps to `-1.0` and `32767` maps to `32767 / 32768`.
+Convert other integer formats to floating-point waveform units before calling `push`.
+
+For a microphone sending little-endian PCM16 bytes, use `import numpy as np`
+and `samples = np.frombuffer(packet, dtype="<i2").astype(np.int16, copy=True)`.
+With SDK 0.4.3 or earlier, pass `samples.astype(np.float32) / 32768` to `push`.
 
 The model stays in memory; each session owns separate history. Every completed
 2560-sample chunk emits one result. Each session reuses completed batches of audio embeddings. The current audio
@@ -109,7 +118,7 @@ or questions in one session.
 
 Install the [FunASR vLLM environment](vllm.md#installation). Create a native Tiny engine,
 then start one session for each recording and question. The input iterator supplies
-mono 16 kHz floating-point waveform packets as they arrive.
+mono 16 kHz floating-point or signed PCM16 packets as they arrive.
 
 ```python
 import os
