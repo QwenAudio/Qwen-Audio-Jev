@@ -133,6 +133,8 @@ text prefix through vLLM for each decision. Native BF16 probabilities can cross
 classification thresholds differently from the reference backend. Calibrate on
 the session implementation you deploy.
 
+For a voice-agent example, [replay a short interruption](voice-turns.md) to see which 20 ms packets the application forwards while the avatar is talking.
+
 ## Task Examples
 
 See `examples/streaming_vad.json` and `examples/streaming_snr.json`.

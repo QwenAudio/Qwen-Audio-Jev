@@ -102,6 +102,8 @@ python benchmark/evaluate.py --data "$JEV_TEST" --predictions onnx-predictions.j
 
 ## Read speech activity per window
 
+To inspect how an application uses these probabilities during playback, [replay the same utterance with the avatar quiet and speaking](voice-turns.md).
+
 ```sh
 python examples/tiny_onnx.py examples/tasks/streaming_vad/demo.json --model-dir "$JEV_ONNX_MODEL" > vad.json
 python -c 'import json; r=json.load(open("vad.json")); print([(s["time_seconds"], round(s["response"]["answers"]["streaming_vad"]["noul"], 3)) for s in r["steps"][:4]])'
