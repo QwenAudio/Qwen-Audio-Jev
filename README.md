@@ -223,6 +223,8 @@ Download the official checkpoints from ModelScope and run the Tiny language exam
 
 ### 2. Install
 
+For a Python application, [install the SDK wheel with pip](docs/dependencies.md#install-from-a-wheel). To run the repository examples, clone the checkout below.
+
 ```bash
 git clone https://github.com/QwenAudio/Qwen-Audio-Jev.git
 cd Qwen-Audio-Jev
