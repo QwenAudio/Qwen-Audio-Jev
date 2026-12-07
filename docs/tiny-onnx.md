@@ -47,12 +47,40 @@ For your own pair, keep `audio` in reference/comparison order and set `audio_rol
 
 With four CPU threads on an Apple M4, the example gave 0.9965 with INT8 ONNX and 0.9962 with native FP32. Keeping the first recording and substituting [an utterance from speaker 1089](../examples/audios/tasks/0b1785dba56f22af426ccb25.wav) for the second gave 0.1318 and 0.1288, respectively. These two comparisons are examples of the output scale. [Recording credits](../examples/tasks/speaker_gender/audio_sources.json)
 
+## Use a fine-tuned decision head
+
+Use a [compact export from FunASR](../finetune/README.md) with the original Tiny INT8 graphs. Pass the exported `decision-head.json` and keep its sibling safetensors file alongside it. The runner checks the original Tiny base receipt, the five ONNX model assets (including the tokenizer), and the weights, then substitutes the selected Choice, Noul or Score layer in memory. The other two heads keep their original parameters. The same option works for whole clips, two-recording requests and single-input streaming. The supported Tiny export receipts come from [the original checkpoint](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny/tree/63057b786f90c0faf5a98ffaa285e05c9bb76a5d) and [its Transformers decision-pipeline update](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny/tree/7f2287fa927c0194cec8021a95de9d4489517683). Both contain identical base weights.
+
+Use the setup environment above to try the MInDS-14 banking head on a caller asking to change an address.
+
+```sh
+python -m pip install safetensors==0.8.0
+jev_head="$jev_onnx_work/minds14"
+hf download FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-MInDS14-en-US \
+  decision-head.json choice.safetensors request.json example.wav \
+  --revision 497901a26d6f897855588ee239fe0654ed610885 --local-dir "$jev_head"
+python - "$jev_head" <<'PYTHON'
+import json
+from pathlib import Path
+import sys
+
+folder = Path(sys.argv[1])
+request = json.loads((folder / "request.json").read_text())
+request["audio"] = ["example.wav"]
+(folder / "call.json").write_text(json.dumps(request))
+PYTHON
+python examples/tiny_onnx.py "$jev_head/call.json" --model-dir "$JEV_ONNX_MODEL" \
+  --decision-head "$jev_head/decision-head.json"
+```
+
+Read the label and all 14 probabilities under `answers.banking_intent`. Omit `--decision-head` to compare the original model. For your own recording, change the audio path in `call.json` and retain the training question, question ID and ordered criteria. INT8 probabilities can differ from native PyTorch inference. [MInDS-14 head, example and attribution](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-MInDS14-en-US)
+
 ## Classify a spoken command with the specialist
 
 The Speech Commands fine-tune distinguishes ten English commands, other words and recordings with no speech. With the setup above, add the 128 KiB Choice head to the existing INT8 graphs at startup. The graph files stay in place. The runner uses CPU ONNX Runtime, NumPy and the fixed training question and label order.
 
 ```sh
-python -m pip install safetensors==0.8.0 ml-dtypes==0.7.0
+python -m pip install safetensors==0.8.0
 hf download FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-Speech-Commands adapters/choice.safetensors \
   --revision 9afcace609c64bcd7645d468a9a5494e0ff7ccbb --local-dir "$jev_onnx_work/specialist"
 hf download FunAudioLLM/Jev-Tiny-Speech-Commands-v2-Test examples/unknown.wav --repo-type dataset \
