@@ -27,7 +27,11 @@ jobs:
           HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
         run: |
           python - <<'PY'
+          import base64
+          import hashlib
           import json
+          import re
+          import zipfile
           import math
           import tempfile
           from pathlib import Path
@@ -44,6 +48,25 @@ jobs:
               print(report, flush=True)
               directory = Path(next(line.removeprefix("Predictions and metrics: ")
                                     for line in report.splitlines() if line.startswith("Predictions and metrics: ")))
+              bundles = list(directory.parent.glob("export-*/jev-speech-commands-head.zip"))
+              assert len(bundles) == 1
+              bundle = bundles[0]
+              protocol = json.loads(next(Path(work).glob(".jev-speech-commands-cpu/data-*/protocol.json")).read_bytes())
+              export_cell = next(cell for cell in notebook.cells if cell.id == "export")
+              link = next(item.data["text/html"] for item in export_cell.outputs
+                          if "data:application/zip;base64," in item.get("data", {}).get("text/html", ""))
+              encoded = re.search(r'href="data:application/zip;base64,([^"]+)"', link).group(1)
+              assert base64.b64decode(encoded, validate=True) == bundle.read_bytes()
+              with zipfile.ZipFile(bundle) as archive:
+                  descriptor = json.loads(archive.read("decision-head.json"))
+                  weights = descriptor["weights"]
+                  assert sorted(archive.namelist()) == sorted(["request.json", "decision-head.json", weights])
+                  assert hashlib.sha256(archive.read(weights)).hexdigest() == descriptor["sha256"]
+                  assert archive.read("decision-head.json") == (bundle.parent / "head/decision-head.json").read_bytes()
+                  expected = dict(protocol["request"])
+                  expected.pop("audio", None)
+                  actual = json.loads(archive.read("request.json"))
+                  assert actual == expected and list(actual["criteria"]) == list(expected["criteria"])
               ids = []
               for name in ("original", "tuned"):
                   rows = [json.loads(line) for line in (directory / f"{name}.jsonl").read_text().splitlines()]
