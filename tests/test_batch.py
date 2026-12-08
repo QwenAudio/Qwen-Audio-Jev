@@ -28,6 +28,32 @@ class BatchTests(unittest.TestCase):
             code = main(arguments)
         return code, stdout.getvalue(), stderr.getvalue()
 
+    def test_duplicate_json_members_fail_before_output(self):
+        root = Path(self.audio).parent
+        criteria = '{"piano":"first","voice":null,"piano":"second"}'
+        # Write the JSON directly: a Python dict cannot represent the duplicate.
+        row = '{"task":"choice","question":"Which?","audio":' + json.dumps(self.audio) + ',"criteria":' + criteria + '}'
+        single = root / "request.json"
+        single.write_text(row, encoding="utf-8")
+        batch = root / "requests.jsonl"
+        batch.write_text(json.dumps(self.request("valid")) + "\n\n" + row, encoding="utf-8")
+        cases = [
+            (["--input", str(single)], str(single.resolve())),
+            (["--batch", str(batch)], "line 3"),
+            (["--task", "choice", "--question", "Which?", "--audio", self.audio,
+              "--criteria", criteria], None),
+        ]
+        for i, (args, context) in enumerate(cases):
+            with self.subTest(source=args[0]):
+                output = root / f"result-{i}.json"
+                code, stdout, stderr = self.invoke(args + ["--validate-only", "--output", str(output)])
+                self.assertEqual(code, 2)
+                self.assertEqual(stdout, "")
+                self.assertIn("Duplicate JSON key 'piano'", stderr)
+                if context:
+                    self.assertIn(context, stderr)
+                self.assertFalse(output.exists())
+
     def test_multilingual_json_on_legacy_and_utf8_output_streams(self):
         request = dict(self.request("language"), task="choice", criteria=["日本語", "français"])
         root = Path(self.audio).parent
