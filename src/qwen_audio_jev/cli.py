@@ -56,10 +56,20 @@ def parser():
     return result
 
 
+def _unique_json_object(pairs):
+    """Reject duplicate fields before dict construction loses a candidate or request value."""
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"Duplicate JSON key {key!r}")
+        result[key] = value
+    return result
+
+
 def load_request(path):
     path = Path(path).expanduser().resolve()
     try:
-        value = json.loads(path.read_text(encoding="utf-8"))
+        value = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_unique_json_object)
         return normalize_request(value, path.parent)
     except Exception as error:
         raise ValueError(f"{path}: {error}") from error
@@ -74,7 +84,7 @@ def load_batch(path):
             if not line.strip():
                 continue
             try:
-                value = json.loads(line)
+                value = json.loads(line, object_pairs_hook=_unique_json_object)
                 request = normalize_request(value, path.parent)
             except Exception as error:
                 qid = value.get("question_id", "q1") if "value" in locals() and isinstance(value, dict) else "?"
@@ -199,7 +209,7 @@ def main(argv=None):
                 data["pad_final_chunk"] = args.pad_final_chunk
             if args.criteria is not None:
                 try:
-                    data["criteria"] = json.loads(args.criteria)
+                    data["criteria"] = json.loads(args.criteria, object_pairs_hook=_unique_json_object)
                 except json.JSONDecodeError as error:
                     raise ValueError("--criteria/--range must be valid JSON") from error
             if args.audio_roles is not None:
