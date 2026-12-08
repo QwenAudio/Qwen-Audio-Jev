@@ -128,10 +128,10 @@ source .venv/bin/activate
 ### 3. 设置检查点和 GPU
 
 指定所选模型的检查点。加载器会根据检查点配置识别 Qwen-Audio-3.1-Jev 或 Qwen-Audio-3.1-Jev-Tiny。
+使用 GPU 时，先[检查当前进程可见的显卡](docs/environment.md#select-one-gpu)。在集群上保留调度器分配的卡，不要把卡号改成 0。
 
 ```bash
 export JEV_CHECKPOINT="/path/to/jev-hf"
-export CUDA_VISIBLE_DEVICES=0
 
 mkdir -p runs
 JEV_RUN_DIR=$(mktemp -d "$PWD/runs/inference.XXXXXX")

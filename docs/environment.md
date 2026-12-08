@@ -71,12 +71,34 @@ These sizes exclude the AR text output head, which is absent from both variants.
 Inference also uses GPU memory for audio features, intermediate activations,
 and runtime allocations. Actual usage depends on audio duration and sequence length.
 
+## Select one GPU
+
+On a cluster or in a container, keep the GPU visibility set by the scheduler
+or container runtime. On a self-managed machine with several GPUs, first select
+one you are authorized to use in your shell (for example, `export CUDA_VISIBLE_DEVICES=3`
+only if host GPU 3 is yours). The GPU backend needs one BF16-capable CUDA GPU.
+Tiny CPU users can skip this section.
+
+Before starting the GPU CLI, check what the same Python environment sees:
+
 ```bash
-export CUDA_VISIBLE_DEVICES=0
+python - <<'PY'
+import torch
+
+count = torch.cuda.device_count()
+if count != 1:
+    raise SystemExit(f"Expected one visible CUDA GPU; found {count}. Check your allocation.")
+print("cuda:0:", torch.cuda.get_device_name(0))
+PY
+```
+
+This only checks visibility; it does not load weights or test BF16 inference.
+
+```bash
 export JEV_CHECKPOINT=/path/to/jev-hf
 ```
 
-To use physical GPU 1, set `CUDA_VISIBLE_DEVICES=1`. The process sees it as
+The single visible GPU is addressed by the process as
 `cuda:0`. The CLI and Python API support single-GPU inference. Use an explicit
 single-device map when loading the model directly.
 
