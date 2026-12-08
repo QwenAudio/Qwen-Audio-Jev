@@ -240,5 +240,26 @@ qwen-audio-jev --input examples/choice.json --validate-only
 
 This check does not validate audio decoding or model predictions.
 
+To find out whether the audio and question actually fit, use the native HF
+input check. From the same checkout and Python environment as the Quick
+Start, point `JEV_CHECKPOINT` to your complete local Tiny export. The
+following command runs the tokenizer and audio frontend on CPU. It does
+not download weights or produce a decision:
+
+```bash
+python -m qwen_audio_jev --backend hf --input examples/choice.json \
+  --checkpoint "${JEV_CHECKPOINT:?Set JEV_CHECKPOINT to your local Tiny export}" \
+  --gpus 0 --seq-length 2048 --check-inputs --work-dir "$JEV_RUN_DIR"
+```
+
+On success, check for exit code 0, `status: INPUT_CHECK_PASS` and
+`sequence_tokens` in the JSON response. Text and audio share the token
+budget. If packing fails, the single-request CLI exits 2; follow the
+`runtime.log` path on stderr for the worker's diagnostic. On current
+source it breaks an over-limit request into audio and non-audio tokens.
+If the non-audio part alone exceeds the limit, shorten the question or
+candidate descriptions first: trimming the recording cannot make it fit.
+Do not retry an unchanged request or publish the private request logs.
+
 See [Audio Sources and Attribution](AUDIO_ATTRIBUTION.md) for the bundled clips'
 datasets, sample identifiers, authors, and licenses.
