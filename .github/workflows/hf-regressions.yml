@@ -84,10 +84,10 @@ jobs:
         run: python -m unittest discover -v -s tests -p test_speech_commands_archive.py
       - name: Verify Speech Commands training and validation splits
         run: python -m unittest discover -v -s tests -p test_speech_commands_training.py
-      - name: HF batch worker and output contracts
-        run: |
-          python -m unittest discover -v -s tests -p test_batch.py
-          python -m unittest discover -v -s tests -p test_hf.py -k batch_worker
+      - name: CLI batch input and output contracts
+        run: python -m unittest discover -v -s tests -p test_batch.py
+      - name: HF batch worker contracts
+        run: python -m unittest discover -v -s tests -p test_hf.py -k batch_worker
       - name: Streaming waveform and session contracts
         run: python -m unittest discover -v -s tests -p test_streaming.py
       - name: Decision head compatibility and integrity

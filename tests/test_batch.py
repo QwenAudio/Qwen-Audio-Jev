@@ -38,7 +38,7 @@ class BatchTests(unittest.TestCase):
         batch = root / "requests.jsonl"
         batch.write_text(json.dumps(self.request("valid")) + "\n\n" + row, encoding="utf-8")
         cases = [
-            (["--input", str(single)], str(single)),
+            (["--input", str(single)], str(single.resolve())),
             (["--batch", str(batch)], "line 3"),
             (["--task", "choice", "--question", "Which?", "--audio", self.audio,
               "--criteria", criteria], None),
