@@ -112,9 +112,15 @@ class JevProcessor:
                 speech.append(features.transpose(0, 1).contiguous())
 
         # The decoder stops at the User query, before User im_end or Assistant text.
-        if (len(input_ids) > self.max_length or input_ids[-1] != self.decision_token_id or
-                input_ids.count(self.decision_token_id) != 1):
-            raise ValueError("Audio packing failed; check audio and sequence length")
+        if len(input_ids) > self.max_length:
+            audio_tokens = sum(counts)
+            raise ValueError(
+                f"Audio packing failed: request requires {len(input_ids)} tokens "
+                f"({audio_tokens} audio, {len(input_ids) - audio_tokens} non-audio); "
+                f"max_length is {self.max_length}. Shorten the audio or prompt."
+            )
+        if not input_ids or input_ids[-1] != self.decision_token_id or input_ids.count(self.decision_token_id) != 1:
+            raise ValueError("Audio packing failed: expected exactly one decision token at the end")
         return BatchFeature({"input_ids": torch.tensor([input_ids], dtype=torch.long),
                              "speech": speech, "feature_beg": starts, "fake_token_len": counts,
                              "decision_position": len(input_ids) - 1})

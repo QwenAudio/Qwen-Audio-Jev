@@ -396,6 +396,21 @@ class NativeHFTests(unittest.TestCase):
             request = {"task": "noul", "question": "Is audio_0 speech?", "audio": str(path)}
             inputs = processor(request)
             tiny_inputs = tiny_processor(request)
+            total = int(inputs["input_ids"].shape[-1])
+            audio = sum(inputs["fake_token_len"])
+            processor.max_length = total
+            self.assertEqual(processor(request)["decision_position"], total - 1)
+            processor.max_length -= 1
+            with self.assertRaisesRegex(
+                ValueError,
+                f"requires {total} tokens .*{audio} audio, {total - audio} non-audio.*"
+                f"max_length is {total - 1}",
+            ):
+                processor(request)
+            processor.max_length = total
+            processor.decision_token_id = -1
+            with self.assertRaisesRegex(ValueError, "one decision token at the end"):
+                processor(request)
         self.assertEqual(inputs["speech"][0].shape[1], 128)
         self.assertNotEqual(inputs["speech"][0].shape[0], 128)
         self.assertEqual(inputs["input_ids"].shape[1], inputs["decision_position"] + 1)
