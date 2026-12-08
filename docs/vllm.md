@@ -31,9 +31,9 @@ The SDK accepts `backbone_cache_dir` to select a directory outside the checkpoin
 
 Set the checkpoint path and visible GPU. These examples use Tiny. For the base
 model, see the [tested memory settings](#validation-on-one-gpu).
+[Check the allocated GPU](environment.md#select-one-gpu) in the same environment before running the commands.
 
 ```sh
-export CUDA_VISIBLE_DEVICES=0
 export JEV_CHECKPOINT=/path/to/Qwen-Audio-3.1-Jev-Tiny
 qwen-audio-jev --backend vllm --input examples/choice.json
 qwen-audio-jev --backend vllm --batch examples/batch.jsonl --output decisions.jsonl

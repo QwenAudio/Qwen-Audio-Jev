@@ -254,10 +254,11 @@ For vendor images with existing dependency conflicts, add
 
 Use the checkpoint for the model selected in step 1. The loader detects Qwen-Audio-3.1-Jev
 or Qwen-Audio-3.1-Jev-Tiny from the checkpoint configuration.
+For the GPU path, [check the allocated device](docs/environment.md#select-one-gpu)
+before running the example. Keep any GPU selection made by your scheduler.
 
 ```bash
 export JEV_CHECKPOINT="/path/to/jev-hf"
-export CUDA_VISIBLE_DEVICES=0
 
 mkdir -p runs
 JEV_RUN_DIR=$(mktemp -d "$PWD/runs/inference.XXXXXX")

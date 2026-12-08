@@ -67,13 +67,14 @@ The loader also recognizes checkpoint architecture keys `base` and `tiny`.
 Use weights and a tokenizer trained for the system/request → user/audio/`<decide>`
 layout. Older prompt checkpoints require their matching inference code; changing
 only the tokenizer does not migrate a model.
+For the GPU examples below, [select one GPU](environment.md#select-one-gpu) before launching the CLI.
 
 ```bash
-CUDA_VISIBLE_DEVICES=0 qwen-audio-jev \
+qwen-audio-jev \
   --variant qwen-audio-3.1-jev --checkpoint /path/to/jev-base-hf \
   --input /path/to/request.json --output output-base.json
 
-CUDA_VISIBLE_DEVICES=0 qwen-audio-jev \
+qwen-audio-jev \
   --variant qwen-audio-3.1-jev-tiny --checkpoint /path/to/jev-tiny-hf \
   --input /path/to/request.json --output output-tiny.json
 ```
@@ -215,8 +216,8 @@ model = AutoModel.from_pretrained(
 
 Load model code from sources you trust. The loader validates all parameters,
 freezes them, and sets evaluation mode. Run forward passes with gradients
-disabled and one question per request. To use physical GPU 1, set
-`CUDA_VISIBLE_DEVICES=1` and keep `cuda:0` in the device map.
+disabled and one question per request. Keep the allocated device visible and
+use `cuda:0` in the single-device map, regardless of its host GPU number.
 
 The model reads the hidden state of `<decide>` at the end of the User audio
 message for its decision. Qwen-Audio-3.1-Jev-Tiny streaming reads each `<decide_streaming>` state;
