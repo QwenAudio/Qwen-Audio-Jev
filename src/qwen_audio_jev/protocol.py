@@ -86,7 +86,14 @@ def normalize_request(data, base_dir=None):
         raise ValueError("Unknown request fields: " + ", ".join(sorted(map(str, extra))))
     task = _aliased(data, "task", "type")
     question = _aliased(data, "question", "instructions")
-    criteria = _aliased(data, "criteria", "range", [0, 1] if task == "noul" else None)
+    if task == "choice" and "criteria" in data and "range" in data:
+        criteria = criteria_for(task, data["criteria"])
+        alternate = criteria_for(task, data["range"])
+        # Each position corresponds to a model output, even for object-form options.
+        if list(criteria.items()) != list(alternate.items()):
+            raise ValueError("Conflicting 'criteria' and 'range'")
+    else:
+        criteria = _aliased(data, "criteria", "range", [0, 1] if task == "noul" else None)
     audios = data.get("audio")
     if isinstance(audios, str):
         audios = [audios]

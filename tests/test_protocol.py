@@ -198,6 +198,25 @@ class ProtocolTests(unittest.TestCase):
             normalize_request({"task": "choice", "type": "score", "question": "Which?",
                                "criteria": ["a", "b"], "audio": self.audio})
 
+    def test_choice_aliases_compare_candidate_sequence_and_descriptions(self):
+        options = {"speech": "Spoken words", "music": None}
+        records = [{"name": k, "description": v} for k, v in options.items()]
+        base = {"task": "choice", "question": "Which?", "audio": self.audio}
+        for primary, alias in ((options, records), (records, options), (options, options)):
+            with self.subTest(primary=primary, alias=alias):
+                normalized = normalize_request({**base, "criteria": primary, "range": alias})
+                self.assertEqual(list(normalized["criteria"].items()), list(options.items()))
+        for alias in (dict(reversed(list(options.items()))), list(reversed(records)),
+                      {"speech": None, "music": None}):
+            with self.subTest(alias=alias), self.assertRaisesRegex(ValueError, "Conflicting"):
+                normalize_request({**base, "criteria": options, "range": alias})
+
+    def test_noul_alias_object_key_order_remains_irrelevant(self):
+        criteria = {"true": "Speech", "false": "Silence"}
+        result = normalize_request({"task": "noul", "question": "Speech?", "audio": self.audio,
+                                    "criteria": criteria, "range": dict(reversed(list(criteria.items())))})
+        self.assertEqual(result["criteria"], criteria)
+
     def test_unknown_fields_and_empty_roles_rejected(self):
         base = {"task": "noul", "question": "Speech?", "audio": self.audio}
         for extra in ({"criterias": [0, 1]}, {"audio_roles": []}, {"question_id": ""}):
