@@ -103,7 +103,11 @@ and later. Save this request in `examples/` to replay the included recording.
 
 Use a distinct `name` and an explicit `description` (text or `null`) in
 every record. The SDK builds the model's named criteria object in array
-order. When calling a service that expects the native `questions` object
+order. SDK 0.6.0 rejects repeated candidate names in this array, but its CLI
+silently keeps the last value if the JSON text specifies an object key twice.
+The [source fix](https://github.com/QwenAudio/Qwen-Audio-Jev/pull/105)
+rejects duplicate JSON keys as well.
+When calling a service that expects the native `questions` object
 directly, preserve the order of its named criteria in the serialized JSON.
 
 Illustrative response:
@@ -112,10 +116,10 @@ Illustrative response:
 {
   "model": "qwen-audio-3.1-jev",
   "answers": {
-    "instrument_family": {
+    "audio_content": {
       "type": "choice",
-      "choice": "bass",
-      "probabilities": {"bass": 0.8, "guitar": 0.15, "keyboard": 0.05}
+      "choice": "music",
+      "probabilities": {"speech": 0.15, "music": 0.8, "noise": 0.05}
     }
   }
 }
