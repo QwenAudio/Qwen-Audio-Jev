@@ -6,6 +6,7 @@ from io import StringIO
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -23,6 +24,69 @@ import test_hf as hf_fixture
 
 
 class TaskDataTests(unittest.TestCase):
+    def test_duplicate_fields_in_labelled_jsonl_fail_before_training_or_scoring(self):
+        # Raw JSON keeps the conflicting fields that a Python dict would collapse.
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'labels.jsonl'
+            (path.parent / 'clip.wav').write_bytes(b'placeholder')
+            row = ('{"id":"one","split":"train","target":"yes","request":'
+                   '{"task":"choice","question":"Which word?","audio":"clip.wav",'
+                   '"criteria":{"yes":"Yes","no":"No"}}}')
+            for key, bad in [
+                ('split', row.replace('"split"', '"split":"test","split"')),
+                ('target', row.replace('"target"', '"target":"no","target"')),
+                ('yes', row.replace('"yes":"Yes"', r'"y\u0065s":"First","yes":"Yes"')),
+                ('audio', row.replace('"audio"', '"audio":"missing.wav","audio"')),
+            ]:
+                path.write_text('\n\n' + bad, encoding='utf-8')
+                for training in (False, True):
+                    with self.subTest(key=key, training=training):
+                        with self.assertRaisesRegex(ValueError, f"labels[.]jsonl:3: Duplicate JSON key '{key}'"):
+                            load_examples(path, training=training)
+
+    def test_labelled_jsonl_preserves_unicode_and_reports_non_object_rows(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'labels.jsonl'
+            (path.parent / 'clip.wav').write_bytes(b'placeholder')
+            question = '哪个\u2028词？'
+            request = dict(task='choice', question=question, audio='clip.wav', criteria={'是': None, '否': None})
+            row = dict(id='1', split='train', request=request, target='是')
+            first = json.dumps(row, ensure_ascii=False)
+            path.write_text(first + '\n', encoding='utf-8')
+            parsed = load_examples(path, training=True)[0]
+            self.assertEqual(parsed['request']['question'], question)
+            self.assertEqual(list(parsed['request']['criteria']), ['是', '否'])
+            path.write_text(first + '\n\n[]\n', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, r'labels[.]jsonl:3: .*JSON object'):
+                load_examples(path)
+
+    def test_evaluator_rejects_duplicate_prediction_fields_before_output(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            data = root / 'data.jsonl'
+            predictions = root / 'predictions.jsonl'
+            output = root / 'metrics.json'
+            request = normalize_request(dict(task='noul', question='Speech?',
+                                             audio=str(ROOT / 'examples/audios/score.wav')))
+            write_jsonl(data, [dict(id='one', split='test', request=request, target=1)])
+            answer = response_for(bundle_for(request), 0.9)
+            raw = json.dumps(dict(id='one', response=answer))
+            command = [sys.executable, str(ROOT / 'benchmark/evaluate.py'), '--data', str(data),
+                       '--predictions', str(predictions), '--output', str(output)]
+            for key, bad in [('id', raw.replace('"id":', '"id":"wrong","id":')),
+                             ('noul', raw.replace('"noul":', '"noul":0.1,"noul":'))]:
+                with self.subTest(key=key):
+                    self.assertNotEqual(bad, raw)
+                    predictions.write_text('\n' + bad, encoding='utf-8')
+                    rejected = root / f'invalid-{key}.json'
+                    result = subprocess.run([*command[:-1], str(rejected)], capture_output=True, text=True)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn(f"predictions.jsonl:2: Duplicate JSON key '{key}'", result.stderr)
+                    self.assertFalse(rejected.exists())
+            predictions.write_text(raw + '\n', encoding='utf-8')
+            subprocess.run(command, check=True, capture_output=True)
+            self.assertEqual(json.loads(output.read_bytes())['accuracy'], 1)
+
     def test_noul_vote_fraction_metrics_and_training_baseline(self):
         request = normalize_request({'task': 'noul', 'question': 'Sounds happy?',
                                      'audio': [str(ROOT / 'examples/audios/score.wav')]})

@@ -101,6 +101,12 @@ Training, evaluation and demos share the same labelled JSONL format. `request`
 contains inference inputs; `target` is stored separately and never included in
 the model question. Relative audio paths resolve against the JSONL directory.
 
+With the SDK from this checkout, every JSON object must have unique field
+names. If validation reports `train.jsonl:3: Duplicate JSON key 'target'`,
+check line 3 against the original annotation and fix the exporter. A normal
+JSON viewer may show only the last value. Check the raw text before editing.
+The same rule applies to `split` and nested option names in `request.criteria`.
+
 ```json
 {"id":"language-0001","task_id":"language","split":"train","request":{"task":"choice","question_id":"language","question":"Which language is spoken in audio_0?","criteria":{"English":null,"Mandarin Chinese":null,"Japanese":null},"audio":["audio/0001.wav"]},"target":"English","provenance":{"source":"my-labelled-data","speaker_id":"speaker-001"}}
 ```

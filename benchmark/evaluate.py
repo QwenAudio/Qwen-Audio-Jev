@@ -9,6 +9,29 @@ from qwen_audio_jev.data import load_examples
 from metrics import evaluate
 
 
+def read_predictions(path):
+    # The standalone scorer also runs with installed SDKs predating strict JSON input.
+    def unique_fields(pairs):
+        obj = {}
+        for key, value in pairs:
+            if key in obj:
+                raise ValueError(f"Duplicate JSON key {key!r}")
+            obj[key] = value
+        return obj
+
+    with path.open(encoding='utf-8') as stream:
+        for number, line in enumerate(stream, 1):
+            if not line.strip():
+                continue
+            try:
+                row = json.loads(line, object_pairs_hook=unique_fields)
+                if not isinstance(row, dict) or not isinstance(row.get('id'), str) or 'response' not in row:
+                    raise ValueError('Expected a prediction object with a string id and a response')
+                yield row
+            except ValueError as error:
+                raise ValueError(f'{path}:{number}: {error}') from error
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--data', type=Path, required=True)
@@ -21,7 +44,7 @@ def main():
                    help='Score non-streaming Noul vote fractions with clip-equal MSE and a training-mean baseline.')
     args = p.parse_args()
     rows = load_examples(args.data)
-    predictions = [json.loads(line) for line in args.predictions.read_text().splitlines() if line.strip()]
+    predictions = list(read_predictions(args.predictions))
     training = load_examples(args.noul_vote_baseline, training=True) if args.noul_vote_baseline else None
     result = evaluate(rows, predictions, threshold=args.threshold, choice_calibration=args.choice_calibration,
                       noul_vote_baseline=training)

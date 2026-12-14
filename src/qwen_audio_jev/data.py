@@ -7,6 +7,16 @@ import wave
 from .protocol import normalize_request
 
 
+def unique_json_object(pairs):
+    """Reject duplicate fields before dict construction loses a label or candidate."""
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"Duplicate JSON key {key!r}")
+        result[key] = value
+    return result
+
+
 def validate_target(request, target):
     task = request['task']
     if task == 'choice':
@@ -22,11 +32,14 @@ def load_examples(path, *, training=False, allow_eval_examples=False):
     """Resolve audio relative to JSONL and reject invalid labels before model load."""
     path = Path(path).expanduser().resolve()
     rows, ids = [], set()
-    for number, line in enumerate(path.read_text(encoding='utf-8').splitlines(), 1):
+    # splitlines() would also split valid Unicode separators inside JSON strings.
+    for number, line in enumerate(path.read_text(encoding='utf-8').split('\n'), 1):
         if not line.strip():
             continue
         try:
-            row = json.loads(line)
+            row = json.loads(line, object_pairs_hook=unique_json_object)
+            if not isinstance(row, dict):
+                raise ValueError('Each labelled example must be a JSON object')
             if not isinstance(row.get('id'), str) or not row['id'].strip() or row['id'] in ids:
                 raise ValueError('Each example needs a unique nonempty string id')
             if row.get('split') not in {'train', 'validation', 'test', 'demo'}:
