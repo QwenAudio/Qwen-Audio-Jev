@@ -320,6 +320,111 @@ class TaskDataTests(unittest.TestCase):
         self.assertTrue(row['request']['streaming'])
 
 
+class SplitCheckTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        for name, value in [('a', 1), ('b', 2), ('c', 3)]:
+            with wave.open(str(self.root / (name + '.wav')), 'wb') as stream:
+                stream.setparams((1, 2, 16000, 0, 'NONE', ''))
+                stream.writeframes(bytes([value, 0]) * 2560)
+
+    def row(self, split, name, audio, speaker=None):
+        return dict(id=name, split=split, target=1, provenance={'speaker': speaker},
+                    request=dict(task='noul', question='Same source?', audio=audio))
+
+    def check(self, train, validation, test=None, group=False, code=0):
+        args = [sys.executable, '-S', str(ROOT / 'benchmark/check_splits.py')]
+        for name, rows in [('train', train), ('validation', validation), ('test', test)]:
+            if rows is not None:
+                path = self.root / (name + '.jsonl')
+                path.write_text(''.join(json.dumps(row) + '\n' for row in rows), encoding='utf-8')
+                args.extend(['--' + name, str(path)])
+        if group:
+            args.extend(['--group-key', 'speaker'])
+        proc = subprocess.run(args, cwd=self.root.parent, text=True, capture_output=True,
+                              env=dict(os.environ, PYTHONPATH=''), timeout=20)
+        self.assertEqual(proc.returncode, code, (proc.stdout, proc.stderr))
+        self.assertNotIn('Traceback', proc.stderr)
+        if code == 2:
+            self.assertEqual(proc.stdout, '')
+            return proc.stderr
+        self.assertNotIn(str(self.root), proc.stdout)
+        return json.loads(proc.stdout)
+
+    def test_intra_split_reuse_and_streaming(self):
+        train = [self.row('train', 't1', 'a.wav'), self.row('train', 't2', 'a.wav')]
+        train[0]['request']['streaming'] = True
+        train[0]['target'] = [1]
+        result = self.check(train, [self.row('validation', 'v', 'b.wav')])
+        self.assertEqual(result['status'], 'NO_OVERLAP_DETECTED')
+        self.assertEqual(result['splits']['train']['records'], 2)
+        self.assertEqual(result['splits']['train']['unique_audio'], 1)
+        self.assertEqual(result['fingerprints'], {'pcm_wav': 2, 'file_bytes': 0})
+        self.assertIsNone(result['group_key'])
+
+    def test_pcm_with_different_metadata_and_swapped_pair_roles(self):
+        data = (self.root / 'a.wav').read_bytes()
+        # Add a RIFF chunk before the sample data without changing any samples.
+        edited = data[:36] + b'JUNK\x04\x00\x00\x00note' + data[36:]
+        (self.root / 'copy.wav').write_bytes(edited[:4] + (len(edited)-8).to_bytes(4, 'little') + edited[8:])
+        train = self.row('train', 't', ['b.wav', 'a.wav'])
+        validation = self.row('validation', 'v', ['copy.wav', 'c.wav'])
+        for row in [train, validation]:
+            row['request']['audio_roles'] = ['reference', 'comparison']
+        result = self.check([train], [validation], code=1)
+        self.assertEqual(result['status'], 'OVERLAP')
+        match = result['comparisons'][0]
+        self.assertEqual(match['audio'], 1)
+        self.assertEqual(match['affected_records'], {'train': 1, 'validation': 1})
+        self.assertEqual(match['examples']['audio'], [[{'id': 't', 'slot': 1}, {'id': 'v', 'slot': 0}]])
+
+    def test_test_split_is_checked_against_both_and_group_values_are_private(self):
+        train = self.row('train', 't', 'a.wav', ['private-A', 'private-B'])
+        validation = self.row('validation', 'v', 'b.wav', 42)
+        test = self.row('test', 'v', 'c.wav', ['private-B', '42'])
+        report = self.check([train], [validation], [test], group=True, code=1)
+        self.assertNotIn('private-', json.dumps(report))
+        self.assertEqual([(c['splits'], c['ids'], c['audio'], c['groups']) for c in report['comparisons']],
+                         [(['train', 'validation'], 0, 0, 0), (['train', 'test'], 0, 0, 1),
+                          (['validation', 'test'], 1, 0, 1)])
+
+    def test_exact_bytes_for_other_formats_and_bounded_examples(self):
+        for name in ['one.flac', 'two.flac']:
+            (self.root / name).write_bytes(b'opaque fixture')
+        a = [self.row('train', str(n), 'one.flac') for n in range(12)]
+        b = [self.row('validation', str(n), 'two.flac') for n in range(12)]
+        report = self.check(a, b, code=1)
+        self.assertEqual(report['fingerprints']['file_bytes'], 2)
+        pair = report['comparisons'][0]
+        self.assertEqual((pair['ids'], pair['audio']), (12, 1))
+        self.assertEqual(len(pair['examples']['ids']), 5)
+        self.assertEqual(pair['affected_records'], {'train': 12, 'validation': 12})
+
+    def test_group_counts_include_all_members_and_deduplicate_multiple_hits(self):
+        train = [self.row('train', 't1', 'a.wav', 'A'), self.row('train', 't2', 'b.wav', 'A')]
+        val = [self.row('validation', 't1', 'a.wav', ['A', 'A']),
+               self.row('validation', 'v2', 'c.wav', 'A'),
+               self.row('validation', 'v3', 'c.wav', 'B')]
+        result = self.check(train, val, group=True, code=1)
+        pair = result['comparisons'][0]
+        self.assertEqual((pair['ids'], pair['audio'], pair['groups']), (1, 1, 1))
+        self.assertEqual(pair['affected_records'], {'train': 2, 'validation': 2})
+
+    def test_reject_wrong_split_incomplete_groups_and_truncated_wav(self):
+        a = self.row('train', 't', 'a.wav', 'first')
+        b = self.row('validation', 'v', 'b.wav')
+        self.assertIn('validation', self.check([a], [dict(b, split='test')], code=2))
+        for bad in (None, True, '', [], ['x', '  '], {}):
+            b['provenance']['speaker'] = bad
+            with self.subTest(value=bad):
+                self.assertIn('provenance.speaker', self.check([a], [b], group=True, code=2))
+        path = self.root / 'b.wav'
+        path.write_bytes(path.read_bytes()[:-2])
+        self.assertIn('truncated', self.check([a], [b], code=2))
+
+
 class MetricTests(unittest.TestCase):
     def test_binary_ties_perfect_and_single_class(self):
         tied=binary_metrics([0,1],[0.5,0.5])

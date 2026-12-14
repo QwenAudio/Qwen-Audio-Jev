@@ -14,6 +14,10 @@ recordings and runs. Put the unique identifier for each example in the JSONL
 row’s top-level `id`. The [request format](../docs/input-output.md#one-question-per-request)
 explains how the model uses the question ID.
 
+Before comparing a trained model with its base, [check the test split against
+both training and validation](../finetune/check-splits.md). Use `--group-key`
+to check source recordings or speakers when those IDs are available.
+
 For bundled, verified dialect calls, see the
 [internal dialect test-set examples](dialect/internal_test_set/README.md): one
 recorded correct Jev-Tiny example for each of eight dialects, with audio,
