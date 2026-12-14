@@ -1,5 +1,9 @@
 # Run a fine-tuned decision head on a shared Tiny checkpoint
 
+Have a portable head ZIP from the [CPU training notebook](../../finetune/speech_commands_cpu.ipynb)
+or the [Space](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=portable-head)?
+[Compare it locally](#compare-a-portable-zip-on-cpu) · [中文步骤](README.zh-CN.md)
+
 The native HF backend can load a trained Choice, Noul or Score layer into memory. The two published heads below use the same original Tiny checkpoint. Once the base is cached, switching between them requires only the selected head file. The other two layers keep their original weights.
 
 | Head | Additional download | Decision |
@@ -35,6 +39,57 @@ qwen-audio-jev --gpus 0 --decision-head runs/heads/joy/crema-joy.json \
 ```
 
 Keep the trained question, question ID and option order when reusing these heads. For Python requests, pass the JSON path as `JevModel(checkpoint, decision_head=path, gpus=0)`. For a labelled manifest, `python benchmark/run.py --data test.jsonl --checkpoint "$JEV_CHECKPOINT" --decision-head "$HEAD_JSON" --gpus 0 --output predictions.jsonl` loads the model once. The run receipt records the task and both SHA-256 values. The CLI uses CPU float32 with `--gpus 0` and CUDA bfloat16 with `--gpus 1`.
+
+## Compare a portable ZIP on CPU
+
+[compare.py](compare.py) runs the original and adapted Tiny models sequentially on
+the same audio. The recording and head stay on your machine. The output has the
+same four fields as the [hosted JavaScript example](../hosted-head/README.md).
+The SDK flag `--decision-head` takes a JSON descriptor. Pass a ZIP to this script instead.
+
+Start in the repository root in a Python 3.12 environment. Install matching CPU
+builds of PyTorch and TorchAudio, then run `python -m pip install -e '.[hf]'`
+or [install the SDK 0.6.0 wheel](../../docs/dependencies.md#install-from-a-wheel).
+Keep this script from the checkout. If you have a system FFmpeg, check that
+`ffmpeg -version` works in the same shell.
+
+The first two commands download the original Tiny checkpoint (about 1.73 GiB),
+a 16 KiB ZIP and a public telephone recording. Skip downloads for files you
+already have. Use a fresh directory for the checkpoint.
+
+```bash
+hf download FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny --revision 63057b786f90c0faf5a98ffaa285e05c9bb76a5d --local-dir jev-tiny
+hf download FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-NISQA-Live nisqa-live-score.zip example.wav --revision 44048dff53a161e25160577a0824bc8c2974e3dd --local-dir nisqa-head
+python examples/decision_heads/compare.py --validate-only nisqa-head/nisqa-live-score.zip nisqa-head/example.wav
+python examples/decision_heads/compare.py --checkpoint jev-tiny nisqa-head/nisqa-live-score.zip nisqa-head/example.wav
+```
+
+The last two commands work offline. `VALIDATED` checks the archive structure,
+declared Tiny base, weight digest, request and local file paths. Full inference
+also decodes audio and checks the checkpoint and tensors. The SDK saves local
+run files, including input paths. Set `JEV_WORK_DIR` to choose their directory.
+
+On the bundled noisy clip `c02_f3.wav`, a CPU run gave
+`original.mapped_score` **4.874** and `adapted.mapped_score` **3.287**.
+The 24-listener mean was **1.375**. Read `mapped_score` for this 1–5 scale.
+`adapted.score` is **2.287** on the 0–4 index. Each answer includes all five
+probabilities. See the [evaluation and recording credits](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-NISQA-Live)
+for the complete test set and terms.
+
+For your own ZIP, keep the saved question and criteria. Supply recordings
+in the order of `request.audio_roles` (one input by default). For a pair:
+
+```bash
+python examples/decision_heads/compare.py --checkpoint jev-tiny pair.zip reference.wav comparison.wav
+```
+
+The ZIP must contain exactly `request.json` (up to 8 KiB, without audio paths),
+`decision-head.json` (up to 2 KiB) and its named safetensors file at the root, up to
+200 KiB both packed and unpacked. Use trusted packages and short recordings.
+The returned `request` preserves the template, and `sha256` identifies the
+head weights. Read `choice` for the winning option or `noul` for the probability
+of the proposition. A digest or base mismatch requires the matching export.
+If decoding fails, check the indicated runtime log and your FFmpeg installation.
 
 ## CPU compatibility check
 
