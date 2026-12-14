@@ -8,6 +8,7 @@ Give Jev a recording, a question and a set of possible answers. In one forward p
 - **[Edit a CPU example in Colab](https://colab.research.google.com/github/QwenAudio/Qwen-Audio-Jev/blob/main/examples/first_audio_decision.ipynb)**. Upload a WAV, change the question and candidate answers, and compare their probabilities. [Preview or download the notebook](examples/first_audio_decision.ipynb).
 - **[Run Tiny on a local CPU](docs/environment.md#run-jev-tiny-on-cpu)**. Download the weights and run a first prediction with the commands in the guide. For GPU inference, follow the [quick start](#quick-start).
 - **[Fine-tune on your labeled recordings](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/task-guide.md)**. If you have a [Fun-ASR-Nano `wav.scp`](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/README.md#use-existing-fun-asr-nano-recordings), join recordings to labels by utterance ID. To try training, resuming and export with four generated WAV files, follow the [FunASR tutorial](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/README.md).
+- **[Check your splits before training](finetune/check-splits.md)**. Find shared recordings and speakers across training, validation and test manifests on a CPU. Two clips with different names can come from the same recording.
 
 ## Try a fine-tuned Tiny model
 

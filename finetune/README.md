@@ -14,6 +14,14 @@ The [CREMA-D listener-vote recipe](crema_d.md) trains the Noul head on fractions
 
 After exporting a portable Tiny decision head, you can [compare it with the original head from Node.js or a browser](../examples/hosted-head/README.md). The hosted example returns both predictions and the head weight checksum.
 
+## Check the split before training
+
+Different clip IDs can share an original recording. After preparing the manifests,
+[check for overlapping recordings and groups](check-splits.md) before selecting a
+checkpoint. This offline check needs only Python and the local files. The ESC-10
+example shows how a random split can share eight source recordings even when
+all clip IDs and samples differ. [中文指南](check-splits.md#中文指南)
+
 ## Choose a training entry point
 
 Both trainers accept the labelled JSONL format below and use Jev's processor, decision heads and supervised loss.
