@@ -35,6 +35,10 @@ the request and local paths; it does not run model inference.
 
 ## Evaluate
 
+[Compare the original and fine-tuned scores on these five clips](../../decision_heads/README.md#check-a-labelled-split) · [中文步骤](../../decision_heads/README.zh-CN.md)
+
+In the CPU example the average error drops, yet three predictions move farther from the listener mean. Listen to samples 4 and 5 above and compare their individual errors.
+
 See how the original Tiny model ranked 232 German call recordings against 24 listeners, inspect the results per recording, or reproduce the four-thread CPU run. [LIVETALK evaluation](../../../benchmark/quality/NISQA/README.md#reproduce-the-livetalk-call-quality-ranking-on-cpu)
 
 ## Prepare data and fine-tune

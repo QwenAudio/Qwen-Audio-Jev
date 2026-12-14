@@ -29,6 +29,8 @@ To fine-tune on a CPU, set `export JEV_TRAIN_DEVICE=cpu` in the FunASR walkthrou
 
 Score the original HF checkpoint and the trained HF directory against the same held-out test manifest. [Compare Tiny checkpoints on a CPU](../benchmark/README.md#compare-tiny-checkpoints-on-a-cpu) · [Jev benchmark](../benchmark/README.md) · [Using your own data with FunASR](https://github.com/modelscope/FunASR/blob/1ef6fd11ac06775a08a496c486dc33de42716ad5/examples/qwen_audio_jev/finetune/task-guide.md)
 
+If you exported only a portable head ZIP, [compare it with the original Tiny on a labelled split](../examples/decision_heads/README.md#check-a-labelled-split). The [Chinese walkthrough](../examples/decision_heads/README.zh-CN.md) uses the same five recordings to show how average error can decrease even as individual predictions get worse.
+
 ## Use Fun-ASR-Nano recordings for language identification
 
 If your recordings are already indexed in `wav.scp`, the FunASR recipe joins each audio path to a decision label by utterance ID. The Nano tutorial uses its original English and Chinese recordings. A one-epoch Tiny run trained on 20 clips and validated on 10. Both the original and fitted heads classified all 10 correctly. Some speakers occur in both splits. [Run the Nano tutorial](https://github.com/modelscope/FunASR/blob/1ef6fd11ac06775a08a496c486dc33de42716ad5/examples/qwen_audio_jev/finetune/README.md#use-existing-fun-asr-nano-recordings) · [中文教程](https://github.com/modelscope/FunASR/blob/1ef6fd11ac06775a08a496c486dc33de42716ad5/examples/qwen_audio_jev/finetune/README_zh.md#复用-fun-asr-nano-的录音索引)

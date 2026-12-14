@@ -6,6 +6,7 @@ import io
 import json
 from pathlib import Path
 import stat
+from statistics import mean
 from tempfile import TemporaryDirectory
 from zipfile import BadZipFile, ZIP_DEFLATED, ZIP_STORED, ZipFile
 import zlib
@@ -22,7 +23,7 @@ TINY_RECEIPT = "06272070fb934bd781090aa51eb609f36605557d20a7a0ff9f4a4bd1129ee520
 def _unique_fields(pairs):
     obj = dict(pairs)
     if len(obj) != len(pairs):
-        raise ValueError("Duplicate JSON field in head package")
+        raise ValueError("Duplicate JSON field")
     return obj
 
 
@@ -77,16 +78,20 @@ def _read_package(package, directory):
     return template, path, spec["sha256"]
 
 
+def _request(template, audio):
+    roles = template.get("audio_roles", ["input"])
+    if not isinstance(roles, list) or not 1 <= len(roles) <= 2:
+        raise ValueError("Expected one or two audio roles in request.json")
+    if len(audio) != len(roles):
+        raise ValueError(f"Expected {len(roles)} audio files in role order {roles}, got {len(audio)}")
+    return normalize_request({**template, "audio": [str(p) for p in audio]})
+
+
 def compare(package, audio, *, checkpoint=None, validate_only=False):
     """Use the same question, option order and audio for both CPU runs."""
     with TemporaryDirectory() as tmp:
         template, descriptor, digest = _read_package(package, Path(tmp))
-        roles = template.get("audio_roles", ["input"])
-        if not isinstance(roles, list) or not 1 <= len(roles) <= 2:
-            raise ValueError("Expected one or two audio roles in request.json")
-        if len(audio) != len(roles):
-            raise ValueError(f"Expected {len(roles)} audio files in role order {roles}, got {len(audio)}")
-        request = normalize_request({**template, "audio": [str(p) for p in audio]})
+        request = _request(template, audio)
         result = {"request": template, "sha256": digest}
         if validate_only:
             return dict(result, status="VALIDATED")
@@ -98,17 +103,87 @@ def compare(package, audio, *, checkpoint=None, validate_only=False):
         return result
 
 
+def _evaluation_rows(path, template):
+    from qwen_audio_jev import data
+
+    path = Path(path).expanduser()
+    if not hasattr(data, "unique_json_object"):
+        # The 0.6.0 wheel accepts duplicate fields. Check before it drops a label.
+        with path.open(encoding="utf-8") as stream:
+            for number, line in enumerate(stream, 1):
+                if line.strip():
+                    try:
+                        if not isinstance(json.loads(line, object_pairs_hook=_unique_fields), dict):
+                            raise ValueError("Expected a JSON object")
+                    except ValueError as error:
+                        raise ValueError(f"{path}:{number}: {error}") from error
+    rows = data.load_examples(path)
+    if len({row["split"] for row in rows}) != 1 or rows[0]["split"] == "train":
+        raise ValueError("Choose one validation, test or demo split, without training rows")
+    for row in rows:
+        request = row["request"]
+        try:
+            expected = _request(template, request["audio"])
+            # Dict equality alone ignores the order of Choice output positions.
+            if request != expected or list(request["criteria"]) != list(expected["criteria"]):
+                raise ValueError("Expected the package's offline question, ID, option order, scale and audio roles")
+        except ValueError as error:
+            raise ValueError(f"Record {row['id']!r}: {error}") from error
+    return rows
+
+
+def _loss(task, target, answer):
+    if task == "choice":
+        return int(answer["choice"] != target)
+    if task == "noul":
+        return (answer["noul"] - target) ** 2
+    # The manifest stores level indices even when the UI displays mapped_score.
+    return abs(answer["score"] - target)
+
+
+def compare_manifest(package, data, *, checkpoint=None, validate_only=False):
+    """Evaluate a small labelled split in manifest order with one CPU worker per head."""
+    with TemporaryDirectory() as tmp:
+        template, descriptor, digest = _read_package(package, Path(tmp))
+        rows = _evaluation_rows(data, template)
+        task = template["task"]
+        metric = {"choice": "accuracy", "noul": "mse", "score": "mae_levels"}[task]
+        result = dict(request=template, sha256=digest, records=len(rows), split=rows[0]["split"], metric=metric)
+        if validate_only:
+            return dict(result, status="VALIDATED")
+
+        requests = [row["request"] for row in rows]
+        items = [{"id": row["id"], "target": row["target"]} for row in rows]
+        losses = {}
+        for key, head in (("adapted", descriptor), ("original", None)):
+            model = JevModel(checkpoint, gpus=0, decision_head=head)
+            responses = model.infer_batch(requests)
+            if len(responses) != len(items):
+                raise RuntimeError(f"Incomplete {key} batch")
+            for item, response in zip(items, responses):
+                item[key] = response["answers"][template["question_id"]]
+            losses[key] = [_loss(task, item["target"], item[key]) for item in items]
+            result[key] = mean(e == 0 for e in losses[key]) if task == "choice" else mean(losses[key])
+        for item, before, after in zip(items, losses["original"], losses["adapted"]):
+            item["change"] = "improved" if after < before else "regressed" if after > before else "unchanged"
+        return dict(result, items=items)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("package", help="Tiny portable head ZIP")
-    parser.add_argument("audio", nargs="+", help="One or two local recordings in role order")
+    parser.add_argument("audio", nargs="*", help="One or two local recordings in role order")
+    parser.add_argument("--data", type=Path, help="Compare one labelled JSONL split instead of individual files")
     parser.add_argument("--checkpoint", help="Local Tiny directory (default: JEV_CHECKPOINT)")
     parser.add_argument("--validate-only", action="store_true",
                         help="Check package metadata, digest and paths without loading a checkpoint")
     args = parser.parse_args()
+    if bool(args.audio) == bool(args.data):
+        parser.error("Provide either local audio files or --data MANIFEST")
     try:
-        result = compare(args.package, args.audio, checkpoint=args.checkpoint,
-                         validate_only=args.validate_only)
+        run = compare_manifest if args.data else compare
+        result = run(args.package, args.data or args.audio, checkpoint=args.checkpoint,
+                     validate_only=args.validate_only)
     except (BadZipFile, OSError, ValueError, KeyError, RuntimeError, TypeError,
             OverflowError, EOFError, zlib.error) as exc:
         parser.error(str(exc))

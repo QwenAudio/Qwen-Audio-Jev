@@ -2,7 +2,7 @@
 
 Have a portable head ZIP from the [CPU training notebook](../../finetune/speech_commands_cpu.ipynb)
 or the [Space](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=portable-head)?
-[Compare it locally](#compare-a-portable-zip-on-cpu) · [中文步骤](README.zh-CN.md)
+[Compare one recording](#compare-a-portable-zip-on-cpu) · [Find regressions across recordings](#check-a-labelled-split) · [中文步骤](README.zh-CN.md)
 
 The native HF backend can load a trained Choice, Noul or Score layer into memory. The two published heads below use the same original Tiny checkpoint. Once the base is cached, switching between them requires only the selected head file. The other two layers keep their original weights.
 
@@ -90,6 +90,49 @@ The returned `request` preserves the template, and `sha256` identifies the
 head weights. Read `choice` for the winning option or `noul` for the probability
 of the proposition. A digest or base mismatch requires the matching export.
 If decoding fails, check the indicated runtime log and your FFmpeg installation.
+
+## Check a labelled split
+
+Did the head improve the average while making some recordings worse? Reuse
+the checkpoint and ZIP from [the single-clip example](#compare-a-portable-zip-on-cpu).
+The [five quality examples](../tasks/quality/samples.jsonl) and their WAVs
+are in this checkout. From the repository root, run both commands offline.
+
+```bash
+python examples/decision_heads/compare.py --validate-only --data examples/tasks/quality/samples.jsonl nisqa-head/nisqa-live-score.zip
+python examples/decision_heads/compare.py --checkpoint jev-tiny --data examples/tasks/quality/samples.jsonl nisqa-head/nisqa-live-score.zip
+```
+
+Look for `VALIDATED`, `records: 5` and `split: demo` in the first result.
+The second loads each model once on CPU. In one run the mean absolute error
+in level indices (`mae_levels`) fell from **1.004** to **0.920**, yet three
+recordings got worse. Read `items` to see both predictions for each ID.
+
+| ID | Listener mean | Original | Adapted | Absolute error |
+| --- | ---: | ---: | ---: | --- |
+| quality-4 | 4.667 | 4.672 | 3.836 | Increased |
+| quality-5 | 1.375 | 4.874 | 3.287 | Decreased |
+
+The table uses `target + 1` and `mapped_score` for this 1–5 scale. The script
+compares `target` with `score` on the original 0–4 scale. The large improvement
+on quality-5 outweighs several smaller regressions. These five demo clips
+illustrate the calculation. Use a separate test set for a performance claim.
+
+For your own ZIP, pass a small [labelled JSONL file](../../finetune/README.md#one-example-per-jsonl-line)
+from one offline `validation`, `test` or `demo` split. Keep IDs unique and audio
+paths relative to the file. Check that recordings and speakers are independent
+of training. The script checks split names and prompt consistency, including
+option order and audio roles. It cannot detect overlap with training audio.
+Fix mismatches at the indicated record before inference.
+
+| Task | Summary | When a row counts as `improved` |
+| --- | --- | --- |
+| Choice | Accuracy, higher is better | A wrong answer becomes correct |
+| Noul | Mean squared error, lower is better | The probability moves closer to the 0–1 target |
+| Score | Mean absolute error in levels, lower is better | The expected level moves closer to the target |
+
+`unchanged` means equal error, even if probabilities differ. The report
+includes IDs, labels and predictions. Keep it private for sensitive inputs.
 
 ## CPU compatibility check
 

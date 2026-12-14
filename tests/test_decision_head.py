@@ -256,3 +256,94 @@ class PortableComparisonTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     self.example.compare(self.package, [self.audio])
                 model.assert_not_called()
+
+    def manifest(self, targets, **last):
+        rows = [dict(id=f"clip-{i}", split="test", target=target,
+                     request=dict(self.template, audio=[self.audio.name]))
+                for i, target in enumerate(targets)]
+        rows[-1].update(last)
+        path = self.root / "records.jsonl"
+        path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+        return path
+
+    def test_compare_manifest_pairs_by_id_and_uses_level_indices(self):
+        self.bundle()
+        data = self.manifest([0.25, 1])
+        calls = []
+
+        def batch(model, requests):
+            calls.append(bool(model.decision_head))
+            self.assertEqual(model.gpus, 0)
+            self.assertEqual(len(requests), 2)
+            for request in requests:
+                self.assertNotIn("target", request)
+                self.assertNotIn("id", request)
+                self.assertEqual(request["audio"], [str(self.audio.resolve())])
+            scores = [0.25, 0.5] if model.decision_head else [1, 1]
+            return [{"answers": {"quality": {"score": s, "mapped_score": 1 + 4*s}}} for s in scores]
+
+        with patch.object(self.example.JevModel, "infer_batch", batch):
+            result = self.example.compare_manifest(self.package, data)
+        self.assertEqual(calls, [True, False])
+        self.assertEqual(result["metric"], "mae_levels")
+        self.assertEqual((result["original"], result["adapted"]), (0.375, 0.25))
+        self.assertEqual([r["id"] for r in result["items"]], ["clip-0", "clip-1"])
+        self.assertEqual([r["change"] for r in result["items"]], ["improved", "regressed"])
+        self.assertNotIn(self.audio.name, json.dumps(result))
+
+    def test_compare_manifest_rejects_mixed_splits_and_prompt_drift_before_loading(self):
+        self.descriptor["task"] = "choice"
+        self.template = dict(task="choice", question_id="command", question="Which?",
+                             criteria={"yes": None, "no": None})
+        self.bundle()
+        good = dict(self.template, audio=[self.audio.name])
+        with patch.object(self.example, "JevModel") as model:
+            for bad in [dict(split="train"), dict(split="demo"), dict(id="clip-0"),
+                        dict(request=dict(good, question_id="another")),
+                        dict(request=dict(good, question="Changed?")),
+                        dict(request=dict(good, criteria={"no": None, "yes": None})),
+                        dict(request=dict(good, audio_roles=["reference"])),
+                        dict(request=dict(good, audio=[self.audio.name] * 2))]:
+                with self.subTest(last=bad), self.assertRaises(ValueError):
+                    self.example.compare_manifest(self.package, self.manifest(["yes", "no"], **bad))
+            data = self.manifest(["yes", "no"])
+            self.assertEqual(self.example.compare_manifest(self.package, data, validate_only=True)["records"], 2)
+            model.assert_not_called()
+
+    def test_compare_manifest_accuracy_and_soft_vote_mse(self):
+        for task, criteria, targets, adapted, original, metric, expected in [
+            ("choice", ["z", "a"], ["z", "a"], ["z", "a"], ["a", "a"], "accuracy", (0.5, 1)),
+            ("noul", [0, 1], [0.25, 0.5], [0.25, 0.5], [0.75, 0.5], "mse", (0.125, 0)),
+        ]:
+            with self.subTest(task=task), patch.object(self.example.JevModel, "infer_batch") as batch:
+                self.descriptor["task"] = task
+                self.template = dict(task=task, question_id="q", question="Which?", criteria=criteria)
+                self.bundle()
+                data = self.manifest(targets)
+                batch.side_effect = [[{"answers": {"q": {task: item}}} for item in values]
+                                     for values in (adapted, original)]
+                result = self.example.compare_manifest(self.package, data)
+                self.assertEqual(result["metric"], metric)
+                self.assertEqual((result["original"], result["adapted"]), expected)
+                self.assertEqual([r["change"] for r in result["items"]], ["improved", "unchanged"])
+
+    def test_manifest_rejects_duplicate_targets_wrong_scale_and_training_data(self):
+        self.bundle()
+        with patch.object(self.example, "JevModel") as model:
+            data = self.manifest([0.25])
+            text = data.read_text(encoding="utf-8")
+            data.write_text(text.replace('"target":', '"target":0,"target":'), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Duplicate JSON"):
+                self.example.compare_manifest(self.package, data)
+            mismatch = dict(self.template, audio=[self.audio.name], score_values=[0, 1])
+            with self.assertRaisesRegex(ValueError, "clip-0"):
+                self.example.compare_manifest(self.package, self.manifest([0.25], request=mismatch))
+            with self.assertRaisesRegex(ValueError, "training"):
+                self.example.compare_manifest(self.package, self.manifest([1], split="train"))
+            model.assert_not_called()
+
+    def test_incomplete_manifest_predictions_cannot_produce_metrics(self):
+        self.bundle()
+        with patch.object(self.example.JevModel, "infer_batch", return_value=[]):
+            with self.assertRaisesRegex(RuntimeError, "Incomplete adapted batch"):
+                self.example.compare_manifest(self.package, self.manifest([0.25]))
