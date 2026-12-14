@@ -32,6 +32,8 @@ Choose an adaptation if its question and labels match your application. For othe
 | Fourteen English banking intents | [MInDS-14 Choice head](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-MInDS14-en-US) (131,392 bytes, for the original Tiny model) | [Listen and compare both heads](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=minds14-banking) · [Run the head with ONNX on CPU](tiny-onnx.md#use-a-fine-tuned-decision-head) |
 | Listener-rated telephone speech quality on a 1–5 scale | [NISQA Live Score head](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-NISQA-Live) (20,692 bytes, for the original Tiny checkpoint) | [Score a recording](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-NISQA-Live#score-a-recording-on-cpu) · [Reproduce the held-out evaluation](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-NISQA-Live/blob/44048dff53a161e25160577a0824bc8c2974e3dd/study/README.md) |
 
+Have a portable head ZIP? [Compare the original and fine-tuned answers locally](../examples/decision_heads/README.md#compare-a-portable-zip-on-cpu) on CPU without uploading a recording. [中文步骤](../examples/decision_heads/README.zh-CN.md)
+
 The listener-vote head is 2,234 bytes and requires the pinned original Tiny weights listed in its model card. The card includes a CPU scoring command. [Training recipes](../finetune/README.md)
 
 ### Checkpoint Directory

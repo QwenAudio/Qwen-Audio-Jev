@@ -1,9 +1,11 @@
 import hashlib
+import importlib.util
 import json
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
+from zipfile import ZIP_DEFLATED, ZipFile
 
 import torch
 from safetensors.torch import save_file
@@ -158,3 +160,99 @@ class DecisionHeadTests(unittest.TestCase):
             self.desc.write_text(json.dumps(dict(original, **patch)))
             with self.assertRaises(ValueError):
                 read_descriptor(self.desc)
+
+
+class PortableComparisonTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        script = Path(__file__).resolve().parents[1] / "examples/decision_heads/compare.py"
+        spec = importlib.util.spec_from_file_location("compare_heads", script)
+        cls.example = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.example)
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.audio = self.root / "first.wav"
+        self.audio.write_bytes(b"fixture")
+        self.package = self.root / "head.zip"
+        self.weights = b"test weights"
+        self.descriptor = dict(task="score", weights="score.safetensors",
+                               sha256=hashlib.sha256(self.weights).hexdigest(),
+                               base_receipt_sha256=self.example.TINY_RECEIPT)
+        self.template = dict(task="score", question_id="quality", question="How clear?",
+                             criteria=["low", "high"], score_values=[1, 5])
+
+    def bundle(self, **entries):
+        files = {"decision-head.json": json.dumps(self.descriptor),
+                 "request.json": json.dumps(self.template),
+                 "score.safetensors": self.weights}
+        with ZipFile(self.package, "w", ZIP_DEFLATED) as archive:
+            for name, data in {**files, **entries}.items():
+                archive.writestr(name, data)
+
+    def test_compare_returns_both_answers_and_keeps_audio_paths_local(self):
+        self.bundle()
+        seen = []
+
+        def infer(model, request):
+            seen.append(model.decision_head)
+            self.assertEqual(model.gpus, 0)
+            self.assertEqual(request["score_values"], [1, 5])
+            self.assertEqual(request["audio"], [str(self.audio.resolve())])
+            if model.decision_head:
+                path = Path(read_descriptor(model.decision_head)["weights"])
+                self.assertEqual(path.read_bytes(), self.weights)
+            return {"answers": {"quality": {"mapped_score": 3 if model.decision_head else 4}}}
+
+        with patch.object(self.example.JevModel, "infer", infer):
+            result = self.example.compare(self.package, [self.audio], checkpoint=self.root)
+        self.assertEqual(result, {"original": {"mapped_score": 4}, "adapted": {"mapped_score": 3},
+                                  "request": self.template, "sha256": self.descriptor["sha256"]})
+        self.assertEqual(len(seen), 2)
+        self.assertFalse(any(Path(p).exists() for p in seen if p))
+
+    def test_validate_only_checks_two_roles_and_ordered_choice_without_loading(self):
+        self.descriptor["task"] = "choice"
+        self.template = dict(task="choice", question_id="pair", question="Which one?",
+                             criteria=[{"name": "z", "description": None},
+                                       {"name": "a", "description": "Second"}],
+                             audio_roles=["reference", "comparison"])
+        self.bundle()
+        second = self.root / "second.wav"
+        second.write_bytes(b"other fixture")
+        with patch.object(self.example, "JevModel") as model:
+            with self.assertRaisesRegex(ValueError, "reference.*comparison.*got 1"):
+                self.example.compare(self.package, [self.audio], validate_only=True)
+            result = self.example.compare(self.package, [self.audio, second], validate_only=True)
+            self.assertEqual(result["request"], self.template)
+            self.assertEqual(result["status"], "VALIDATED")
+            model.assert_not_called()
+            infer = model.return_value.infer
+            infer.return_value = {"answers": {"pair": {"choice": "z"}}}
+            self.example.compare(self.package, [self.audio, second])
+            self.assertEqual(infer.call_count, 2)
+            for call in infer.call_args_list:
+                request = call.args[0]
+                self.assertEqual(request["audio"], [str(self.audio.resolve()), str(second.resolve())])
+                self.assertEqual(request["audio_roles"], ["reference", "comparison"])
+                self.assertEqual(list(request["criteria"]), ["z", "a"])
+
+    def test_reject_invalid_packages_before_inference(self):
+        for overrides in [
+            {"score.safetensors": b"wrong bytes"},
+            {"score.safetensors": b"x" * (205 * 1024)},
+            {"../extra": b"unexpected"},
+            {"decision-head.json": json.dumps(dict(self.descriptor, weights="../score.safetensors"))},
+            {"decision-head.json": json.dumps(dict(self.descriptor, base_receipt_sha256="0" * 64))},
+            {"request.json": json.dumps(dict(self.template, audio=["bundled.wav"]))},
+            {"request.json": json.dumps(dict(self.template, task="noul"))},
+            {"request.json": json.dumps(dict(self.template, score_values=[5, 1]))},
+            {"request.json": '{"task":"score",' + json.dumps(self.template)[1:]},
+        ]:
+            with self.subTest(fields=list(overrides)), patch.object(self.example, "JevModel") as model:
+                self.bundle(**overrides)
+                with self.assertRaises(ValueError):
+                    self.example.compare(self.package, [self.audio])
+                model.assert_not_called()

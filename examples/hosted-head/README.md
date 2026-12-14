@@ -41,4 +41,5 @@ For a first comparison, download the [16 KiB NISQA head ZIP](https://huggingface
 
 In the handler, `handle_file(input.files[0])` uploads a selected file. Pass the head as `package`, the recording as `first`, and either a second recording or `null` as `second`. After prediction, read `result.data[0].adapted` for the fine-tuned answer.
 
-The [local SDK guide](../../docs/huggingface.md) covers inference on your own machine.
+To keep recordings on your machine, [compare the same ZIP on a local CPU](../decision_heads/README.md#compare-a-portable-zip-on-cpu)
+using the Python SDK. It returns the same four JSON fields. [中文步骤](../decision_heads/README.zh-CN.md)
