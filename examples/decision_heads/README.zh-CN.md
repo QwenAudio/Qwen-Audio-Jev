@@ -26,6 +26,34 @@ python examples/decision_heads/compare.py --checkpoint jev-tiny nisqa-head/nisqa
 
 这是公开样本 `c02_f3.wav` 的一次 CPU 结果，24 位听者的平均分为 1.375。要和听者比较，请读取 `mapped_score`。两份回答都包含五档概率。其他任务可能采用不同分制。完整评测、录音来源和许可见[模型卡](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-NISQA-Live)。
 
+## 平均误差降了，哪些录音反而变差？
+
+沿用上面的原版 Tiny 和微调头 ZIP。仓库已经包含[五条质量评分样本](../tasks/quality/samples.jsonl)及其录音。在仓库根目录离线执行以下两条命令。
+
+```bash
+python examples/decision_heads/compare.py --validate-only --data examples/tasks/quality/samples.jsonl nisqa-head/nisqa-live-score.zip
+python examples/decision_heads/compare.py --checkpoint jev-tiny --data examples/tasks/quality/samples.jsonl nisqa-head/nisqa-live-score.zip
+```
+
+第一条命令返回 `VALIDATED`，记录数为 5，数据划分为 `demo`。第二条命令在 CPU 上分别加载一次微调版和原版。这次运行的平均绝对误差 `mae_levels` 从 **1.004** 降到 **0.920**，但有 3 条录音的误差变大。按 `items` 里的 ID 对照每条结果，可以看到两种情况。
+
+| ID | 听者均分 | 原版 | 微调后 | 绝对误差 |
+| --- | ---: | ---: | ---: | --- |
+| quality-4 | 4.667 | 4.672 | 3.836 | 增大 |
+| quality-5 | 1.375 | 4.874 | 3.287 | 减小 |
+
+表格按 1–5 分展示，本例中听者均分为 `target + 1`，预测值读取 `mapped_score`。脚本用 0–4 档位上的 `target` 和 `score` 计算误差。第 5 条的改善幅度足以抵消其他几条的小幅退步。五条演示样本只说明计算方法，判断模型效果需要独立测试集。
+
+换成自己的 ZIP 时，给 `--data` 传入小规模的[带标签 JSONL 文件](../../finetune/README.md#one-example-per-jsonl-line)。同一份文件只放 `validation`、`test` 或 `demo` 中的一种离线样本。每行 ID 唯一，录音相对路径以 JSONL 所在目录为准。脚本检查数据划分、问题及其 ID、候选顺序、分制和音频角色。遇到不一致时，先核对提示的那条记录。录音和说话人是否与训练集重叠，需要另行核实。
+
+| 任务 | 汇总指标 | 每条结果何时标为 `improved` |
+| --- | --- | --- |
+| Choice | 准确率，越高越好 | 由答错变为答对 |
+| Noul | 均方误差，越低越好 | 概率更接近 0–1 范围内的标签 |
+| Score | 档位平均绝对误差，越低越好 | 档位期望值更接近标签 |
+
+`unchanged` 表示误差相同，概率仍可能不同。报告包含 ID、标签和预测，处理敏感录音时请妥善保管。
+
 ## 换成自己的录音
 
 单段输入只需替换末尾的 WAV 路径。双段任务按 `request.audio_roles` 中的顺序提供文件。以下命令假设你的模板依次指定参考音和对比音。
