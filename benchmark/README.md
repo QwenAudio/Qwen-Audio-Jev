@@ -105,6 +105,14 @@ sequence length, software versions and elapsed time. A failed run may leave
 partial predictions. Scoring rejects missing, duplicate or extra IDs; choose a
 new output file when rerunning.
 
+Use the SDK from this checkout to validate labelled files. For example,
+`python benchmark/run.py --data test.jsonl --validate-only` checks the
+manifest without loading weights. Each JSON object needs unique keys, including
+the labels in `request.criteria`. The evaluator checks prediction fields too.
+For `predictions.jsonl:2: Duplicate JSON key 'id'`, inspect the raw second
+line and regenerate the predictions with one ID per record. Blank lines count
+in diagnostics. Reusing a question ID across different records is fine.
+
 | Task | Metrics |
 | --- | --- |
 | Fixed-label classification | Accuracy and macro-F1 over the complete candidate class set. |
