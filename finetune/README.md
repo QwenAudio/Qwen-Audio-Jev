@@ -187,6 +187,63 @@ Score benchmark MAE/RMSE divide native predictions and targets by K−1 to obtai
 errors on the 0–1 scale. Each task's examples retain their source questions and
 rating conventions; tasks can use different values of K.
 
+## Select a question from labelled ChatML
+
+The [Tiny model card](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny#ask-choice-noul-and-score-questions-with-transformers)
+asks three questions about one recording. Each training row needs one decision.
+Provide one user message and one labelled assistant reply per example. Use
+`--question-id` once per conversion to match a question and answer by key,
+regardless of their order. An unknown ID or missing answer stops the import and
+identifies the source line. If you previously imported multi-question ChatML,
+rebuild your manifests from the annotations. Older versions kept only the first
+question and used the task name as its ID.
+
+Run from the repository root with the SDK installed, FFmpeg on your path and a
+local `recording.wav`. Suppose a listener heard sea waves in the foreground and
+no speech. The illustrative annotations below use the exact Choice key, a Noul
+label of 0 and a zero-based Score of 2. Replace them with your own annotations.
+Keep model probabilities and predicted ratings out of the ground truth.
+
+```python
+import json
+
+prompt = {
+    "state": {"audio": [{"id": "audio_0", "role": "input"}]},
+    "questions": {
+        "q1": {"type": "choice", "instructions": "Which sound is most prominent in audio_0?",
+               "criteria": {"sea waves": "sea waves", "dog": "dog"}},
+        "speech": {"type": "noul", "instructions": "Does audio_0 contain speech?"},
+        "waves": {"type": "score", "instructions": "How prominent are the sea waves in audio_0?",
+                  "criteria": ["absent", "in the background", "in the foreground"]},
+    },
+}
+labels = {"answers": {"speech": {"noul": 0}, "waves": {"score": 2}, "q1": {"choice": "sea waves"}}}
+example = {"id": "clip-1", "messages": [
+    {"role": "user", "content": [
+        {"type": "input_audio", "input_audio": {"data": "recording.wav"}},
+        {"type": "text", "text": json.dumps(prompt)}]},
+    {"role": "assistant", "content": json.dumps(labels)},
+]}
+with open("annotations.jsonl", "x", encoding="utf-8") as f:
+    print(json.dumps(example), file=f)
+```
+
+```bash
+python benchmark/prepare.py --native annotations.jsonl --question-id waves \
+  --task wave_prominence --split train --output data/waves/train.jsonl
+python finetune/train.py --data data/waves/train.jsonl --validate-only
+```
+
+The output keeps `id=clip-1`, sets `task_id=wave_prominence` and uses
+`request.question_id=waves`, `request.task=score` and `target=2`. Select `speech`
+to import Noul with default criteria `[0, 1]`, or `q1` for Choice. Use separate
+output files and keep all questions for the same recording in the same split.
+For held-out data set `--split test` and validate with `benchmark/run.py`.
+
+Keep the same prompt ID for training, validation and inference. For a
+single question, omitting `--question-id` keeps the previous behavior of using
+`--task` as the prompt ID. The selector applies only to offline ChatML.
+
 ## Tiny streaming labels
 
 Use a streaming-trained Tiny checkpoint and its matching tokenizer. Input audio

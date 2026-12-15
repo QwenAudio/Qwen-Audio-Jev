@@ -24,35 +24,75 @@ INTENTS = ['abroad','address','app_error','atm_limit','balance','business_loan',
 
 
 def content_text(message):
-    value = message['content']
-    return value if isinstance(value,str) else next(x['text'] for x in value if x['type']=='text')
+    value = message.get('content')
+    if isinstance(value, str):
+        return value
+    if isinstance(value, list):
+        texts = [part.get('text') for part in value if isinstance(part, dict) and part.get('type') == 'text']
+        if len(texts) == 1 and isinstance(texts[0], str):
+            return texts[0]
+    raise ValueError(f"Expected one text payload in the {message['role']} message")
 
 
-def native_row(row,task_id):
+def _native_question(payload, response, question_id):
+    """Select one supervision pair by its exact source key, independent of JSON order."""
+    questions = payload.get('questions') if isinstance(payload, dict) else None
+    if not isinstance(questions, dict) or not questions:
+        raise ValueError('Expected a nonempty questions object')
+    if question_id is None:
+        if len(questions) != 1:
+            raise ValueError(f'Multiple questions found. Select one with --question-id from {list(questions)}')
+        question_id, = questions
+    if not question_id.strip() or question_id not in questions:
+        raise ValueError(f'Unknown question ID {question_id!r}. Available IDs: {list(questions)}')
+    question = questions[question_id]
+    heads = {'choice', 'noul', 'score'}
+    if (not isinstance(question, dict) or not isinstance(question.get('type'), str)
+            or question['type'] not in heads):
+        raise ValueError(f'Expected a choice, noul or score question for {question_id!r}')
+    task = question['type']
+    if not isinstance(question.get('instructions'), str) or not question['instructions'].strip():
+        raise ValueError(f'Missing instructions for question {question_id!r}')
+    if task != 'noul' and 'criteria' not in question:
+        raise ValueError(f'Missing criteria for question {question_id!r}')
+
+    answers = response.get('answers') if isinstance(response, dict) else None
+    answer = answers.get(question_id) if isinstance(answers, dict) else None
+    if (not isinstance(answer, dict) or answer.get('type', task) != task
+            or heads.intersection(answer) != {task}):
+        raise ValueError(f'Expected a matching {task} answer for question {question_id!r}')
+    return question, answer[task]
+
+
+def native_row(row, task_id, *, question_id=None):
     """Extract real request, attachments and native label from legacy ChatML."""
     extra = row.get('extra',{})
     if row.get('gold_status') == 'UNLABELED' or extra.get('gold_status') == 'UNLABELED':
         raise ValueError('Hidden gold is prediction-only; cannot produce a labelled benchmark')
-    user = next(m for m in row['messages'] if m['role']=='user')
-    assistant = next(m for m in row['messages'] if m['role']=='assistant')
-    payload = json.loads(content_text(user), object_pairs_hook=unique_json_object)
-    qid, q = next(iter(payload['questions'].items()))
-    answer = json.loads(content_text(assistant), object_pairs_hook=unique_json_object)['answers'][qid]
+    turns = [m for m in row.get('messages', []) if m.get('role') in ('user', 'assistant')]
+    if [m['role'] for m in turns] != ['user', 'assistant']:
+        raise ValueError('Expected one user message followed by one assistant message per labelled example')
+    user, assistant = turns
+    text = content_text(user)
+    payload = json.loads(text, object_pairs_hook=unique_json_object)
+    response = json.loads(content_text(assistant), object_pairs_hook=unique_json_object)
+    q, target = _native_question(payload, response, question_id)
     if 'audios' in user:
         # Resolve markers in order; never discard a concatenated segment silently.
-        keys = [k for group in re.findall(r'<\|FUNAUDIO:([^|]+)\|>',content_text(user)) for k in group.split(',')]
+        keys = [k for group in re.findall(r'<\|FUNAUDIO:([^|]+)\|>', text) for k in group.split(',')]
         audio = [dict(user['audios'][k]) for k in keys]
     else:
         audio = [dict(p['input_audio']) for p in user['content'] if p['type']=='input_audio']
     if not 1 <= len(audio) <= 2:
         raise ValueError('This adapter accepts one clip or a pair; explicitly concatenate multi-segment audio first')
-    request = dict(task=q['type'],question_id=task_id,question=q['instructions'],criteria=q['criteria'],audio=[])
+    # Keep the original single-question prompt ID for existing conversion commands.
+    request = dict(task=q['type'], question_id=question_id if question_id is not None else task_id,
+                   question=q['instructions'], criteria=q.get('criteria', [0, 1]), audio=[])
     roles = [a.get('role','input') for a in payload['state']['audio']]
     roles = [role if role in {'input','reference','comparison'} else 'input' for role in roles]
     if len(roles)==len(audio):request['audio_roles']=roles
-    field = {'choice':'choice','noul':'noul','score':'score'}[q['type']]
     result = dict(id=str(row.get('id',hashlib.sha256(json.dumps(row,sort_keys=True).encode()).hexdigest())),
-                  task_id=task_id,request=request,target=answer[field],
+                  task_id=task_id,request=request,target=target,
                   provenance={'format':'user-provided labelled ChatML'})
     return result,audio
 
@@ -226,6 +266,8 @@ def main():
     mode=p.add_mutually_exclusive_group(required=True)
     mode.add_argument('--hf',action='store_true')
     mode.add_argument('--native',type=Path,help='Existing labelled Jev ChatML JSONL')
+    p.add_argument('--question-id', action='append', default=[],
+                   help='Select one exact question ID in every offline --native example')
     mode.add_argument('--csv',type=Path,help='CSV: id,audio_0[,audio_1],target[,question,criteria]')
     p.add_argument('--output',type=Path,required=True)
     p.add_argument('--split',choices=['train','validation','test'],default='test')
@@ -235,6 +277,11 @@ def main():
     p.add_argument('--audio-root',type=Path)
     p.add_argument('--audio-map',type=Path,help='JSON mapping source attachment identifiers to existing local files')
     args=p.parse_args()
+    if args.question_id and args.native is None:
+        p.error('--question-id requires --native')
+    if len(args.question_id) > 1 or (args.question_id and not args.question_id[0].strip()):
+        p.error('Provide one nonempty --question-id per conversion')
+    question_id = args.question_id[0] if args.question_id else None
     if args.limit<0:p.error('limit must be nonnegative')
     if args.output.exists():raise ValueError('Output already exists')
     args.output=args.output.resolve()
@@ -267,9 +314,11 @@ def main():
                         raw = raw['example']
                     for original in raw.get('examples', [raw]):
                         if original.get('streaming') and 'decision_labels' in original:
+                            if question_id is not None:
+                                raise ValueError('--question-id cannot select a question in streaming labels')
                             row, audio = streaming_native_row(original, args.task)
                         else:
-                            row, audio = native_row(original, args.task)
+                            row, audio = native_row(original, args.task, question_id=question_id)
                         row['split'] = args.split
                         row['request']['audio'] = [
                             str(materialize(a, args.output.parent / 'audio',

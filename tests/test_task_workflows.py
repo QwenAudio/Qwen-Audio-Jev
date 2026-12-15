@@ -127,6 +127,92 @@ class PreparationTests(unittest.TestCase):
         self.assertNotEqual(cached[0], cached[1])
         self.assertEqual(cached[0], cached[2])
 
+    def native_questions(self, ids, answers):
+        questions = {
+            'q1': dict(type='choice', instructions='Which sound is most prominent in audio_0?',
+                       criteria={'sea waves': 'sea waves', 'dog': 'dog'}),
+            'speech': dict(type='noul', instructions='Does audio_0 contain speech?'),
+            'waves': dict(type='score', instructions='How prominent are the sea waves in audio_0?',
+                          criteria=['absent', 'in the background', 'in the foreground']),
+        }
+        user = dict(state={'audio': [{'id': 'audio_0', 'role': 'input'}]},
+                    questions={key: questions[key] for key in ids})
+        return {'id': 'clip-1', 'messages': [
+            {'role': 'user', 'content': [
+                {'type': 'input_audio', 'input_audio': {'data': 'a.wav'}},
+                {'type': 'text', 'text': json.dumps(user)}]},
+            {'role': 'assistant', 'content': json.dumps({'answers': answers})},
+        ]}
+
+    def test_native_question_selection_preserves_the_prompt_and_matches_answers_by_id(self):
+        path = self.root / 'labels.jsonl'
+        labels = {'waves': {'score': 2}, 'q1': {'choice': 'sea waves'}, 'speech': {'noul': 0}}
+        for ids in (['q1', 'speech', 'waves'], ['waves', 'speech', 'q1']):
+            path.write_text(json.dumps(self.native_questions(ids, labels)), encoding='utf-8')
+            for key, label in labels.items():
+                with self.subTest(ids=ids, key=key), patch('benchmark.prepare.materialize',
+                                                          return_value=self.root / 'a.wav'):
+                    self.output = self.root / f'{ids[0]}-{key}.jsonl'
+                    self.prepare('--native', path, '--question-id', key)
+                    row, = load_examples(self.output, training=True)
+                    request = row['request']
+                    self.assertEqual((row['id'], row['task_id']), ('clip-1', 'language'))
+                    self.assertEqual(request['question_id'], key)
+                    self.assertEqual({request['task']: row['target']}, label)
+                    self.assertEqual(list(request['criteria']), {
+                        'q1': ['sea waves', 'dog'], 'speech': [0, 1],
+                        'waves': ['absent', 'in the background', 'in the foreground'],
+                    }[key])
+
+    def test_native_single_question_keeps_legacy_id_and_defaults_noul_criteria(self):
+        record = self.native_questions(['speech'], {'speech': {'noul': 1}})
+        row, _ = native_row(record, 'activity')
+        self.assertEqual(row['request']['question_id'], 'activity')
+        self.assertEqual(row['request']['criteria'], [0, 1])
+        self.assertEqual(row['target'], 1)
+
+    def test_native_question_errors_report_the_source_before_conversion(self):
+        path = self.root / 'labels.jsonl'
+        turns = self.native_questions(['speech'], {'speech': {'noul': 1}})
+        turns['messages'] *= 2
+        texts = self.native_questions(['speech'], {'speech': {'noul': 1}})
+        parts = texts['messages'][0]['content']
+        parts.append(parts[-1])
+        for record, selector, detail in [
+            (self.native_questions(['q1', 'speech'], {'q1': {'choice': 'dog'}}), None, '--question-id'),
+            (self.native_questions([], {}), None, 'questions'),
+            (self.native_questions(['q1'], {'q1': {'choice': 'dog'}}), 'missing', 'missing'),
+            (self.native_questions(['q1', 'speech'], {'q1': {'choice': 'dog'}}), 'speech', 'speech'),
+            (self.native_questions(['waves'], {'waves': {'noul': 1}}), 'waves', 'score'),
+            (self.native_questions(['speech'], {'speech': {'type': 'choice', 'noul': 1}}), None, 'speech'),
+            (self.native_questions(['speech'], {'speech': {'score': 1, 'noul': 1}}), None, 'speech'),
+            (turns, 'speech', 'one user message'),
+            (texts, 'speech', 'one text'),
+            ({'streaming': True, 'decision_labels': [1]}, 'speech', 'streaming'),
+        ]:
+            with self.subTest(record=record, selector=selector):
+                path.write_text('\n' + json.dumps(record) + '\n', encoding='utf-8')
+                flags = ['--question-id', selector] if selector else []
+                with patch('benchmark.prepare.materialize') as extract:
+                    with self.assertRaisesRegex(ValueError, f'labels[.]jsonl:2: .*{detail}'):
+                        self.prepare('--native', path, *flags)
+                    extract.assert_not_called()
+                self.assertFalse(self.output.exists())
+
+    def test_question_selection_requires_native_data(self):
+        for args in [('--hf',), ('--csv', self.labels)]:
+            with self.subTest(args=args), redirect_stderr(StringIO()) as errors:
+                with self.assertRaises(SystemExit):
+                    self.prepare(*args, '--question-id', 'speech')
+                self.assertIn('--question-id requires --native', errors.getvalue())
+
+    def test_question_selection_requires_one_nonempty_id(self):
+        for args in [('--question-id', ' '), ('--question-id', 'q1', '--question-id', 'speech')]:
+            with self.subTest(args=args), redirect_stderr(StringIO()) as errors:
+                with self.assertRaises(SystemExit):
+                    self.prepare('--native', self.root / 'labels.jsonl', *args)
+                self.assertIn('one nonempty --question-id', errors.getvalue())
+
     def test_native_json_rejects_ambiguous_labels_before_audio_conversion(self):
         path = self.root / 'labels.jsonl'
         mapping = self.root / 'map.json'

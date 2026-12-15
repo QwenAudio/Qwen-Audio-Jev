@@ -83,7 +83,7 @@ The `.run.json` receipts record the inference device and dtype for each checkpoi
 | Entry point | Usage |
 | --- | --- |
 | Direct public download | `prepare.py --hf`: FLEURS, MINDS-14 and three SpeechOcean762 rating dimensions. Pins the HF parquet commit and reads embedded audio bytes without executing dataset scripts. |
-| Local labelled ChatML | `prepare.py --native source.jsonl`: converts questions, candidates, labels and audio segments from your local files. |
+| Local labelled ChatML | `prepare.py --native source.jsonl` imports one labelled question per example. For multiple questions, [select one by ID](../finetune/README.md#select-a-question-from-labelled-chatml) with `--question-id`. |
 | Your own or downloaded data | `prepare.py --csv labels.csv`, or prepare labelled JSONL directly using [the data guide](../finetune/README.md). |
 
 Other datasets have different acquisition requirements. Each recipe links to
