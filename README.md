@@ -2,15 +2,36 @@
 
 English | [简体中文](README.zh-CN.md) | [日本語ガイド](docs/quickstart-ja.md) · [Technical report](https://arxiv.org/abs/2610.21614)
 
-Give Jev a recording, a question and a set of possible answers. In one forward pass it returns probabilities for the candidates (Choice), the probability of a yes/no proposition (Noul), or a rating on an ordered scale (Score).
+**Which instrument is playing? Do these voices belong to the same speaker? How clear is the recording?** Jev takes audio and a question. In one forward pass it returns probabilities for candidate answers (Choice), a yes/no probability (Noul), or a rating on an ordered scale (Score).
 
-- **[Try your own audio in the browser](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev)**. In *General audio decisions*, choose Jev (GPU) or Tiny (CPU). Tiny accepts one or two clips totaling up to 30 seconds. To see when someone is speaking in 160 ms steps, switch to *Speech activity (Tiny)*. [Listen to two speech regions](https://qwenaudio.github.io/qwen-audio-jev/speech-regions/) using saved predictions.
-- **[Check for missing captions](https://qwenaudio.github.io/qwen-audio-jev/caption-gaps/)**. Play local audio or video with SRT or WebVTT. [Export subtitles from ASR JSON](docs/transcript-review.md#export-srt-and-webvtt-from-asr-json) without installing a model. [Find speech outside the captions](docs/speech-regions.md#check-for-missing-captions) and [transcribe just those gaps with faster-whisper](docs/speech-regions.md#transcribe-just-the-gaps-with-faster-whisper).
-- **[Which clip needs a second listen?](https://qwenaudio.github.io/qwen-audio-jev/speech-quality/?lang=en)** Hear nine seconds, pick the least clear clip and compare with Tiny’s saved ratings. No uploads or setup. [Review a WAV without subtitles](docs/transcript-review.md#review-a-recording-without-subtitles) or use [SRT, WebVTT or JSON](docs/transcript-review.md) from Whisper, Transformers, whisper.cpp or FunASR.
-- **[Edit a CPU example in Colab](https://colab.research.google.com/github/QwenAudio/Qwen-Audio-Jev/blob/main/examples/first_audio_decision.ipynb)**. Upload a WAV, change the question and candidate answers, and compare their probabilities. [Preview or download the notebook](examples/first_audio_decision.ipynb).
-- **[Run Tiny on a local CPU](docs/environment.md#run-jev-tiny-on-cpu)**. Download the weights and run a first prediction with the commands in the guide. For GPU inference, follow the [quick start](#quick-start).
-- **[Fine-tune on your labeled recordings](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/task-guide.md)**. If you have a [Fun-ASR-Nano `wav.scp`](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/README.md#use-existing-fun-asr-nano-recordings), join recordings to labels by utterance ID. To try training, resuming and export with four generated WAV files, follow the [FunASR tutorial](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/README.md).
-- **[Check your splits before training](finetune/check-splits.md)**. [Try the CPU notebook in Colab](https://colab.research.google.com/github/QwenAudio/Qwen-Audio-Jev/blob/main/finetune/speaker_splits.ipynb). Generate 16 tones, hold out entire sessions and download the checked manifests with their audio. No model weights needed.
+[**Try your own audio**](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev) · [**Run in Colab**](https://colab.research.google.com/github/QwenAudio/Qwen-Audio-Jev/blob/main/examples/first_audio_decision.ipynb) · [31 task examples](examples/TASKS.md) · [GPU setup](#quick-start) · [Fine-tuning with FunASR](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/task-guide.md)
+
+## Try Tiny on CPU
+
+[Listen to this four-second clip](examples/audios/choice.wav). The [example question](examples/choice.json) asks Tiny to choose one of ten instrument families. Run it on Linux x86-64 with Bash, Git and Python 3.10–3.12. The command downloads about 1.73 GiB of model weights in addition to the Python packages.
+
+```bash
+git clone --depth 1 https://github.com/QwenAudio/Qwen-Audio-Jev.git &&
+cd Qwen-Audio-Jev &&
+python3 -m venv .venv &&
+source .venv/bin/activate &&
+python -m pip install torch==2.10.0+cpu torchaudio==2.10.0+cpu \
+  --extra-index-url https://download.pytorch.org/whl/cpu &&
+python -m pip install '.[hf]' &&
+hf download FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny \
+  --revision 63057b786f90c0faf5a98ffaa285e05c9bb76a5d \
+  --local-dir checkpoints/jev-tiny &&
+qwen-audio-jev --gpus 0 --checkpoint checkpoints/jev-tiny --input examples/choice.json
+```
+
+Look for `answers.instrument_family.choice` in the printed JSON. On this clip, Tiny chose **bass** with a probability of **0.9983** in one CPU run. The `probabilities` field lists all ten candidates. The probability applies to this recording and candidate list.
+
+- **Change the question** in the [notebook](examples/first_audio_decision.ipynb) or [identify the language of another clip](examples/TASKS.md#identify-the-language-of-one-clip-on-cpu). In the same shell, set `export JEV_CHECKPOINT="$PWD/checkpoints/jev-tiny"` to reuse the weights in other examples.
+- **Already have the weights?** See [CPU setup and memory use](docs/environment.md#run-jev-tiny-on-cpu). For GPU inference see [Hugging Face](docs/huggingface.md) or [FunASR vLLM](docs/vllm.md). For speech activity every 160 ms, [listen to a streaming example](https://qwenaudio.github.io/qwen-audio-jev/speech-regions/).
+
+## Train on your recordings
+
+[Train, resume and export with four generated WAVs](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/README.md). To use your own data, [match a Fun-ASR-Nano `wav.scp` to labels](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/README.md#use-existing-fun-asr-nano-recordings) and [check the splits](finetune/check-splits.md). The [split notebook](https://colab.research.google.com/github/QwenAudio/Qwen-Audio-Jev/blob/main/finetune/speaker_splits.ipynb) shows how to hold out entire sessions without downloading a model.
 
 ## Try a fine-tuned Tiny model
 
