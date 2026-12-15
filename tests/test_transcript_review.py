@@ -380,3 +380,112 @@ class TranscriptReviewTest(unittest.TestCase):
         self.assertIn(base64.b64encode(audio.read_bytes()), page)
         self.assertNotEqual(subprocess.run(cmd, capture_output=True).returncode, 0)
         self.assertEqual(example.read_bytes(), page)
+
+    def test_saved_chapters_match_the_bundled_listening_exercise(self):
+        from examples.review_transcript import quality_chapters, quality_track
+        audio, _ = demo(self.root)
+        report, _ = review(audio, None, None, window_seconds=3)
+        for row, score, rank in zip(report["segments"], [4.50, 2.12, 3.77], [3, 1, 2], strict=True):
+            row.update(quality=score, rank=rank, status="scored")
+        for suffix, export in [("vtt", quality_track), ("ffmeta", quality_chapters)]:
+            expected = Path("examples", f"quality_demo.{suffix}").read_text(encoding="utf-8")
+            self.assertEqual(export(report), expected)
+
+    def test_recording_windows_cover_the_whole_wav_and_replay_the_lowest(self):
+        from examples.review_transcript import quality_chapters
+
+        def score(requests):
+            pcm = []
+            for request in requests:
+                with wave.open(request["audio"][0]) as wav:
+                    pcm.append(wav.readframes(wav.getnframes()))
+            self.assertEqual(b"".join(pcm), self.pcm)
+            return [answer(4), answer(2), answer(4)]
+
+        report, clips = review(self.audio, None, score, 1, window_seconds=1)
+        self.assertEqual((report["format"], report["window_seconds"]), ("windows", 1))
+        rows = report["segments"]
+        self.assertEqual([r["rank"] for r in rows], [2, 1, 3])
+        self.assertEqual([r["text"] for r in rows], [""] * 3)
+        with wave.open(io.BytesIO(base64.b64decode(clips[2]))) as wav:
+            self.assertEqual(wav.readframes(16000), self.pcm[32000:64000])
+        self.assertIn("Clip 2", render(report, clips))
+        self.assertIn("START=16000\nEND=32000\ntitle=Clip 2 | 2.00/5 | Replay 1\n", quality_chapters(report))
+
+    def test_partial_final_second_is_included_once_without_padding(self):
+        from examples.review_transcript import windows
+        for seconds in (1, 2, 3, 10, 30):
+            step = seconds * 16000
+            for frames in (16000, 16001, step - 1, step, step + 1, 2 * step + 15999,
+                           2 * step + 16000, 3 * step - 1, 3 * step):
+                if frames < 16000:
+                    continue
+                with self.subTest(seconds=seconds, frames=frames):
+                    rows = windows(frames, seconds)["segments"]
+                    self.assertEqual(rows[0]["start_frame"], 0)
+                    self.assertEqual(rows[-1]["end_frame"], frames)
+                    self.assertEqual([r["start_frame"] for r in rows[1:]], [r["end_frame"] for r in rows[:-1]])
+                    for row in rows:
+                        self.assertIn(row["end_frame"] - row["start_frame"], range(16000, 480001))
+                        self.assertEqual(row["status"], "ready")
+        rows = windows(3 * 16000 + 1, 3)["segments"]
+        self.assertEqual([(r["start_frame"], r["end_frame"]) for r in rows], [(0, 32001), (32001, 48001)])
+        self.assertEqual(rows[-1]["end_ms"], 3000.0625)
+
+    def test_windows_skip_short_recordings_and_reject_missing_or_conflicting_input(self):
+        from examples.review_transcript import quality_chapters
+        for frames in (0, 15999):
+            with wave.open(str(self.audio), "wb") as wav:
+                wav.setparams((1, 2, 16000, 0, "NONE", ""))
+                wav.writeframes(self.pcm[:frames * 2])
+            report, _ = review(self.audio, None, lambda _: self.fail("unexpected inference"), window_seconds=3)
+            self.assertEqual(report["segments"][0]["status"], "too_short" if frames else "empty")
+            self.assertEqual(quality_chapters(report), ";FFMETADATA1\n")
+        for value in (None, True, 0, -1, 31, 2.5, "3"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                review(self.audio, None, None, window_seconds=value)
+        with self.assertRaises(ValueError):
+            review(self.audio, self.transcript, None, window_seconds=3)
+
+    def test_chapters_are_sorted_sample_exact_and_omit_private_captions(self):
+        from examples.review_transcript import quality_chapters
+        rows = [{"start": 1.0000625, "end": 3, "text": "PRIVATE", "spk": "ALICE"},
+                {"start": 0, "end": 1.0000625, "text": "secret\n[CHAPTER]"},
+                {"start": 0, "end": 0.5, "text": "skipped"}]
+        report, _ = self.run_review({"segments": rows}, lambda _: [answer(1), answer(3)])
+        self.assertEqual(quality_chapters(report),
+                         ";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/16000\nSTART=0\nEND=16001\n"
+                         "title=Clip 2 | 3.00/5 | Replay 2\n"
+                         "[CHAPTER]\nTIMEBASE=1/16000\nSTART=16001\nEND=48000\n"
+                         "title=Clip 1 | 1.00/5 | Replay 1\n")
+
+    def test_overlapping_cues_are_rejected_only_for_chapters_before_scoring(self):
+        rows = [{"start": 1, "end": 3, "text": ""}, {"start": 0, "end": 1.5, "text": ""}]
+        report, _ = self.run_review({"segments": rows})
+        self.assertEqual(len(report["segments"]), 2)
+        for infer in (None, lambda _: self.fail("worker started")):
+            with self.assertRaisesRegex(ValueError, "overlap"):
+                review(self.audio, self.transcript, infer, chapters=True)
+
+    def test_recording_cli_and_exclusive_options_without_sdk(self):
+        cmd = [sys.executable, "-S", "examples/review_transcript.py"]
+        audio = ["--audio", str(self.audio)]
+        check = subprocess.run(cmd + audio + ["--window-seconds", "2", "--validate-only", "--chapters"],
+                               capture_output=True, text=True, check=True)
+        self.assertEqual(json.loads(check.stdout), {"total": 2, "ready": 2, "format": "windows"})
+        for flags in (audio, audio + ["--window-seconds", "31"], audio + ["--window-seconds", "0"],
+                      audio + ["--transcript", "x", "--window-seconds", "3"],
+                      ["--demo", "--window-seconds", "3"], ["--window-seconds", "2"]):
+            with self.subTest(flags=flags):
+                self.assertEqual(subprocess.run(cmd + flags + ["--validate-only"], capture_output=True).returncode, 2)
+        for flags in (["--chapters"], ["--window-seconds", "2"]):
+            result = subprocess.run(cmd + ["--demo-inputs", str(self.root / "demo")] + flags, capture_output=True)
+            self.assertEqual(result.returncode, 2)
+        with wave.open(str(self.audio), "wb") as wav:
+            wav.setparams((1, 2, 16000, 0, "NONE", ""))
+            wav.writeframes(self.pcm[:300])
+        dest = self.root / "test"
+        run = cmd + audio + ["--window-seconds", "3", "--output", str(dest), "--checkpoint", "unused", "--chapters"]
+        subprocess.run(run, capture_output=True, check=True)
+        self.assertEqual((dest / "quality.ffmeta").read_bytes(), b";FFMETADATA1\n")
+        self.assertNotEqual(subprocess.run(run, capture_output=True).returncode, 0)

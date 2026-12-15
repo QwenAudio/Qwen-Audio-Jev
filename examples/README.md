@@ -6,7 +6,8 @@ using saved ratings. No upload or installation is needed.
 [Jump to low-rated clips in a local recording](../docs/transcript-review.md).
 From the repository root, run `python examples/review_transcript.py --replay-demo listen.html`
 and open `listen.html`. This uses saved ratings and the bundled audio. For new
-scores, pair your recording with SRT, WebVTT or JSON from Whisper, Transformers,
+scores, [divide a WAV into windows and add FFmpeg chapters](../docs/transcript-review.md#review-a-recording-without-subtitles)
+or pair it with SRT, WebVTT or JSON from Whisper, Transformers,
 whisper.cpp or FunASR. To [compare all six formats](../docs/transcript-review.md#compare-six-formats-on-one-recording)
 without weights, run `python examples/review_transcript.py --demo-inputs clips`.
 
