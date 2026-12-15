@@ -157,6 +157,10 @@ Use a streaming-trained Qwen-Audio-3.1-Jev-Tiny checkpoint with its matching tok
 `JEV_CHECKPOINT` to that checkpoint before running these examples. One decision
 is produced per 160 ms of audio: 2,560 mono samples at 16 kHz.
 
+For a local HTTP server, [pipe audio to Jev-Tiny](../docs/flide.md#live-audio).
+The [Python client](flide_live.py) uses the standard library and reads raw
+16 kHz mono PCM from stdin. The model runs in the server process.
+
 [Find speech before transcribing with Whisper](../docs/speech-regions.md).
 Replay two regions with saved CPU probabilities, then export your own
 recording's timestamps and Audacity labels.
