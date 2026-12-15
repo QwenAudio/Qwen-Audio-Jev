@@ -151,3 +151,128 @@ class TranscriptReviewTest(unittest.TestCase):
                       ["--validate-only", "--previews", "9"]):
             self.assertNotEqual(subprocess.run(args + extra, capture_output=True).returncode, 0)
         self.assertTrue(wav.is_file() and transcript.is_file())
+
+    def test_whisper_subtitles_crop_the_same_samples_as_json(self):
+        expected, _ = self.run_review({"segments": [{"start": 0.001, "end": 1.021, "text": "四\n& <i>五</i>"},
+                                                  {"start": 2.0, "end": 3.0, "text": "six"}]})
+        srt = "7\r\n00:00:00,001 --> 00:00:01,021\r\n四\r\n& <i>五</i>\r\n\r\n9\r\n00:00:02,000 --> 00:00:03,000\r\nsix"
+        vtt = "WEBVTT\n\n00:00.001 --> 00:01.021\n四\n& <i>五</i>\n\nsecond\n00:00:02.000 --> 00:00:03.000\nsix\n"
+        for fmt, payload in [("srt", srt), ("vtt", vtt)]:
+            with self.subTest(fmt=fmt):
+                self.transcript = self.root / ("带空格 A." + fmt.upper())
+                self.transcript.write_bytes(payload.encode("utf-8-sig"))
+                report, _ = review(self.audio, self.transcript, None)
+                self.assertEqual(report["format"], fmt)
+                self.assertEqual(report["segments"], expected["segments"])
+                self.assertIn("&amp; &lt;i&gt;五&lt;/i&gt;", render(report, {}))
+                self.assertNotIn("<i>", render(report, {}))
+
+    def test_bad_subtitle_after_valid_cue_never_reaches_worker(self):
+        for fmt, first, bad in [
+            ("srt", "1\n00:00:00,000 --> 00:00:01,000\nfirst", [
+                "\n\n2\n00:00:01,000 --> 00:00:03,001\nlate",
+                "\n\n2\n00:00:02,000 --> 00:00:01,000\nreversed",
+                "\n2\n00:00:01,000 --> 00:00:02,000\nmissing blank line",
+                "\n\n2\n00:00:01.000 --> 00:00:02.000\ndecimal",
+                "\n\n00:00:01,000 --> 00:00:02,000\nno sequence",
+                "\n\n2\n00:00:01,1 --> 00:00:02,000\nprecision",
+            ]),
+            ("vtt", "WEBVTT\n\n00:00.000 --> 00:01.000\nfirst", [
+                "\n\n00:01.000 --> 00:02.000 align:start\nsettings",
+                "\n\n00:01.000 --> 00:60.000\nbad seconds",
+                "\n\n00:01.000 --> 00:02.000\nbad\x00text",
+                "\n\nunparsed block",
+            ]),
+        ]:
+            self.transcript = self.root / ("file." + fmt)
+            for suffix in bad:
+                with self.subTest(suffix=suffix), self.assertRaises(ValueError):
+                    self.run_review(first + suffix, lambda _: self.fail("worker started"))
+        for header in ["", "WEBVTT\n", "WEBVTT\nX-TIMESTAMP-MAP=LOCAL:00:00:00.000,MPEGTS:900000\n\n"]:
+            with self.subTest(header=header), self.assertRaises(ValueError):
+                self.run_review(header + "00:00.000 --> 00:01.000\nc")
+
+    def test_track_is_chronological_without_words_or_speakers(self):
+        from examples.review_transcript import quality_track
+        rows = [{"start": 1200, "end": 2987, "text": "secret", "spk": "private"},
+                {"start": 0, "end": 1500, "text": "first"},
+                {"start": 10, "end": 30, "text": "short"}]
+        report, _ = self.run_review({"sentence_info": rows}, lambda _: [answer(1), answer(4)])
+        text = quality_track(report)
+        self.assertEqual(text, "WEBVTT\n\n00:00:00.000 --> 00:00:01.500\nClip 2 | 4.00/5 | Replay 2\n\n"
+                               "00:00:01.200 --> 00:00:02.987\nClip 1 | 1.00/5 | Replay 1\n\n")
+        self.assertEqual([s["index"] for s in report["segments"]], [1, 2, 3])
+        self.transcript = self.root / "roundtrip.vtt"
+        again, _ = self.run_review(text)
+        self.assertEqual([s["start_ms"] for s in again["segments"]], [0, 1200])
+
+    def test_hour_boundary_and_invalid_clock(self):
+        from examples.review_transcript import segments, quality_track
+        self.transcript = self.root / "long.vtt"
+        self.transcript.write_text("WEBVTT\n\n59:59.999 --> 01:00:01.234\nHour", encoding="utf-8")
+        report = segments(self.transcript, 3602 * 16000)
+        row, = report["segments"]
+        self.assertEqual((row["start_ms"], row["end_ms"]), (3599999, 3601234))
+        row.update(rank=1, quality=2)
+        self.assertIn("00:59:59.999 --> 01:00:01.234", quality_track(report))
+        for bad in ["60:00.111", "00:00:60.000", "00:60:00.123", "0:00.000"]:
+            self.transcript.write_text(f"WEBVTT\n\n{bad} --> 01:00:01.234\nbad", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                segments(self.transcript, 3602 * 16000)
+
+    def test_subtitle_cli_and_empty_quality_track(self):
+        self.transcript = self.root / "short.srt"
+        self.transcript.write_text("1\n00:00:00,100 --> 00:00:00,101\nshort\n", encoding="utf-8")
+        cmd = [sys.executable, "examples/review_transcript.py", "--audio", str(self.audio),
+               "--transcript", str(self.transcript)]
+        check = subprocess.run(cmd + ["--validate-only"], capture_output=True, text=True, check=True)
+        self.assertEqual(json.loads(check.stdout), {"total": 1, "ready": 0, "format": "srt"})
+        for flags, output in [([], "default"), (["--quality-track"], "track")]:
+            dest = self.root / output
+            subprocess.run(cmd + ["--checkpoint", str(self.root), "--output", str(dest)] + flags,
+                           capture_output=True, check=True)
+            track = dest / "quality.vtt"
+            if flags:
+                self.assertEqual(track.read_bytes(), b"WEBVTT\n\n")
+            else:
+                self.assertFalse(track.exists())
+            self.assertEqual((dest / "player.html").is_file(), bool(flags))
+
+    def test_track_player_keeps_user_audio_and_words_out(self):
+        from examples.review_transcript import player_page, quality_track
+        rows = [{"start": 0, "end": 2000, "text": "<script>PRIVATE WORDS</script>", "spk": "SECRET"}]
+        report, _ = self.run_review({"sentence_info": rows}, lambda _: [answer(4)])
+        vtt = quality_track(report)
+        player = player_page(vtt)
+        self.assertIn(base64.b64encode(vtt.encode()).decode(), player)
+        self.assertNotIn("PRIVATE WORDS", player)
+        self.assertNotIn("SECRET", player)
+        self.assertNotIn("data:audio/wav;base64,", player)
+        self.assertIn("connect-src 'none'", player)
+        self.assertNotIn("{{", player)
+        audio, _ = demo(self.root)
+        sample = player_page(vtt, audio)
+        self.assertIn(base64.b64encode(audio.read_bytes()).decode(), sample)
+        self.assertIn("CC BY 4.0", sample)
+
+    def test_replay_example_needs_no_sdk_and_cannot_use_user_files(self):
+        import hashlib
+        audio, _ = demo(self.root)
+        with wave.open(str(audio)) as wav:
+            self.assertEqual(hashlib.sha256(wav.readframes(wav.getnframes())).hexdigest(),
+                             "0a8e48e422f94db0429656c11bcf7a629229b42d6848f585ae08b0dc5d5d190e")
+        example = self.root / "listen.html"
+        cmd = [sys.executable, "-S", "examples/review_transcript.py", "--replay-demo", str(example)]
+        for flag in [["--demo"], ["--audio", str(audio)], ["--validate-only"], ["--quality-track"],
+                     ["--checkpoint", str(self.root)], ["--output", str(self.root)]]:
+            with self.subTest(flag=flag):
+                self.assertNotEqual(subprocess.run(cmd + flag, capture_output=True).returncode, 0)
+                self.assertFalse(example.exists())
+        subprocess.run(cmd, capture_output=True, check=True)
+        page = example.read_bytes()
+        self.assertIn(b"Precomputed", page)
+        track = Path("examples/quality_demo.vtt").read_text(encoding="utf-8")
+        self.assertIn(base64.b64encode(track.encode()), page)
+        self.assertIn(base64.b64encode(audio.read_bytes()), page)
+        self.assertNotEqual(subprocess.run(cmd, capture_output=True).returncode, 0)
+        self.assertEqual(example.read_bytes(), page)
