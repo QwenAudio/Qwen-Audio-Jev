@@ -14,6 +14,8 @@
 /data/
 /runs/
 /outputs/
+.jev-split-sources/
+jev-split-*/
 /examples/audios/*
 /examples/demo-audios/
 *.distcp

@@ -7,6 +7,78 @@ audio samples. If one is in training and the other in validation, the model can
 hear the same machine and room in both. Keep clips from a source together when
 you want to measure performance on new recordings.
 
+## Try the split without a model
+
+[Open in Colab](https://colab.research.google.com/github/QwenAudio/Qwen-Audio-Jev/blob/main/finetune/speaker_splits.ipynb) · [View the notebook](speaker_splits.ipynb)
+
+Run all cells on CPU to make 16 half-second tones. Each simulated session
+stands in for one speaker and has a low and a high note. At seed 42, all
+four validation clips come from sessions also in training when you shuffle
+clips. Holding out entire sessions brings this count to zero. Download the
+ZIP and keep the directory structure when you unpack it. The manifests in
+`split/` refer to recordings in `calls/audio/`.
+
+The first run downloads about 85 MB of pinned source archives. A Linux or
+macOS Jupyter kernel with Python 3.10+ can reuse the cache offline. No
+weights or personal recordings are needed. PyArrow is optional for the
+second import path. For your own data, use [FunASR's speaker import guide](https://github.com/modelscope/FunASR/blob/816a4df9ba5b933c65555abfcaf754beace532ad/examples/qwen_audio_jev/finetune/task-guide.md#hold-out-speakers-from-one-training-pool).
+
+### What happens with real speakers?
+
+![Of 140 validation recordings, 54 share a speaker with training after shuffling and zero do after grouping.](../docs/assets/speaker-groups-en.png)
+
+We used only the [Speech Commands training subset](speech_commands.md#prepare-the-data).
+Excluding 64 generated silence examples left 704 clips from 538 speakers.
+With the same seed and validation size, grouping kept 436 speakers in
+training and 102 in validation. The official evaluation sets were untouched.
+This comparison measures overlap only.
+
+<details>
+<summary>Reproduce the counts on CPU with the prepared training subset · 用训练子集复算</summary>
+
+Run from the Jev repository root with `WORK` set as in the Speech Commands
+recipe. Use the default subset in its original order and Python 3.12. The
+script reads the original training manifest and removes its temporary copies
+on exit. Expect `Shuffled 54 of 140` and `Grouped 0 of 140`.
+
+在 Jev 仓库根目录运行，沿用 Speech Commands 教程中的 `WORK`。请使用默认子集、原始行序和 Python 3.12。仅从原训练集读取数据，退出时清理临时副本。
+
+```bash
+python - "$WORK/subset/train.jsonl" <<'PY'
+import json, random, subprocess, sys, tempfile
+from pathlib import Path
+
+source = Path(sys.argv[1]).resolve()
+rows = [json.loads(line) for line in source.read_text(encoding="utf-8").splitlines() if line.strip()]
+assert len(rows) == 768 and all(r["split"] == "train" for r in rows)
+rows = [r for r in rows if r["target"] != "silence"]
+for row in rows:
+    row["request"]["audio"] = [str(source.parent / row["request"]["audio"][0])]
+
+def shared(clips, held_out):
+    speakers = {r["provenance"]["speaker_id"] for r in clips}
+    return sum(r["provenance"]["speaker_id"] in speakers for r in held_out)
+
+shuffled = rows.copy()
+random.Random(42).shuffle(shuffled)
+held_out = shuffled[-140:]
+print("Shuffled", shared(shuffled[:-140], held_out), "of", len(held_out))
+
+with tempfile.TemporaryDirectory() as temp:
+    pool, out = Path(temp) / "pool.jsonl", Path(temp) / "split"
+    pool.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    subprocess.run([sys.executable, "benchmark/split_train.py", "--train", pool,
+                    "--out-dir", out, "--group-key", "speaker_id",
+                    "--validation-size", "140", "--seed", "42"], check=True)
+    def read(name):
+        return [json.loads(line) for line in (out / name).read_text(encoding="utf-8").splitlines()]
+    held_out = read("validation.jsonl")
+    print("Grouped", shared(read("train.jsonl"), held_out), "of", len(held_out))
+PY
+```
+
+</details>
+
 ## Run before training
 
 Run from this Jev checkout with Python 3.10+ on CPU. The command reads local
@@ -153,6 +225,16 @@ After checking the result, pass `--train "$OUT/train.jsonl"` and
 `--validation "$OUT/validation.jsonl"` to the [FunASR recipe](README.md#choose-a-training-entry-point).
 
 ## 中文指南
+
+[在 Colab 运行](https://colab.research.google.com/github/QwenAudio/Qwen-Audio-Jev/blob/main/finetune/speaker_splits.ipynb) · [查看双语笔记本](speaker_splits.ipynb)
+
+不用准备录音。在 CPU 上依次运行所有单元，生成 16 段半秒的纯音。8 个模拟场次分别代表 8 位说话人，每个场次各有一个低音和一个高音。种子为 42 时，逐条打乱后 4 条验证录音都来自训练集里出现过的场次。按场次分组后，这个数字降到 0。下载 ZIP 后保留目录结构，`split/` 中的清单会引用 `calls/audio/` 中的录音。
+
+首次运行需要下载约 85 MB 的固定版本源码。使用 Linux 或 macOS 上的 Python 3.10+ Jupyter 内核时，保留缓存即可离线重跑。无需权重。安装 PyArrow 后还可以比较两种导入方式。换成自己的录音时，参照 [FunASR 说话人导入步骤](https://github.com/modelscope/FunASR/blob/816a4df9ba5b933c65555abfcaf754beace532ad/examples/qwen_audio_jev/finetune/task-guide_zh.md#从一份训练清单按说话人留出验证集)。
+
+![140 条验证录音中，逐条打乱后有 54 条来自训练集里的说话人，按说话人分组后为 0 条。](../docs/assets/speaker-groups-zh.png)
+
+上图使用 [Speech Commands 训练子集](speech_commands_zh.md)的真实录音。去掉 64 条合成静音后，剩下 538 位说话人的 704 条语音。按说话人分组后，训练集和验证集分别有 436 人和 102 人。这里只比较数据划分，未改动原始验证集或测试集。可在[英文部分](#what-happens-with-real-speakers)展开复算代码。
 
 同一条录音切出的两段声音，文件名、样本 ID 和音频内容都可能不同。要衡量模型对新录音的表现，划分数据时应把同一来源的片段放进同一个集合。
 
