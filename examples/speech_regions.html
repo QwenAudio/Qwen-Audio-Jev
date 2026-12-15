@@ -14,6 +14,8 @@ button{border:1px solid #c9cee9;color:#363791;background:#fff;cursor:pointer;fon
 button:hover,button[aria-pressed=true]{color:white;background:#4246ae}button:disabled{opacity:.6;cursor:default}
 #clips{display:flex;flex-wrap:wrap;gap:8px;font-variant-numeric:tabular-nums}input{display:block;margin-top:8px;max-width:100%}
 code{overflow-wrap:anywhere;font-size:15px}small{display:block;margin-top:18px;color:#4d5c77}#status{min-height:1.5em}
+#check{background:#fff0ce;color:#532e0b;padding:10px 14px;border-radius:10px}
+#check[hidden]{display:none}
 </style>
 <main>
 <header><b>Qwen-Audio-Jev · Tiny</b><button id="language">中文</button></header>
@@ -21,6 +23,7 @@ code{overflow-wrap:anywhere;font-size:15px}small{display:block;margin-top:18px;c
 <section>
 <canvas role="img" id="chart"></canvas>
 <small id="key"></small>
+<p id="check" hidden></p>
 <audio id="player" controls preload="metadata"></audio>
 <label id="choose"><span id="hint"></span><input type="file" id="file" accept=".wav,audio/wav"></label>
 <div id="clips"></div><p id="status" role="status"></p>
@@ -33,6 +36,7 @@ code{overflow-wrap:anywhere;font-size:15px}small{display:block;margin-top:18px;c
 const data = /*REPORT*/null;
 const byId = id => document.getElementById(id);
 const player = byId('player'), canvas = byId('chart'), picker = byId('file');
+const check = data.caption_check;
 const duration = data.audio_samples / data.sample_rate;
 let zh = false, active = -1, objectURL, frame;
 const text = (en, cn) => zh ? cn : en;
@@ -41,12 +45,23 @@ function paint() {
   const ctx = canvas.getContext('2d'), scale = w / data.audio_samples;
   ctx.fillStyle = '#ddf7ef';
   for (const r of data.regions) ctx.fillRect(r.start_sample*scale,0,(r.end_sample-r.start_sample)*scale,h);
+  if (check) {
+    ctx.fillStyle = '#ffda87';
+    for (const r of check.gaps) ctx.fillRect(r.start_sample*scale,0,(r.end_sample-r.start_sample)*scale,h);
+  }
   data.scores.forEach((score, i) => {
     ctx.fillStyle = score >= data.threshold ? '#464ac0' : '#8494ac';
     ctx.fillRect(i*2560*scale,h,Math.max(1,2560*scale-2),-Math.max(2,score*h));
   });
   ctx.fillStyle='#c14724';
   ctx.fillRect(0, (1-data.threshold)*(h-2),w,2);
+  if (check) {
+    // High probability bars can obscure the background. Keep a separate timeline visible.
+    ctx.fillStyle = '#258668';
+    for (const r of data.regions) ctx.fillRect(r.start_sample*scale,h-12,(r.end_sample-r.start_sample)*scale,12);
+    ctx.fillStyle = '#ffb31a';
+    for (const r of check.gaps) ctx.fillRect(r.start_sample*scale,h-12,(r.end_sample-r.start_sample)*scale,12);
+  }
   ctx.fillStyle='#142043';
   ctx.fillRect(player.currentTime/duration*w,0,3,h);
 }
@@ -54,10 +69,25 @@ function render() {
   document.documentElement.lang = zh ? 'zh-CN' : 'en';
   byId('language').textContent = zh ? 'EN' : '中文';
   byId('title').textContent = text('Where is there speech?', '哪里有人声？');
-  byId('summary').textContent = duration.toFixed(3)+' s · '+data.regions.length+text(' regions',' 段')+
+  byId('summary').textContent = duration.toFixed(3)+' s · '+data.regions.length+text(data.regions.length===1?' region':' regions',' 段')+
     text(' · Threshold ',' · 阈值 ')+data.threshold+text(' · Context ±',' · 前后各扩展 ')+data.pad_ms+' ms';
   byId('key').textContent = text('Bars show speech probability every 160 ms. Green shading marks the exported regions.',
     '竖条表示每 160 毫秒的语音活动概率。绿色背景是导出的区间。');
+  if (check) {
+    byId('title').textContent = text('Did the captions miss any speech?', '字幕有没有漏掉人声？');
+    byId('key').textContent = text('Bars show speech probability every 160 ms. Amber marks speech outside captions. Green adds listening context.',
+      '柱高是每 160 毫秒的人声概率。黄色标出缺少字幕的候选区间，绿色是复听时补上的前后文。');
+    byId('check').hidden = false;
+    const limit = check.min_gap_ms;
+    const count = check.gaps.length;
+    const location = count===1 ? ' ('+[check.gaps[0].start_sample,check.gaps[0].end_sample]
+      .map(n=>(n/data.sample_rate).toFixed(3)).join(' – ')+' s)' : '';
+    byId('check').textContent = text(
+      (check.cues_used ? 'Caption cues used · '+check.cues_used : 'No usable captions')+' · '+
+      (count ? 'Gaps ≥ '+limit+' ms · '+count+location+'. Listen before editing.' : 'No gaps ≥ '+limit+' ms. Check the words separately.'),
+      (check.cues_used ? '使用了 '+check.cues_used+' 条字幕' : '没有可用字幕')+' · '+
+      (count ? '有 '+count+' 处至少 '+limit+' 毫秒的人声待核对'+location+'，请先复听。' : '未找到至少 '+limit+' 毫秒的缺口。文字内容仍需核对。'));
+  }
   canvas.setAttribute('aria-label',byId('key').textContent);
   byId('hint').textContent = text('Choose the original WAV to listen locally.', '选取原始 WAV 在本地复听。');
   byId('times').textContent = data.whisper_clip_timestamps || text('No usable frames. Skip transcription.', '没有可用帧，跳过转写。');

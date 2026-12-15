@@ -5,6 +5,7 @@
 [Start with just a recording](#review-a-recording-without-subtitles) or use an
 existing transcript. Jev-Tiny estimates speech quality for each time interval. It never sees the words, speaker IDs or confidence from the recognizer.
 A clear recording can still have the wrong words.
+If a whole sentence is missing, [look for speech outside the caption times](speech-regions.md#check-for-missing-captions).
 
 **[Listen in your browser](https://qwenaudio.github.io/qwen-audio-jev/speech-quality/?lang=en)**. Start at low volume.
 Play A, B and C, then pick the least clear clip to reveal the saved scores.
@@ -272,6 +273,7 @@ OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 python examples/review_transcript.py \
 ## 中文指南
 
 [只有录音也可以按秒复听](#没有字幕时按秒复听)。已经有转写稿时，可按时间戳裁出每段录音，让原版 Jev-Tiny 在 CPU 上按听感打分。模型只听音频，转写文字和说话人编号只用于定位。音质高的片段也可能有错字。
+如果漏了整句话，可以[找出有人声却没有字幕的区间](speech-regions.md#检查字幕有没有漏句)。
 
 **[直接在浏览器试听](https://qwenaudio.github.io/qwen-audio-jev/speech-quality/?lang=zh)。** 先调低音量。听完 A、B、C 三段，选出听得最费力的一段，再看保存的评分。三个按钮按时间顺序对应第 1、2、3 段。无需安装或上传录音。
 

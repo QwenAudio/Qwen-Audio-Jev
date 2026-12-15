@@ -7,6 +7,11 @@ import wave
 
 from qwen_audio_jev.protocol import make_request, stream_response_for, validate_stream_response
 
+if __package__:
+    from .review_transcript import segments, timestamp
+else:
+    from review_transcript import segments, timestamp
+
 HERE = Path(__file__).resolve().parent
 RATE = 16000
 STEP = 2560
@@ -73,28 +78,68 @@ def merge(pairs):
     return spans
 
 
-def select(count, scores, threshold, pad_ms):
+def uncovered(speech, covered):
+    """Subtract sorted, disjoint caption ranges from sorted speech runs."""
+    index = 0
+    for start, end in speech:
+        while index < len(covered) and covered[index][0] < end:
+            left, right = covered[index]
+            if start < left:
+                yield start, left
+            start = max(start, right)
+            if right > end:
+                break  # The same caption may cover a later speech run.
+            index += 1
+        if start < end:
+            yield start, end
+
+
+def intervals(spans):
+    return [{"start_sample": a, "end_sample": b} for a, b in spans]
+
+
+def select(count, scores, threshold, pad_ms, *, captions=None, min_gap_ms=480):
+    speech = merge((i * STEP, min(count, (i + 1) * STEP))
+                   for i, score in enumerate(scores) if score >= threshold)
+    report = {"sample_rate": RATE, "audio_samples": count, "threshold": threshold, "pad_ms": pad_ms}
+    if captions is not None:
+        # Keep the transcript out of exported data, even the embedded player payload.
+        transcript = segments(captions, count)
+        cues = [(r["start_frame"], r["end_frame"]) for r in transcript["segments"]
+                if r["start_frame"] < r["end_frame"] and r["text"].strip()]
+        speech = [(a, b) for a, b in uncovered(speech, merge(sorted(cues)))
+                  if b - a >= min_gap_ms * (RATE // 1000)]
+        report["caption_check"] = {"format": transcript["format"], "cues_used": len(cues),
+                                   "min_gap_ms": min_gap_ms, "gaps": intervals(speech)}
     pad = pad_ms * (RATE // 1000)
-    spans = merge((max(0, i * STEP - pad), min(count, (i + 1) * STEP + pad))
-                  for i, score in enumerate(scores) if score >= threshold)
+    spans = merge((max(0, a - pad), min(count, b + pad)) for a, b in speech)
     # Whisper rounds seconds to frames. Do not seek beyond its last complete
     # frame, even when the true recording ends a few samples later.
     frames = merge((start // HOP, min(count // HOP, (end + HOP - 1) // HOP))
                    for start, end in spans)
     # An empty list or string makes Whisper process the entire recording.
     timestamps = ",".join(f"{n / 100:.2f}" for pair in frames for n in pair) or None
-    return {"sample_rate": RATE, "audio_samples": count, "threshold": threshold, "pad_ms": pad_ms,
-            "regions": [{"start_sample": a, "end_sample": b} for a, b in spans],
-            "whisper_clip_timestamps": timestamps}
+    report.update(regions=intervals(spans), whisper_clip_timestamps=timestamps)
+    return report
+
+
+def gap_track(gaps):
+    """Write unpadded candidates on the original clock, rounded to milliseconds."""
+    cues = ["WEBVTT\n\n"]
+    for i, gap in enumerate(gaps, 1):
+        start, end = timestamp(gap["start_sample"]), timestamp(gap["end_sample"])
+        cues.append(f"{start} --> {end}\nCheck captions {i}\n\n")
+    return "".join(cues)
 
 
 def export(folder, report, scores, pcm):
+    label = "Review" if "caption_check" in report else "Speech"
     labels = "".join(
-        f"{r['start_sample']/RATE:.7f}\t{r['end_sample']/RATE:.7f}\tSpeech {i}\n"
+        f"{r['start_sample']/RATE:.7f}\t{r['end_sample']/RATE:.7f}\t{label} {i}\n"
         for i, r in enumerate(report["regions"], 1)
     )
     page = (HERE / "speech_regions.html").read_text(encoding="utf-8")
-    # Only numeric data, derived timestamps and a fixed demo filename enter HTML.
+    # The only strings in the report are generated timestamps and fixed format names.
     payload = dict(report, scores=scores, demo="demo.wav" if pcm is not None else None)
     page = page.replace("/*REPORT*/null", json.dumps(payload, allow_nan=False))
     folder.mkdir(mode=0o700, parents=True)
@@ -102,6 +147,9 @@ def export(folder, report, scores, pcm):
         with wave.open(str(folder / "demo.wav"), "wb") as wav:
             wav.setparams((1, 2, RATE, 0, "NONE", "NONE"))
             wav.writeframes(pcm)
+    if "caption_check" in report:
+        track = gap_track(report["caption_check"]["gaps"])
+        (folder / "gaps.vtt").write_bytes(track.encode("utf-8"))
     (folder / "regions.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     (folder / "labels.txt").write_bytes(labels.encode("utf-8"))
     (folder / "listen.html").write_text(page, encoding="utf-8")
@@ -115,14 +163,19 @@ def main():
     parser.add_argument("--output", required=True, type=Path, help="New directory")
     parser.add_argument("--threshold", type=float, default=0.5, help="Keep probabilities at or above this value")
     parser.add_argument("--pad-ms", type=int, default=160, help="Context on each side, in milliseconds")
+    parser.add_argument("--captions", type=Path, help="Review speech outside SRT, WebVTT or timed ASR JSON")
+    parser.add_argument("--min-gap-ms", type=int, help="Minimum continuous uncovered speech in ms (default 480)")
     args = parser.parse_args()
+    if args.min_gap_ms is not None and (args.captions is None or args.min_gap_ms < 1):
+        parser.error("--min-gap-ms requires --captions and a positive integer")
     if args.demo and (args.audio or args.results) or not args.demo and not (args.audio and args.results):
         parser.error("Choose --demo or supply both --audio and --results")
     if not 0 <= args.threshold <= 1 or args.pad_ms < 0:
         parser.error("Use a threshold in [0, 1] and nonnegative padding")
     try:
         count, scores, pcm = load(args.audio, args.results)
-        report = select(count, scores, args.threshold, args.pad_ms)
+        report = select(count, scores, args.threshold, args.pad_ms,
+                        captions=args.captions, min_gap_ms=args.min_gap_ms or 480)
         export(args.output, report, scores, pcm)
     except (OSError, EOFError, ValueError, wave.Error) as exc:
         parser.exit(1, f"Speech export failed: {exc}\n")
