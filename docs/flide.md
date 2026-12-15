@@ -1,6 +1,6 @@
 # Serve Jev-Tiny over HTTP with Flide
 
-Flide is a community-maintained GPU server for audio decisions. This walkthrough sends the repository's full-clip Choice, Noul and Score examples to a local Jev-Tiny server. It was tested on one NVIDIA L20Z with Python 3.12, CUDA 13.0 PyTorch wheels and FFmpeg 7.1.1. [Flide 0.2.3 source](https://github.com/OmniJev/Flide/tree/v0.2.3) · [Comparison with the native HF backend](https://github.com/QwenAudio/Qwen-Audio-Jev/issues/29#issuecomment-7462537875)
+Run [Jev-Tiny](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny) locally with the community [Flide server](https://github.com/OmniJev/Flide/tree/v0.2.4). Choose [live speech detection or signal quality](#live-audio) for audio arriving over time, or [one request per clip or pair](#send-the-three-examples) for classification, speaker comparison and speech quality.
 
 ## Start the server
 
@@ -9,10 +9,10 @@ From a Jev checkout on Linux, set `JEV_CHECKPOINT` to the absolute path of the c
 ```bash
 uv venv --python 3.12 .venv-flide
 source .venv-flide/bin/activate
-uv pip install 'flide==0.2.3' 'torch==2.14.0' 'torchvision==0.29.0' 'transformers==5.26.0'
+uv pip install 'flide==0.2.4' 'torch==2.14.0' 'torchvision==0.29.0' 'transformers==5.26.0'
 ```
 
-The NVIDIA wheel directories below let cuDNN find its libraries during encoder graph capture. Leave the server running in this terminal.
+The NVIDIA wheel directories below let cuDNN find its libraries during encoder graph capture. If startup reports `CUDNN_STATUS_SUBLIBRARY_LOADING_FAILED`, check that you set the library path inside the activated environment before starting Flide. Leave the server running in this terminal.
 
 ```bash
 nvidia_libs=$(python - <<'PY'
@@ -26,6 +26,36 @@ PY
 export LD_LIBRARY_PATH="${nvidia_libs}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 flide serve --model "$JEV_CHECKPOINT" --host 127.0.0.1
 ```
+
+## Live audio
+
+Start the [local server](#start-the-server) first. In a second terminal at the repository root, use FFmpeg to send the bundled speech recording to the [Python client](../examples/flide_live.py) at playback speed. Each line appears as the server answers. Only the server needs the model and GPU dependencies.
+
+```bash
+set -o pipefail
+ffmpeg -nostdin -v error -re -i examples/audios/noul-reference.wav -ac 1 -ar 16000 -f s16le - | python examples/flide_live.py vad
+```
+
+Read `speech_probability` for the probability of speech at that point. The recording contains 56,080 samples. Expect 22 lines, ending at 3.505 seconds. The last decision uses 240 samples of zero padding. The timestamp excludes that padding.
+
+To track changes in signal-to-noise ratio, run the second recording through the same server. Omit `-re` to send the file as fast as the server accepts it.
+
+```bash
+set -o pipefail
+ffmpeg -nostdin -v error -i examples/audios/score.wav -ac 1 -ar 16000 -f s16le - | python examples/flide_live.py snr
+```
+
+Read `expected_snr_level` on a 0–9 scale. The [question](../examples/streaming_snr.json) defines the levels in dB and asks about the preceding 1.28 seconds. A value of 8 is a level on that scale, not an 8 dB measurement.
+
+### Connect your own source
+
+Replace the input path with a recording, or pipe your application's raw signed 16-bit little-endian samples into the client. Use one channel at 16 kHz and omit the WAV header. Close stdin when the recording ends. The client reads one sample ahead so it can mark the final packet even when its length is exactly 160 ms. For a producer that sends a whole packet at once, that sample arrives with the next packet.
+
+Each run uses a fresh `stream_id` and sends only new samples, one request at a time. If the connection breaks or the server forgets a stream, start a new run. Retrying an acknowledged packet can count it twice. See the [live protocol](https://docs.flide.org/models/qwen_audio_jev/#live-streams) for session limits. Live sessions require the GPU server. A Mac can process an already recorded clip with Flide 0.2.4.
+
+### What to expect
+
+On one NVIDIA L20Z with Flide 0.2.4, we compared these live requests with a single streaming request per recording using the same 16 kHz audio. All 22 speech decisions agreed at a 0.5 threshold. Two of the 73 signal-to-noise decisions had a different most likely level. Small changes in probabilities can affect decisions near a threshold. These two examples check data flow and timing. They do not measure accuracy or speed.
 
 ## Send the three examples
 
@@ -62,4 +92,4 @@ for filename in sys.argv[1:]:
 PY
 ```
 
-On the test GPU, the ten-way instrument example selected `bass` (0.997963). The two-clip same-speaker example returned 0.996925. Speech quality had an expected level of 3.125336 on indices 0–4 and a mapped score of 4.125336 on the supplied 1–5 scale.
+In the [original Flide 0.2.3 comparison](https://github.com/QwenAudio/Qwen-Audio-Jev/issues/29#issuecomment-7462537875) on one NVIDIA L20Z, the ten-way instrument example selected `bass` (0.997963). The two-clip same-speaker example returned 0.996925. Speech quality had an expected level of 3.125336 on indices 0–4 and a mapped score of 4.125336 on the supplied 1–5 scale.
