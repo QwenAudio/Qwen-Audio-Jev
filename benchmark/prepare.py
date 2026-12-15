@@ -12,7 +12,7 @@ import shutil
 import subprocess
 import tempfile
 
-from qwen_audio_jev.data import load_examples, write_jsonl
+from qwen_audio_jev.data import load_examples, unique_json_object, write_jsonl
 
 ROOT = Path(__file__).resolve().parents[1]
 LANGUAGES = dict(cmn_hans_cn='Mandarin Chinese',yue_hant_hk='Cantonese',en_us='English',ja_jp='Japanese',
@@ -35,8 +35,9 @@ def native_row(row,task_id):
         raise ValueError('Hidden gold is prediction-only; cannot produce a labelled benchmark')
     user = next(m for m in row['messages'] if m['role']=='user')
     assistant = next(m for m in row['messages'] if m['role']=='assistant')
-    payload = json.loads(content_text(user)); qid,q = next(iter(payload['questions'].items()))
-    answer = json.loads(content_text(assistant))['answers'][qid]
+    payload = json.loads(content_text(user), object_pairs_hook=unique_json_object)
+    qid, q = next(iter(payload['questions'].items()))
+    answer = json.loads(content_text(assistant), object_pairs_hook=unique_json_object)['answers'][qid]
     if 'audios' in user:
         # Resolve markers in order; never discard a concatenated segment silently.
         keys = [k for group in re.findall(r'<\|FUNAUDIO:([^|]+)\|>',content_text(user)) for k in group.split(',')]
@@ -68,16 +69,13 @@ def streaming_native_row(row, task_id):
     return result, [row['audio']]
 
 
-def materialize(info,destination,*,audio_root=None,audio_map=None):
+def materialize(info, destination, *, audio_root=None, audio_map=None, digests=None):
     uri = info.get('path',info.get('data'))
     start = float(info.get('start',info.get('start_time',0)))
     duration = float(info.get('duration',info.get('raw_audio_duration',-1)))
     if duration <= 0 and 'end_time' in info:duration=float(info['end_time'])-start
     if 'start_sample' in info:
         start = info['start_sample']/info['sample_rate']; duration=info['num_samples']/info['sample_rate']
-    key = hashlib.sha256(json.dumps([uri,start,duration]).encode()).hexdigest()
-    target = destination/(key+'.wav')
-    if target.exists():return target.resolve()
     mapped = (audio_map or {}).get(uri)
     source = Path(mapped).expanduser() if mapped else Path(uri).expanduser()
     if not source.is_absolute() and '://' not in uri and audio_root:
@@ -86,10 +84,26 @@ def materialize(info,destination,*,audio_root=None,audio_map=None):
         # Exact URI path structure, not a potentially colliding basename search.
         if '://' not in uri:
             source = audio_root/uri.lstrip('/')
+    if not source.is_file():
+        raise ValueError('Audio unavailable; provide local files with --audio-map or --audio-root')
+
+    # Attachment IDs can repeat across splits with different local mappings.
+    # Hash each recording once per import, even when many segments share it.
+    source = source.resolve()
+    if digests is None:
+        digests = {}
+    if source not in digests:
+        digest = hashlib.sha256()
+        with source.open('rb') as audio:
+            for block in iter(lambda: audio.read(1024 * 1024), b''):
+                digest.update(block)
+        digests[source] = digest.hexdigest()
+    key = hashlib.sha256(json.dumps([digests[source], start, duration]).encode()).hexdigest()
+    target = destination / (key + '.wav')
+    if target.is_file():
+        return target.resolve()
     destination.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='jev-audio-') as temporary:
-        if not source.is_file():
-            raise ValueError('Audio unavailable; provide local files with --audio-map or --audio-root')
         output = Path(temporary)/'output.wav'
         command=['ffmpeg','-nostdin','-v','error','-i',str(source)]
         if start:command+=['-ss',str(start)]
@@ -152,6 +166,60 @@ def hf_rows(args):
             if args.limit and count>=args.limit:break
 
 
+def csv_rows(args):
+    """Reject ambiguous table structure before turning a record into a dictionary."""
+    template = json.loads((ROOT / 'examples/tasks/catalog.json').read_text())['tasks'][args.task]['request']
+    if template.get('streaming'):
+        raise ValueError('For per-step targets use labelled JSONL, not scalar CSV')
+
+    with args.csv.open(encoding='utf-8-sig', newline='') as stream:
+        reader = csv.reader(stream, strict=True)
+        line = 1
+        try:
+            columns = next(reader, [])
+            seen = set()
+            for column in columns:
+                if column in seen:
+                    raise ValueError(f'Duplicate CSV column {column!r}')
+                seen.add(column)
+            for required in ('id', 'audio_0', 'target'):
+                if required not in seen:
+                    raise ValueError(f'Missing CSV column {required!r}')
+
+            rows = []
+            while not args.limit or len(rows) < args.limit:
+                line = reader.line_num + 1
+                fields = next(reader, None)
+                if fields is None:
+                    break
+                if not fields:
+                    continue
+                if len(fields) != len(columns):
+                    raise ValueError(f'Expected {len(columns)} CSV columns, got {len(fields)}')
+                item = dict(zip(columns, fields))
+                if not item['audio_0']:
+                    raise ValueError('Missing audio_0')
+                request = copy.deepcopy(template)
+                request['audio'] = [
+                    str((args.csv.parent / item[key]).resolve())
+                    for key in ('audio_0', 'audio_1') if item.get(key)
+                ]
+                if item.get('question'):
+                    request['question'] = item['question']
+                if item.get('criteria'):
+                    request['criteria'] = json.loads(item['criteria'], object_pairs_hook=unique_json_object)
+                    request.pop('score_values', None)
+                target = item['target'] if request['task'] == 'choice' else float(item['target'])
+                rows.append(dict(id=item['id'], task_id=args.task, split=args.split,
+                                 request=request, target=target,
+                                 provenance=dict(source_csv=args.csv.name, source_line=line)))
+            return rows
+        except csv.Error as exc:
+            raise ValueError(f'{args.csv}:{line}: Invalid CSV: {exc}') from exc
+        except ValueError as exc:
+            raise ValueError(f'{args.csv}:{line}: {exc}') from exc
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--task',required=True)
@@ -173,39 +241,48 @@ def main():
     if args.hf:
         rows=list(hf_rows(args))
     elif args.csv:
-        template=json.loads((ROOT/'examples/tasks/catalog.json').read_text())['tasks'][args.task]['request']
-        rows=[]
-        for index,item in enumerate(csv.DictReader(args.csv.open(encoding='utf-8'))):
-            request=copy.deepcopy(template)
-            request['audio']=[str((args.csv.parent/Path(item[k])).resolve()) for k in ['audio_0','audio_1'] if item.get(k)]
-            if item.get('question'):request['question']=item['question']
-            if item.get('criteria'):request['criteria']=json.loads(item['criteria']);request.pop('score_values',None)
-            target=item['target'] if request['task']=='choice' else float(item['target'])
-            if request.get('streaming'):raise ValueError('For per-step targets use labelled JSONL, not scalar CSV')
-            rows.append(dict(id=item['id'],task_id=args.task,split=args.split,request=request,target=target,
-                             provenance=dict(source_csv=args.csv.name,source_line=index+2)))
-            if args.limit and len(rows)>=args.limit:break
+        rows = csv_rows(args)
     else:
         if 'unlabeled' in args.native.name.lower():raise ValueError('Hidden-gold files are prediction-only')
-        mapping=json.loads(args.audio_map.read_text()) if args.audio_map else None
-        if mapping:
-            mapping={key:str((args.audio_map.resolve().parent/Path(value)).resolve()) for key,value in mapping.items()}
-        rows=[]
-        with args.native.open(encoding='utf-8') as stream:
-            for line in stream:
-                if not line.strip():continue
-                raw=json.loads(line)
-                if isinstance(raw.get('example'), dict):
-                    raw=raw['example']
-                for original in raw.get('examples',[raw]):
-                    row,audio=(streaming_native_row(original,args.task) if original.get('streaming')
-                               and 'decision_labels' in original else native_row(original,args.task))
-                    row['split']=args.split
-                    row['request']['audio']=[str(materialize(a,args.output.parent/'audio',audio_root=args.audio_root or args.native.resolve().parent,
-                        audio_map=mapping)) for a in audio]
-                    rows.append(row)
-                    if args.limit and len(rows)>=args.limit:break
-                if args.limit and len(rows)>=args.limit:break
+        mapping = None
+        if args.audio_map:
+            try:
+                mapping = json.loads(args.audio_map.read_text(encoding='utf-8-sig'),
+                                     object_pairs_hook=unique_json_object)
+                if not isinstance(mapping, dict):
+                    raise ValueError('Expected a JSON object mapping audio IDs to paths')
+            except ValueError as exc:
+                raise ValueError(f'{args.audio_map}: {exc}') from exc
+            mapping = {key: str((args.audio_map.resolve().parent / value).resolve())
+                       for key, value in mapping.items()}
+        rows = []
+        digests = {}
+        with args.native.open(encoding='utf-8-sig') as stream:
+            for number, line in enumerate(stream, 1):
+                if not line.strip():
+                    continue
+                try:
+                    raw = json.loads(line, object_pairs_hook=unique_json_object)
+                    if isinstance(raw.get('example'), dict):
+                        raw = raw['example']
+                    for original in raw.get('examples', [raw]):
+                        if original.get('streaming') and 'decision_labels' in original:
+                            row, audio = streaming_native_row(original, args.task)
+                        else:
+                            row, audio = native_row(original, args.task)
+                        row['split'] = args.split
+                        row['request']['audio'] = [
+                            str(materialize(a, args.output.parent / 'audio',
+                                            audio_root=args.audio_root or args.native.resolve().parent,
+                                            audio_map=mapping, digests=digests)) for a in audio
+                        ]
+                        rows.append(row)
+                        if args.limit and len(rows) >= args.limit:
+                            break
+                except ValueError as exc:
+                    raise ValueError(f'{args.native}:{number}: {exc}') from exc
+                if args.limit and len(rows) >= args.limit:
+                    break
     # Validate labels and paths in a temporary manifest before publishing the requested output.
     args.output.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(dir=args.output.parent) as temporary:

@@ -1,5 +1,6 @@
 """Label, scoring and training regression checks for the task tutorials."""
 import copy
+import csv
 import hashlib
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
@@ -17,10 +18,142 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 
 from benchmark.metrics import binary_metrics, evaluate
-from benchmark.prepare import native_row, streaming_native_row
+from benchmark.prepare import main as prepare_main, native_row, streaming_native_row
 from qwen_audio_jev.data import load_examples, validate_target, write_jsonl
 from qwen_audio_jev.protocol import bundle_for, normalize_request, response_for, stream_response_for
 import test_hf as hf_fixture
+
+
+class PreparationTests(unittest.TestCase):
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.root = Path(work.name)
+        self.labels = self.root / 'labels.csv'
+        self.output = self.root / 'out' / 'train.jsonl'
+        (self.root / 'a.wav').write_bytes(b'placeholder')
+
+    def prepare(self, *args):
+        argv = ['prepare.py', '--task', 'language', '--split', 'train',
+                '--output', str(self.output), *map(str, args)]
+        with patch.object(sys, 'argv', argv), redirect_stdout(StringIO()):
+            prepare_main()
+
+    def test_invalid_csv_does_not_publish_a_manifest(self):
+        header = 'id,audio_0,target\n'
+        inputs = [
+            ('id,audio_0,target,target\na,a.wav,English,Cantonese', 1, "Duplicate CSV column 'target'"),
+            ('id,target\na,English', 1, 'audio_0'),
+            (header + 'a,a.wav,English\nb,a.wav,Cantonese,extra', 3, 'columns'),
+            (header + 'a,a.wav', 2, 'columns'),
+            ('id,audio_0,audio_1,target\na,,a.wav,English', 2, 'audio_0'),
+            ('id,audio_0,target,criteria\na,a.wav,English,'
+             '"{""English"":null,""Cantonese"":null,""English"":""other""}"',
+             2, "Duplicate JSON key 'English'"),
+            ('id,audio_0,target,question\na,a.wav,English,"unfinished', 2, 'CSV'),
+        ]
+        for index, (content, line, detail) in enumerate(inputs):
+            with self.subTest(content=content):
+                self.output = self.root / f'bad-{index}.jsonl'
+                self.labels.write_text(content, encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, f"labels.csv:{line}: .*{detail}"):
+                    self.prepare('--csv', self.labels)
+                self.assertFalse(self.output.exists())
+
+    def test_spreadsheet_preserves_quoted_fields_and_physical_lines(self):
+        with self.labels.open('w', encoding='utf-8-sig', newline='') as stream:
+            writer = csv.writer(stream)
+            writer.writerow(['id', 'audio_0', 'target', 'question', 'criteria'])
+            criteria = json.dumps({'日本語': None, 'English': 'English, any accent'}, ensure_ascii=False)
+            writer.writerow(['a', 'a.wav', 'English', 'Which,\nlanguage?', criteria])
+            writer.writerow([])
+            writer.writerow(['b', 'a.wav', '日本語', '', criteria])
+        self.prepare('--csv', self.labels)
+        rows = load_examples(self.output, training=True)
+        self.assertEqual([r['provenance']['source_line'] for r in rows], [2, 5])
+        self.assertEqual([r['target'] for r in rows], ['English', '日本語'])
+        self.assertEqual(rows[0]['request']['question'], 'Which,\nlanguage?')
+        self.assertEqual(list(rows[0]['request']['criteria']), ['日本語', 'English'])
+        self.assertEqual(rows[0]['request']['criteria']['English'], 'English, any accent')
+
+    def test_command_spreadsheets_keep_separate_recordings_and_labels(self):
+        recordings = set()
+        for split in ('train', 'validation'):
+            self.output = self.root / f'{split}.jsonl'
+            sheet = ROOT / 'finetune' / f'commands-{split}.csv'
+            argv = ['prepare.py', '--task', 'speech_command', '--split', split,
+                    '--csv', str(sheet), '--output', str(self.output)]
+            with patch.object(sys, 'argv', argv), redirect_stdout(StringIO()):
+                prepare_main()
+            rows = load_examples(self.output, training=split == 'train')
+            self.assertEqual([r['target'] for r in rows], ['down', 'go', 'up'])
+            for row in rows:
+                self.assertEqual(row['split'], split)
+                self.assertEqual(len(row['request']['criteria']), 12)
+                path = Path(row['request']['audio'][0])
+                self.assertEqual(path.parent.name, row['target'])
+                recordings.add(path.name.split('_nohash_')[0])
+        self.assertEqual(len(recordings), 6)
+
+    def test_csv_limit_stops_before_an_invalid_record(self):
+        self.labels.write_text('id,audio_0,target\na,a.wav,English\nb,a.wav,Cantonese,extra\n')
+        self.prepare('--csv', self.labels, '--limit', 1)
+        self.assertEqual([r['id'] for r in load_examples(self.output, training=True)], ['a'])
+
+    def test_native_audio_cache_follows_the_mapped_recording(self):
+        path = self.root / 'labels.jsonl'
+        mapping = self.root / 'map.json'
+        question = dict(type='choice', instructions='Which word?', criteria={'down': None, 'up': None})
+        user = dict(state={'audio': [{}]}, questions={'q': question})
+        recordings = ROOT / 'finetune' / 'ms_swift' / 'examples'
+        cached = []
+        for index, label in enumerate(('down', 'up', 'down')):
+            messages = [
+                {'role': 'user', 'content': [
+                    {'type': 'input_audio', 'input_audio': {'data': 'clip'}},
+                    {'type': 'text', 'text': json.dumps(user)}]},
+                {'role': 'assistant', 'content': json.dumps({'answers': {'q': {'choice': label}}})},
+            ]
+            path.write_text(json.dumps({'id': label, 'messages': messages}), encoding='utf-8')
+            source = sorted((recordings / label).glob('*.wav'))[0]
+            mapping.write_text(json.dumps({'clip': str(source)}), encoding='utf-8')
+            self.output = self.root / 'out' / f'{index}.jsonl'
+            self.prepare('--native', path, '--audio-map', mapping)
+            output = load_examples(self.output, training=True)[0]['request']['audio'][0]
+            with wave.open(str(source)) as original, wave.open(str(output)) as converted:
+                self.assertEqual(hashlib.sha256(converted.readframes(converted.getnframes())).hexdigest(),
+                                 hashlib.sha256(original.readframes(original.getnframes())).hexdigest())
+            cached.append(output)
+        self.assertNotEqual(cached[0], cached[1])
+        self.assertEqual(cached[0], cached[2])
+
+    def test_native_json_rejects_ambiguous_labels_before_audio_conversion(self):
+        path = self.root / 'labels.jsonl'
+        mapping = self.root / 'map.json'
+        question = '{"type":"choice","instructions":"Language?","criteria":{"a":null,"b":null}}'
+        user = '{"state":{"audio":[{}]},"questions":{"q":' + question + '}}'
+        answer = '{"answers":{"q":{"choice":"a"}}}'
+        for key in ('id', 'a', 'choice', 'clip'):
+            with self.subTest(key=key):
+                self.output = self.root / f'bad-{key}.jsonl'
+                messages = [
+                    {'role': 'user', 'content': [
+                        {'type': 'input_audio', 'input_audio': {'data': 'clip'}},
+                        {'type': 'text', 'text': user.replace('"b"', '"a"') if key == 'a' else user}]},
+                    {'role': 'assistant', 'content': answer.replace('"a"', '"a","choice":"b"')
+                     if key == 'choice' else answer},
+                ]
+                row = json.dumps({'id': 'one', 'messages': messages})
+                if key == 'id':
+                    row = '{"id":"two",' + row[1:]
+                path.write_text('\n' + row + '\n', encoding='utf-8')
+                mapping.write_text('{"clip":"a.wav","clip":"b.wav"}' if key == 'clip' else '{}')
+                source = 'map.json' if key == 'clip' else 'labels.jsonl:2'
+                with patch('benchmark.prepare.materialize') as extract:
+                    with self.assertRaisesRegex(ValueError, f"{source}: .*Duplicate JSON key '{key}'"):
+                        self.prepare('--native', path, '--audio-map', mapping)
+                    extract.assert_not_called()
+                self.assertFalse(self.output.exists())
 
 
 class TaskDataTests(unittest.TestCase):
