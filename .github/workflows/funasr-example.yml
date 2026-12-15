@@ -13,6 +13,11 @@ on:
       - 'examples/annotate_funasr_segments.py'
       - 'docs/funasr-segment-attributes-zh.md'
       - 'tests/test_funasr_segment_attributes.py'
+      - 'examples/speech_regions*'
+      - 'tests/test_speech_regions.py'
+      - 'docs/speech-regions.md'
+      - 'docs/assets/speech-regions.png'
+      - 'docs/streaming.md'
       - 'examples/review_transcript.py'
       - 'examples/quality_demo.vtt'
       - 'examples/quality_demo.ffmeta'
@@ -73,6 +78,8 @@ jobs:
           python3 -m unittest discover -s tests -p test_pairwise_voice_preference.py
       - name: Verify Whisper and FunASR segment review on generated WAVs
         run: python3 -m unittest discover -v -s tests -p test_transcript_review.py
+      - name: Check speech regions and Whisper timestamps without weights
+        run: python3 -m unittest discover -v -s tests -p test_speech_regions.py
       - name: Verify compact ONNX head layouts and integrity
         env:
           PYTHONPATH: src

@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src 'self' blob: file:">
+<title>Jev-Tiny · Speech regions</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5fa;color:#162039;font:16px/1.5 system-ui,sans-serif}
+main{max-width:800px;margin:5vh auto;padding:0 18px}header{display:flex;align-items:center;justify-content:space-between;color:#444bad}
+h1{font-size:clamp(28px,6vw,42px);letter-spacing:-.04em;margin:18px 0 0}p{margin:8px 0 16px;color:#40506e}
+section{border:1px solid #d6ddeb;padding:18px;background:white;border-radius:18px}
+canvas,audio{display:block;width:100%}canvas{height:130px}audio{margin:16px 0}
+button{border:1px solid #c9cee9;color:#363791;background:#fff;cursor:pointer;font:inherit;border-radius:12px;padding:8px 12px}
+button:hover,button[aria-pressed=true]{color:white;background:#4246ae}button:disabled{opacity:.6;cursor:default}
+#clips{display:flex;flex-wrap:wrap;gap:8px;font-variant-numeric:tabular-nums}input{display:block;margin-top:8px;max-width:100%}
+code{overflow-wrap:anywhere;font-size:15px}small{display:block;margin-top:18px;color:#4d5c77}#status{min-height:1.5em}
+</style>
+<main>
+<header><b>Qwen-Audio-Jev · Tiny</b><button id="language">中文</button></header>
+<h1 id="title"></h1><p id="summary"></p>
+<section>
+<canvas role="img" id="chart"></canvas>
+<small id="key"></small>
+<audio id="player" controls preload="metadata"></audio>
+<label id="choose"><span id="hint"></span><input type="file" id="file" accept=".wav,audio/wav"></label>
+<div id="clips"></div><p id="status" role="status"></p>
+<b>Whisper · clip_timestamps</b><br><code id="times"></code>
+</section>
+<small id="note"></small>
+<noscript>Enable JavaScript to play regions. See regions.json and labels.txt for the times.</noscript>
+</main>
+<script>
+const data = /*REPORT*/null;
+const byId = id => document.getElementById(id);
+const player = byId('player'), canvas = byId('chart'), picker = byId('file');
+const duration = data.audio_samples / data.sample_rate;
+let zh = false, active = -1, objectURL, frame;
+const text = (en, cn) => zh ? cn : en;
+function paint() {
+  const w = canvas.width = 2 * canvas.clientWidth, h = canvas.height = 260;
+  const ctx = canvas.getContext('2d'), scale = w / data.audio_samples;
+  ctx.fillStyle = '#ddf7ef';
+  for (const r of data.regions) ctx.fillRect(r.start_sample*scale,0,(r.end_sample-r.start_sample)*scale,h);
+  data.scores.forEach((score, i) => {
+    ctx.fillStyle = score >= data.threshold ? '#464ac0' : '#8494ac';
+    ctx.fillRect(i*2560*scale,h,Math.max(1,2560*scale-2),-Math.max(2,score*h));
+  });
+  ctx.fillStyle='#c14724';
+  ctx.fillRect(0, (1-data.threshold)*(h-2),w,2);
+  ctx.fillStyle='#142043';
+  ctx.fillRect(player.currentTime/duration*w,0,3,h);
+}
+function render() {
+  document.documentElement.lang = zh ? 'zh-CN' : 'en';
+  byId('language').textContent = zh ? 'EN' : '中文';
+  byId('title').textContent = text('Where is there speech?', '哪里有人声？');
+  byId('summary').textContent = duration.toFixed(3)+' s · '+data.regions.length+text(' regions',' 段')+
+    text(' · Threshold ',' · 阈值 ')+data.threshold+text(' · Context ±',' · 前后各扩展 ')+data.pad_ms+' ms';
+  byId('key').textContent = text('Bars show speech probability every 160 ms. Green shading marks the exported regions.',
+    '竖条表示每 160 毫秒的语音活动概率。绿色背景是导出的区间。');
+  canvas.setAttribute('aria-label',byId('key').textContent);
+  byId('hint').textContent = text('Choose the original WAV to listen locally.', '选取原始 WAV 在本地复听。');
+  byId('times').textContent = data.whisper_clip_timestamps || text('No usable frames. Skip transcription.', '没有可用帧，跳过转写。');
+  byId('note').textContent = data.demo ? text('Saved CPU predictions. The LibriSpeech reading plays twice with a pause in between.','已保存的 CPU 预测。两遍 LibriSpeech 朗读之间加入了静音。')+
+    ' LibriSpeech 6930-75918-0000 · Vassil Panayotov, Guoguo Chen, Daniel Povey & Sanjeev Khudanpur · CC BY 4.0' :
+    text('Audio stays on this device. Check file identity yourself. Duration alone cannot identify a recording.',
+         '音频只在本机播放。请核对文件，时长相同无法证明是同一录音。');
+  const ready = Number.isFinite(player.duration) && Math.abs(player.duration-duration)<0.001;
+  byId('status').textContent = player.error || (Number.isFinite(player.duration) && !ready)
+    ? text('Check the WAV format and duration.', '请核对 WAV 格式和时长。') : '';
+  buttons.forEach((button,i) => {
+    button.disabled = !ready;
+    button.setAttribute('aria-pressed',String(active===i));
+    button.textContent = (active===i?'■ ':'▶ ')+ (i+1)+' · '+ranges[i].map(t=>t.toFixed(3)).join(' – ')+' s';
+  });
+}
+function tick() {
+  paint();
+  if (active>=0 && player.currentTime >= ranges[active][1]) player.pause();
+  if (!player.paused) frame=requestAnimationFrame(tick);
+}
+const ranges=data.regions.map(r=>[r.start_sample/data.sample_rate,r.end_sample/data.sample_rate]);
+const buttons=ranges.map(([start],i)=>{
+  const button=document.createElement('button');
+  button.onclick=async()=>{
+    if(active===i){player.pause();return}
+    active=i;
+    player.currentTime=start;
+    render();
+    try{await player.play()}catch{active=-1;render()}
+  };
+  byId('clips').append(button);
+  return button;
+});
+player.onplay=()=>{cancelAnimationFrame(frame);tick()};
+player.onpause=()=>{cancelAnimationFrame(frame);active=-1;render();paint()};
+player.onseeked=paint;
+player.onloadedmetadata=player.onerror=render;
+byId('choose').hidden=!!data.demo;
+if (data.demo) player.src=data.demo;
+picker.onchange=()=>{
+  if(!picker.files.length)return;
+  player.pause();
+  active=-1;
+  if(objectURL)URL.revokeObjectURL(objectURL);
+  player.src=objectURL=URL.createObjectURL(picker.files[0]);
+  player.load();
+  render();
+};
+byId('language').onclick=()=>{zh=!zh;render()};
+window.onresize=paint;
+render();paint();
+</script>
+</html>
