@@ -1,8 +1,8 @@
-"""Rank recording windows, subtitle cues or timed ASR segments for listening with Jev-Tiny on CPU."""
+"""Rank audio with Jev-Tiny on CPU or export subtitle tracks from existing ASR results."""
 
 import argparse
 import base64
-from decimal import Decimal, ROUND_CEILING
+from decimal import Decimal, InvalidOperation, ROUND_CEILING, ROUND_HALF_UP
 from html import escape
 import json
 import math
@@ -131,33 +131,45 @@ def windows(frames, seconds):
     return {"format": "windows", "window_seconds": seconds, "sample_rate": RATE, "segments": rows}
 
 
-def segments(path, frames):
-    fmt, items = read_transcript(path)
+def timed_rows(fmt, items, frames=None):
+    """Validate in the source time base. Only the scoring path has a WAV length."""
     key = JSON_KEYS.get(fmt)
-    rows = []
+    bound = " within this WAV" if frames is not None else ""
     for i, item in enumerate(items):
         field = f"{key}[{i}]" if key else f"{fmt.upper()} cue {i + 1}"
         if not isinstance(item, dict) or not isinstance(item.get("text"), str):
             raise ValueError(f"{field} needs string text")
         start, end = boundaries(item, fmt, field)
         if fmt in ("whisper", "transformers"):
-            # Keep decimal seconds exact until selecting the first sample at or after each boundary.
             if not all(type(t) in (int, Decimal) and Decimal(t).is_finite() for t in (start, end)):
                 raise ValueError(f"{field} needs numeric seconds")
-            if not 0 <= start <= end <= Decimal(frames) / RATE:
-                raise ValueError(f"{field} needs ordered seconds within this WAV")
-            first, after = (int((Decimal(t) * RATE).to_integral_value(ROUND_CEILING)) for t in (start, end))
-        else:
-            if type(start) is not int or type(end) is not int or not 0 <= start <= end <= (frames + 15) // 16:
-                raise ValueError(f"{field} needs ordered integer milliseconds within this WAV")
-            # A final integer millisecond can extend past the last partial millisecond.
-            first, after = (min(t * 16, frames) for t in (start, end))
-        row = clip_row(i + 1, first, after, item["text"])
+            if not 0 <= start <= end or (frames is not None and end > Decimal(frames) / RATE):
+                raise ValueError(f"{field} needs ordered seconds{bound}")
+        elif (type(start) is not int or type(end) is not int or not 0 <= start <= end
+              or (frames is not None and end > (frames + 15) // 16)):
+            raise ValueError(f"{field} needs ordered integer milliseconds{bound}")
+        speaker = None
         for name in (("spk", "speaker") if fmt == "whisper_cpp" else ("spk",)):
             if name in item:
-                if type(item[name]) not in (int, str) or ("spk" in row and row["spk"] != item[name]):
+                if type(item[name]) not in (int, str) or (speaker is not None and speaker != item[name]):
                     raise ValueError(f"{field} needs an unambiguous string or integer speaker ID")
-                row["spk"] = item[name]
+                speaker = item[name]
+        yield i + 1, start, end, item["text"], speaker
+
+
+def segments(path, frames):
+    fmt, items = read_transcript(path)
+    rows = []
+    for index, start, end, text, speaker in timed_rows(fmt, items, frames):
+        if fmt in ("whisper", "transformers"):
+            # Keep decimal seconds exact until selecting the first sample at or after each boundary.
+            first, after = (int((Decimal(t) * RATE).to_integral_value(ROUND_CEILING)) for t in (start, end))
+        else:
+            # A final integer millisecond can extend past the last partial millisecond.
+            first, after = (min(t * 16, frames) for t in (start, end))
+        row = clip_row(index, first, after, text)
+        if speaker is not None:
+            row["spk"] = speaker
         rows.append(row)
     return {"format": fmt, "sample_rate": RATE, "segments": rows}
 
@@ -244,9 +256,59 @@ def clock(frame):
 
 
 def timestamp(frame, separator="."):
-    seconds, ms = divmod((frame + 8) // 16, 1000)
+    return timestamp_ms((frame + 8) // 16, separator)
+
+
+def timestamp_ms(ms, separator="."):
+    seconds, ms = divmod(ms, 1000)
     hours, seconds = divmod(seconds, 3600)
     return f"{hours:02d}:{seconds // 60:02d}:{seconds % 60:02d}{separator}{ms:03d}"
+
+
+def caption_tracks(cues):
+    """Render plain text on the original millisecond clock."""
+    srt, vtt = [], ["WEBVTT\n\n"]
+    for number, (start, end, words) in enumerate(cues, 1):
+        text = words if words is not None else f"Cue {number}"
+        srt.append(f"{number}\n{timestamp_ms(start, ',')} --> {timestamp_ms(end, ',')}\n{text}\n\n")
+        vtt.append(f"{timestamp_ms(start)} --> {timestamp_ms(end)}\n{escape(text, quote=False)}\n\n")
+    return "".join(srt).encode("utf-8"), "".join(vtt).encode("utf-8")
+
+
+def export_captions(transcript, folder, include_text=False):
+    """Export cue timing without opening the recording or loading any model."""
+    fmt, items = read_transcript(transcript)
+    seconds = fmt in ("whisper", "transformers")
+    # Bound before decimal conversion. Browser timestamps use exact integer milliseconds.
+    latest = Decimal("9007199254740.991") if seconds else 2**53 - 1
+    cues = []
+    skipped = 0
+    for index, start, end, text, _ in timed_rows(fmt, items):
+        if end > latest:
+            raise ValueError(f"Cue {index} exceeds the browser timestamp range")
+        if seconds:
+            # Round directly, without taking a detour through the 16 kHz sample grid.
+            start, end = (int(Decimal(t).quantize(Decimal("0.001"), rounding=ROUND_HALF_UP) * 1000)
+                          for t in (start, end))
+        if start == end or not text.strip():
+            skipped += 1
+            continue
+        words = None
+        if include_text:
+            words = " ".join(text.split())
+            if fmt == "vtt":
+                # Decode the three escapes written by caption_tracks before converting to SRT.
+                words = words.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+            if re.search(r"[\x00-\x1f\x7f-\x9f]|-->|<[/!?a-zA-Z]|\{\\", words):
+                raise ValueError(f"Cue {index} needs plain text without markup, controls or timing arrows")
+        cues.append((start, end, words))
+    cues.sort(key=lambda cue: cue[0])
+    srt, vtt = caption_tracks(cues)
+    name = "captions" if include_text else "timing"
+    folder.mkdir(mode=0o700, parents=True)
+    (folder / f"{name}.srt").write_bytes(srt)
+    (folder / f"{name}.vtt").write_bytes(vtt)
+    return dict(format=fmt, cues=len(cues), skipped=skipped, include_text=include_text)
 
 
 def demo_inputs(folder):
@@ -256,20 +318,17 @@ def demo_inputs(folder):
     rows = json.loads(transcript.read_text(encoding="utf-8"))["segments"]
     transcript.rename(folder / "whisper.json")
     chunks, transcription, sentences = [], [], []
-    srt, vtt = [], ["WEBVTT\n\n"]
-    for number, row in enumerate(rows, 1):
+    for row in rows:
         start, end, text = row["start"], row["end"], row["text"]
         chunks.append({"timestamp": [start, end], "text": text})
         transcription.append({"offsets": {"from": start * 1000, "to": end * 1000}, "text": text})
         sentences.append({"start": start * 1000, "end": end * 1000, "text": text})
-        first, after = start * RATE, end * RATE
-        srt.append(f"{number}\n{timestamp(first, ',')} --> {timestamp(after, ',')}\n{text}\n\n")
-        vtt.append(f"{timestamp(first)} --> {timestamp(after)}\n{text}\n\n")
     for fmt, items in (("transformers", chunks), ("whisper_cpp", transcription), ("funasr", sentences)):
         data = json.dumps({JSON_KEYS[fmt]: items}, indent=2)
         (folder / f"{fmt}.json").write_text(data + "\n", encoding="utf-8")
-    (folder / "demo.srt").write_bytes("".join(srt).encode())
-    (folder / "demo.vtt").write_bytes("".join(vtt).encode())
+    srt, vtt = caption_tracks((r["start"] * 1000, r["end"] * 1000, r["text"]) for r in rows)
+    (folder / "demo.srt").write_bytes(srt)
+    (folder / "demo.vtt").write_bytes(vtt)
     (folder / "SOURCE.txt").write_text(DEMO_SOURCE + "\n", encoding="utf-8")
 
 
@@ -391,7 +450,23 @@ def main():
                    help="Build the bundled listening demo from saved ratings using only Python")
     p.add_argument("--demo-inputs", type=Path, metavar="DIR",
                    help="Write a demo WAV and six matching transcripts to a new directory using only Python")
+    p.add_argument("--export-captions", type=Path, metavar="DIR",
+                   help="Convert --transcript to timing.srt and timing.vtt without audio, words or model")
+    p.add_argument("--include-text", action="store_true",
+                   help="Include transcript words in captions.srt and captions.vtt with --export-captions")
     args = p.parse_args()
+    if args.export_captions:
+        if not args.transcript or any((args.demo, args.audio, args.checkpoint, args.output, args.validate_only,
+                                      args.quality_track, args.chapters, args.previews, args.replay_demo,
+                                      args.demo_inputs)):
+            p.error("Use --export-captions with --transcript and optionally --include-text")
+        try:
+            print(json.dumps(export_captions(args.transcript, args.export_captions, args.include_text)))
+        except (OSError, ValueError, InvalidOperation) as exc:
+            p.exit(1, f"Caption export failed: {exc}\n")
+        return
+    if args.include_text:
+        p.error("--include-text requires --export-captions")
     if args.replay_demo or args.demo_inputs:
         if any((args.demo, args.audio, args.transcript, args.checkpoint, args.output,
                 args.validate_only, args.quality_track, args.chapters, args.window_seconds,

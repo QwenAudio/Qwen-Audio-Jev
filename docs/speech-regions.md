@@ -64,6 +64,16 @@ editing. Use the sample indices for exact cuts.
 
 ## Check for missing captions
 
+**[Check your media in a browser](https://qwenaudio.github.io/qwen-audio-jev/caption-gaps/)**.
+Choose local audio or video and a plain SRT or WebVTT. Leave the predictions
+empty to replay every uncovered interval of at least 480 ms, including pauses.
+If you have ASR JSON, [export a timing track](transcript-review.md#export-srt-and-webvtt-from-asr-json).
+Open the [offline ZIP](https://qwenaudio.github.io/qwen-audio-jev/caption-gaps/jev-caption-checker.zip)
+after extraction and try `noise/meeting.wav`, `noise/omitted.srt` and
+`noise/vad.json`. Tiny flags **3.000–3.680 s**. Select **Review all gaps,
+including pauses** to hear the full **3.000–6.000 s**. This keeps the saved
+speech probabilities unchanged.
+
 The [practice SRT](../examples/speech_regions_partial.srt) labels the first
 reading only. Which part of the audio needs another listen? From the repository
 root on Linux, use Python 3.10–3.12 with two new output directories. The demo
@@ -206,6 +216,8 @@ openai-whisper、FFmpeg，并准备可信的本地 Whisper 权重文件。
 整条录音。Whisper 仍会读取全文件提取特征。不要把选择区间当作音频脱敏。
 
 ### 检查字幕有没有漏句
+
+**[用自己的音频或视频检查](https://qwenaudio.github.io/qwen-audio-jev/caption-gaps/?lang=zh)**。选择本机媒体和普通 SRT 或 WebVTT，第三项留空，默认复听至少 480 毫秒的无字幕区间，包含停顿。有转写 JSON 时，先[导出时间轨](transcript-review.md#将转写结果导出为字幕)。也可以解压[离线版](https://qwenaudio.github.io/qwen-audio-jev/caption-gaps/jev-caption-checker.zip)，打开 `index.html` 后切换到中文，使用 `noise` 目录下的 `meeting.wav`、`omitted.srt` 和 `vad.json`。Tiny 只标出 **3.000–3.680 秒**。勾选“复听所有无字幕区间，含停顿”可听到完整的 **3.000–6.000 秒**，预测值保持不变。
 
 [练习字幕](../examples/speech_regions_partial.srt)只标了第一遍朗读。用 Python 3.10–3.12
 在仓库根目录运行，无需安装依赖或下载权重。请选用尚不存在的输出目录。

@@ -489,3 +489,127 @@ class TranscriptReviewTest(unittest.TestCase):
         subprocess.run(run, capture_output=True, check=True)
         self.assertEqual((dest / "quality.ffmeta").read_bytes(), b";FFMETADATA1\n")
         self.assertNotEqual(subprocess.run(run, capture_output=True).returncode, 0)
+
+    def export(self, data, *extra, name="tracks", ok=True):
+        source = self.transcript
+        source.write_text(data if isinstance(data, str) else json.dumps(data), encoding="utf-8-sig")
+        dest = self.root / name
+        cmd = [sys.executable, "-S", "examples/review_transcript.py", "--transcript", str(source),
+               "--export-captions", str(dest), *extra]
+        run = subprocess.run(cmd, capture_output=True)
+        if ok:
+            self.assertEqual(run.returncode, 0, run.stderr)
+            return dest, json.loads(run.stdout)
+        self.assertNotEqual(run.returncode, 0)
+        self.assertFalse(dest.exists())
+        return run.stderr
+
+    def test_export_from_four_asr_formats_without_audio_or_packages(self):
+        row = dict(text=" SECRET RECORDING ", spk="hidden-speaker")
+        variants = [
+            {"segments": [dict(row, start=0.125, end=1.625)]},
+            {"chunks": [dict(row, timestamp=[0.125, 1.625])]},
+            {"transcription": [dict(row, offsets={"from": 125, "to": 1625})]},
+            [{"sentence_info": [dict(row, start=125, end=1625)]}],
+        ]
+        for i, source in enumerate(variants):
+            out, summary = self.export(source, name=str(i))
+            self.assertEqual(summary["cues"], 1)
+            self.assertFalse(summary["include_text"])
+            self.assertEqual({p.name for p in out.iterdir()}, {"timing.srt", "timing.vtt"})
+            self.assertEqual((out / "timing.srt").read_bytes(),
+                             b"1\n00:00:00,125 --> 00:00:01,625\nCue 1\n\n")
+            self.assertEqual((out / "timing.vtt").read_bytes(),
+                             b"WEBVTT\n\n00:00:00.125 --> 00:00:01.625\nCue 1\n\n")
+            self.assertNotIn("SECRET", str(summary))
+
+    def test_export_text_only_on_request_and_escape_webvtt(self):
+        out, summary = self.export({"segments": [
+            {"text": "  中文 & English\r\n\n test ", "start": 0, "end": 1, "spk": "private"},
+            {"text": "last", "start": 2, "end": 3}
+        ]}, "--include-text")
+        self.assertTrue(summary["include_text"])
+        self.assertEqual({p.name for p in out.iterdir()}, {"captions.srt", "captions.vtt"})
+        for ext, text in (("vtt", "中文 &amp; English test"), ("srt", "中文 & English test")):
+            file = out / ("captions." + ext)
+            parsed, _ = review(self.audio, file, None)
+            self.assertEqual([r["text"] for r in parsed["segments"]], [text, "last"])
+            self.assertNotIn("private", file.read_text(encoding="utf-8"))
+
+    def test_export_preserves_overlaps_and_rounds_decimal_seconds_once(self):
+        data = """{"segments":[
+          {"start":3599.9995,"end":3602,"text":"late"},
+          {"start":0.00049,"end":2.0005,"text":"first"},
+          {"start":1.8,"end":2,"text":"inside"},
+          {"start":1.8,"end":3,"text":"tie"},
+          {"start":0,"end":5,"text":" "},
+          {"start":0,"end":0,"text":"empty"},
+          {"start":4.00005,"end":4.0002,"text":"tiny"}]}"""
+        out, summary = self.export(data, "--include-text")
+        self.assertEqual((summary["cues"], summary["skipped"]), (4, 3))
+        self.assertEqual((out / "captions.srt").read_text(encoding="utf-8"),
+                         "1\n00:00:00,000 --> 00:00:02,001\nfirst\n\n"
+                         "2\n00:00:01,800 --> 00:00:02,000\ninside\n\n"
+                         "3\n00:00:01,800 --> 00:00:03,000\ntie\n\n"
+                         "4\n01:00:00,000 --> 01:00:02,000\nlate\n\n")
+
+    def test_export_empty_transcript_has_no_cues(self):
+        folder, summary = self.export({"sentence_info": []})
+        self.assertEqual((summary["cues"], summary["skipped"]), (0, 0))
+        self.assertEqual((folder / "timing.vtt").read_bytes(), b"WEBVTT\n\n")
+        self.assertEqual((folder / "timing.srt").read_bytes(), b"")
+
+    def test_export_rejects_incomplete_times_and_conflicting_options(self):
+        for data in [{"chunks": [{"text": "a", "timestamp": [0, None]}]},
+                     {"sentence_info": [{"start": 0, "end": 0.5, "text": "b"}]},
+                     {"segments": [{"start": a, "end": b, "text": "c"} for a, b in [(0, 1), (2, 1)]]},
+                     {"segments": [{"start": -1, "end": 0, "text": "d"}]},
+                     {"segments": [{"start": False, "end": 0, "text": "d"}]},
+                     '{"segments":[{"text":"x","start":0,"end":1e10000}]}',
+                     '{"segments":[],"segments":[]}', {"chunks": [], "segments": []}]:
+            self.export(data, ok=False)
+        for extra in (["--audio", str(self.audio)], ["--demo"], ["--demo-inputs", "demo"],
+                      ["--quality-track"], ["--checkpoint", "unused"], ["--previews", "2"],
+                      ["--output", "review"], ["--validate-only"], ["--chapters"]):
+            self.assertIn(b"--export-captions", self.export({"segments": []}, *extra, ok=False))
+        for options in (["--include-text", "--demo", "--validate-only"], ["--export-captions", str(self.root / "out")]):
+            run = subprocess.run([sys.executable, "-S", "examples/review_transcript.py", *options],
+                                 capture_output=True)
+            self.assertEqual(run.returncode, 2)
+        self.assertFalse((self.root / "out").exists())
+
+    def test_export_rejects_unsafe_plain_text_before_writing(self):
+        for text in ("x\x00y", "text --> time", "<b>hello</b>", r"{\an7}position", "x\x1by"):
+            data = {"segments": [dict(start=0, end=1, text="first"), dict(start=1, end=2, text=text)]}
+            error = self.export(data, "--include-text", ok=False)
+            self.assertIn(b"plain text", error)
+        path, result = self.export(data)
+        self.assertEqual(result["cues"], 2)
+        self.assertNotIn(b"position", (path / "timing.srt").read_bytes())
+
+    def test_export_from_existing_subtitles_preserves_timing_and_never_overwrites(self):
+        out, _ = self.export({"segments": [{"start": 0.99, "end": 2.01, "text": "secret"}]}, "--include-text")
+        for fmt in ("srt", "vtt"):
+            dest = self.root / fmt
+            cmd = [sys.executable, "-S", "examples/review_transcript.py", "--transcript",
+                   str(out / ("captions." + fmt)), "--export-captions", str(dest)]
+            subprocess.run(cmd, capture_output=True, check=True)
+            self.assertIn(b"00:00:00.990 --> 00:00:02.010\nCue 1", (dest / "timing.vtt").read_bytes())
+            (dest / "timing.vtt").write_bytes(b"existing")
+            self.assertNotEqual(subprocess.run(cmd, capture_output=True).returncode, 0)
+            self.assertEqual((dest / "timing.vtt").read_bytes(), b"existing")
+
+    def test_export_webvtt_escapes_are_decoded_before_plain_text_validation(self):
+        file = self.root / "source.vtt"
+        dest = self.root / "text"
+        cmd = [sys.executable, "-S", "examples/review_transcript.py", "--transcript", str(file),
+               "--export-captions", str(dest), "--include-text"]
+        timing = "WEBVTT\n\n00:00:00.001 --> 00:00:01.124\n"
+        for unsafe in ("&lt;script&gt;", "a --&gt; b"):
+            file.write_text(timing + unsafe, encoding="utf-8")
+            self.assertNotEqual(subprocess.run(cmd, capture_output=True).returncode, 0)
+            self.assertFalse(dest.exists())
+        file.write_text(timing + "1 &lt; 2 &amp; 3 &gt; 2", encoding="utf-8")
+        subprocess.run(cmd, capture_output=True, check=True)
+        self.assertIn("1 < 2 & 3 > 2", (dest / "captions.srt").read_text(encoding="utf-8"))
+        self.assertIn("1 &lt; 2 &amp; 3 &gt; 2", (dest / "captions.vtt").read_text(encoding="utf-8"))
