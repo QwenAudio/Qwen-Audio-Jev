@@ -1,6 +1,6 @@
 # Listen to speech regions before transcribing with Whisper
 
-[中文指南](#中文指南) · [Streaming model guide](streaming.md)
+[中文指南](#中文指南) · [Find missing captions](#check-for-missing-captions) · [Streaming model guide](streaming.md)
 
 Which part of a recording contains speech? Try a short reading with a long
 pause. Play the whole WAV once, then use the two buttons to hear only the
@@ -61,6 +61,66 @@ Open `review/listen.html` and select the original WAV locally. The custom
 report contains probabilities and timing. It leaves out your audio and file
 path. Keep the results private. The browser is for listening, not precise
 editing. Use the sample indices for exact cuts.
+
+## Check for missing captions
+
+The [practice SRT](../examples/speech_regions_partial.srt) labels the first
+reading only. Which part of the audio needs another listen? From the repository
+root on Linux, use Python 3.10–3.12 with two new output directories. The demo
+uses saved probabilities and needs no model, installation or upload.
+
+```bash
+PYTHONPATH=src python3 examples/speech_regions.py --demo \
+  --captions examples/speech_regions_partial.srt --output missing
+```
+
+Open `missing/listen.html` with `demo.wav` beside it. Play the whole recording,
+then press the one replay button. The amber strip marks **6.240–9.510 s**.
+Playback starts at **6.080 s** so you hear the lead-in too. The detector can
+miss quiet speech and may select noise. Listen before changing a subtitle.
+
+Give the second reading a label in a new copy. The labels describe the
+exercise and contain no transcription.
+
+```bash
+( set -C
+  { cat examples/speech_regions_partial.srt
+    printf '\n2\n00:00:06,000 --> 00:00:09,510\n[Second reading]\n'
+  } > missing/both.srt
+) &&
+PYTHONPATH=src python3 examples/speech_regions.py --demo \
+  --captions missing/both.srt --output covered
+```
+
+Expect `{"regions": 0, "whisper_clip_timestamps": null}`. The labels now
+cover both readings. Even an incorrect caption can cover speech in time.
+Check wording separately.
+
+### Use your own captions
+
+First [generate vad.json from the same WAV](#find-speech-in-your-own-wav).
+Keep the original time axis. With `audio` still set, replace `captions.srt`
+with your own [plain SRT, WebVTT or timed JSON](transcript-review.md#compare-six-formats-on-one-recording)
+from Whisper, whisper.cpp, Transformers or FunASR. Then run
+
+```bash
+PYTHONPATH=src python3 examples/speech_regions.py --audio "$audio" --results vad.json \
+  --captions captions.srt --min-gap-ms 480 --pad-ms 160 --output gaps
+```
+
+- The checker subtracts the union of all nonblank, positive-duration cues
+  from consecutive speech steps before adding context. Overlaps count once.
+  Empty cue lists cover nothing. Each continuous remainder must reach
+  `--min-gap-ms` (a positive integer, default 480). Lower it to check short replies.
+- `gaps/gaps.vtt` marks those candidates on a separate track rounded to
+  milliseconds. `caption_check.gaps` in `gaps/regions.json` gives their exact
+  sample ranges. The outputs omit cue text, speaker IDs and source paths.
+- Replay, `regions`, Audacity labels and Whisper ranges now target only those
+  candidates **with context**. Adjacent windows can merge and include words
+  you already captioned. Use `--pad-ms 0` to omit context. For the Whisper
+  example below read `gaps/regions.json` in place of `review/regions.json`.
+  Skip transcription on `null`. Leave out `--captions` and `--min-gap-ms` to
+  export all selected speech again.
 
 ## Pass the intervals to Whisper
 
@@ -144,6 +204,34 @@ openai-whisper、FFmpeg，并准备可信的本地 Whisper 权重文件。
 `whisper_clip_timestamps` 是以秒为单位的起止对，按 10 毫秒对齐，末尾只取
 完整帧。值为 `null` 时直接跳过转写。给所测版本传空字符串或空列表会转写
 整条录音。Whisper 仍会读取全文件提取特征。不要把选择区间当作音频脱敏。
+
+### 检查字幕有没有漏句
+
+[练习字幕](../examples/speech_regions_partial.srt)只标了第一遍朗读。用 Python 3.10–3.12
+在仓库根目录运行，无需安装依赖或下载权重。请选用尚不存在的输出目录。
+
+```bash
+PYTHONPATH=src python3 examples/speech_regions.py --demo \
+  --captions examples/speech_regions_partial.srt --output missing
+```
+
+打开 `missing/listen.html`，保留同目录的 `demo.wav`。切换到中文后先听完整录音，
+再点唯一的区间按钮。底部黄色条标出 **6.240–9.510 秒**，复听从 **6.080 秒**
+开始，多留了 160 毫秒。用[上面的第二条命令](#check-for-missing-captions)在新文件里
+补上第二遍的标签，再检查一次。此时区间数为 0，Whisper 时间戳为 `null`，应跳过转写。
+这两条标签只标时间。低声说话可能漏检，噪声也可能被选中，字幕文字仍需人工核对。
+
+检查自己的录音时，按[上文](#find-speech-in-your-own-wav)准备同一 WAV 的 `vad.json`，
+在[检查命令](#use-your-own-captions)中把 `captions.srt` 换成同一时间轴的普通 SRT、
+WebVTT 或带时间的 Whisper、whisper.cpp、Transformers、FunASR JSON。
+
+- 先从连续人声里扣除有文字且时长大于零的字幕区间。重叠部分只扣一次，空列表不覆盖任何时间。
+  `--min-gap-ms` 是剩余人声的最短连续时长，取正整数毫秒，默认 480。检查简短应答时可以调低。
+- `gaps/gaps.vtt` 是独立的复听提示轨，四舍五入到毫秒。`gaps/regions.json` 中的
+  `caption_check.gaps` 保留精确采样点。输出不写入字幕文字、说话人编号或原文件路径。
+- 按钮、`regions`、Audacity 标签和 Whisper 区间都包含前后文，相邻区间可能合并。
+  如果要去掉前后文，指定 `--pad-ms 0`。去掉 `--captions` 和 `--min-gap-ms` 可恢复导出全部人声。
+  原字幕保持不变。
 
 ## Verification and audio credit
 

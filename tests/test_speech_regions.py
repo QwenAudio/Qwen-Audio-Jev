@@ -166,3 +166,91 @@ class SpeechRegions(unittest.TestCase):
         self.invoke(ok=False)
         self.assertEqual(path.read_text(), "original")
         self.assertEqual(list(self.out.iterdir()), [path])
+
+    def captions(self, text, suffix=".srt"):
+        path = self.folder / ("private captions" + suffix)
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def test_missing_second_reading_is_a_single_gap_with_context(self):
+        data = self.invoke("--demo", "--captions", SCRIPT.with_name("speech_regions_partial.srt"))
+        self.assertEqual(data["whisper_clip_timestamps"], "6.08,9.51")
+        self.assertEqual(data["caption_check"], {
+            "format": "srt", "cues_used": 1, "min_gap_ms": 480,
+            "gaps": [{"start_sample": 99840, "end_sample": 152160}]})
+        self.assertIn("00:00:06.240 --> 00:00:09.510", (self.out / "gaps.vtt").read_text())
+        self.assertEqual((self.out / "labels.txt").read_text(), "6.0800000\t9.5100000\tReview 1\n")
+
+    def test_covering_both_readings_gives_no_retranscription(self):
+        path = self.captions("WEBVTT\n\n00:00.000 --> 00:05.000\nA\n\n00:06.000 --> 00:09.510\nB", ".vtt")
+        data = self.invoke("--demo", "--captions", path)
+        self.assertEqual(data["caption_check"]["gaps"], [])
+        self.assertEqual(data["regions"], [])
+        self.assertIsNone(data["whisper_clip_timestamps"])
+        self.assertEqual((self.out / "gaps.vtt").read_text().strip(), "WEBVTT")
+
+    def test_all_json_formats_share_the_same_original_clock(self):
+        self.fixture([1] * 10)
+        for fmt, key, timing in [
+                ("whisper", "segments", {"start": 0.48, "end": 1.12}),
+                ("whisper_cpp", "transcription", {"offsets": {"from": 480, "to": 1120}}),
+                ("transformers", "chunks", {"timestamp": [0.48, 1.12]}),
+                ("funasr", "sentence_info", {"start": 480, "end": 1120})]:
+            with self.subTest(fmt=fmt):
+                self.out = self.folder / fmt
+                obj = {key: [dict(timing, text="PRIVATE</script>", spk="SECRET")]}
+                path = self.captions(json.dumps([obj] if fmt == "funasr" else obj), ".json")
+                data = self.invoke("--captions", path, "--pad-ms", "0")
+                self.assertEqual(data["caption_check"]["format"], fmt)
+                self.assertEqual(data["whisper_clip_timestamps"], "0.00,0.48,1.12,1.60")
+                for f in self.out.iterdir():
+                    for value in ("PRIVATE", "SECRET", "private captions", str(self.folder)):
+                        self.assertNotIn(value, f.read_text(encoding="utf-8"))
+
+    def test_unsorted_overlapping_cues_cover_only_their_union(self):
+        self.fixture([1] * 10)
+        cues = [{"start": a, "end": b, "text": "X"} for a, b in
+                [(1400, 1600), (300, 700), (200, 500), (700, 790), (400, 450)]]
+        path = self.captions(json.dumps({"sentence_info": cues}), ".json")
+        data = self.invoke("--captions", path, "--min-gap-ms", "200", "--pad-ms", "0")
+        self.assertEqual(data["whisper_clip_timestamps"], "0.00,0.20,0.79,1.40")
+
+    def test_one_cue_can_cross_multiple_speech_runs(self):
+        self.fixture([1, 0, 1, 0, 1, 0, 1])
+        path = self.captions("1\n00:00:00,100 --> 00:00:00,700\nTest\n")
+        data = self.invoke("--captions", path, "--min-gap-ms", "50", "--pad-ms", "0")
+        self.assertEqual(data["whisper_clip_timestamps"], "0.00,0.10,0.70,0.80,0.96,1.12")
+
+    def test_filter_before_padding_and_do_not_merge_over_silence(self):
+        self.fixture([1, 1, 0, 1, 1, 0, 1, 1, 1])
+        path = self.captions("", ".srt")
+        data = self.invoke("--captions", path)
+        self.assertEqual(data["caption_check"]["cues_used"], 0)
+        self.assertEqual(data["whisper_clip_timestamps"], "0.80,1.44")
+
+    def test_gap_track_preserves_separate_hits_when_context_overlaps(self):
+        self.fixture([1] * 8)
+        path = self.captions("1\n00:00:00,520 --> 00:00:00,750\nOK")
+        data = self.invoke("--captions", path)
+        self.assertEqual(len(data["caption_check"]["gaps"]), 2)
+        self.assertEqual((self.out / "gaps.vtt").read_text().count("-->"), 2)
+        self.assertEqual(data["whisper_clip_timestamps"], "0.00,1.28")
+
+    def test_no_text_and_empty_cues_do_not_cover_speech(self):
+        self.fixture([1] * 4, samples=8009)
+        path = self.captions('{"segments":[{"start":0,"end":0.49,"text":"   "},'
+                             '{"start":0.2,"end":0.2,"text":"x"}]}', ".json")
+        data = self.invoke("--captions", path)
+        self.assertEqual(data["caption_check"]["cues_used"], 0)
+        self.assertEqual(data["caption_check"]["gaps"], [{"start_sample": 0, "end_sample": 8009}])
+        self.assertIn("00:00:00.501", (self.out / "gaps.vtt").read_text())
+        self.assertEqual(data["whisper_clip_timestamps"], "0.00,0.50")
+
+    def test_invalid_caption_timeline_or_option_is_rejected_before_export(self):
+        self.fixture([1] * 5)
+        path = self.captions("1\n00:00:00,000 --> 00:00:00,801\nOutside")
+        self.assertIn("within this WAV", self.invoke("--captions", path, ok=False))
+        for value in ("0", "-50"):
+            self.assertIn("--min-gap-ms", self.invoke("--captions", path, "--min-gap-ms", value, ok=False))
+        self.assertIn("--captions", self.invoke("--min-gap-ms", "100", ok=False))
+        self.assertFalse(self.out.exists())
