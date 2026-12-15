@@ -1,4 +1,4 @@
-"""Rank subtitle cues or timestamped ASR segments for listening with Jev-Tiny on CPU."""
+"""Rank recording windows, subtitle cues or timed ASR segments for listening with Jev-Tiny on CPU."""
 
 import argparse
 import base64
@@ -102,6 +102,35 @@ def boundaries(item, fmt, field):
     return item.get("start"), item.get("end")
 
 
+def clip_row(index, first, after, text):
+    n = after - first
+    status = "ready"
+    if n < RATE:
+        status = "empty" if n == 0 else "too_short"
+    elif n > 30 * RATE:
+        status = "too_long"
+    row = dict(index=index, start_frame=first, end_frame=after, text=text, status=status)
+    row["start_ms"], row["end_ms"] = first / 16, after / 16
+    return row
+
+
+def windows(frames, seconds):
+    """Cover the WAV once, keeping a subsecond tail with enough context to score it."""
+    if type(seconds) is not int or not 1 <= seconds <= 30:
+        raise ValueError("Choose a window of 1 to 30 whole seconds")
+    rows = []
+    first = 0
+    while first < frames or not rows:
+        after = min(first + seconds * RATE, frames)
+        if 0 < frames - after < RATE:
+            # Shift the last split back to leave one second. A one-second
+            # window cannot give up samples, so extend it instead.
+            after = frames if seconds == 1 else frames - RATE
+        rows.append(clip_row(len(rows) + 1, first, after, ""))
+        first = after
+    return {"format": "windows", "window_seconds": seconds, "sample_rate": RATE, "segments": rows}
+
+
 def segments(path, frames):
     fmt, items = read_transcript(path)
     key = JSON_KEYS.get(fmt)
@@ -123,14 +152,7 @@ def segments(path, frames):
                 raise ValueError(f"{field} needs ordered integer milliseconds within this WAV")
             # A final integer millisecond can extend past the last partial millisecond.
             first, after = (min(t * 16, frames) for t in (start, end))
-        n = after - first
-        status = "ready"
-        if n < RATE:
-            status = "empty" if n == 0 else "too_short"
-        elif n > 30 * RATE:
-            status = "too_long"
-        row = dict(index=i + 1, start_frame=first, end_frame=after, text=item["text"], status=status)
-        row["start_ms"], row["end_ms"] = first / 16, after / 16
+        row = clip_row(i + 1, first, after, item["text"])
         for name in (("spk", "speaker") if fmt == "whisper_cpp" else ("spk",)):
             if name in item:
                 if type(item[name]) not in (int, str) or ("spk" in row and row["spk"] != item[name]):
@@ -167,18 +189,22 @@ def demo(work):
     return audio, transcript
 
 
-def review(audio, transcript, infer, previews=0):
-    """Validate the entire transcript first. Only the cropped audio enters the model."""
+def review(audio, transcript, infer, previews=0, *, window_seconds=None, chapters=False):
+    """Validate all intervals first. Only the cropped audio enters the model."""
+    if (transcript is None) == (window_seconds is None):
+        raise ValueError("Choose either a transcript or a window length")
     with tempfile.TemporaryDirectory() as folder, wave.open(str(audio), "rb") as wav:
         if (wav.getnchannels(), wav.getsampwidth(), wav.getframerate()) != (1, 2, RATE):
             raise ValueError("Supply the matching 16000 Hz mono PCM16 WAV")
         frames = wav.getnframes()
-        report = segments(transcript, frames)
         if frames:
             wav.setpos(frames - 1)
             if len(wav.readframes(1)) != 2:
                 raise ValueError("WAV is truncated")
+        report = windows(frames, window_seconds) if transcript is None else segments(transcript, frames)
         active = [r for r in report["segments"] if r["status"] == "ready"]
+        if chapters:
+            chapter_order(active)  # Fail before opening the checkpoint.
         if infer is None or not active:
             return report, {}
         template = json.loads((HERE / "score.json").read_text(encoding="utf-8"))
@@ -247,6 +273,28 @@ def demo_inputs(folder):
     (folder / "SOURCE.txt").write_text(DEMO_SOURCE + "\n", encoding="utf-8")
 
 
+def chapter_order(rows):
+    ordered = sorted(rows, key=lambda r: r["start_frame"])
+    for left, right in zip(ordered, ordered[1:]):
+        if right["start_frame"] < left["end_frame"]:
+            raise ValueError(f'Clips {left["index"]} and {right["index"]} overlap. '
+                             "Omit --chapters and use --quality-track for overlapping cues.")
+    return ordered
+
+
+def clip_title(row):
+    return f'Clip {row["index"]} | {row["quality"]:.2f}/5 | Replay {row["rank"]}'
+
+
+def quality_chapters(report):
+    """FFmetadata chapter titles contain only numbers and fixed text."""
+    lines = [";FFMETADATA1"]
+    for row in chapter_order(r for r in report["segments"] if "rank" in r):
+        lines.extend(("[CHAPTER]", f"TIMEBASE=1/{RATE}", f'START={row["start_frame"]}',
+                      f'END={row["end_frame"]}', f"title={clip_title(row)}"))
+    return "\n".join(lines) + "\n"
+
+
 def quality_track(report):
     """A separate WebVTT track with ratings only, in playback order."""
 
@@ -254,7 +302,7 @@ def quality_track(report):
     scored = (row for row in report["segments"] if "rank" in row)
     for row in sorted(scored, key=lambda r: r["start_frame"]):
         cues.append(f'{timestamp(row["start_frame"])} --> {timestamp(row["end_frame"])}\n'
-                    f'Clip {row["index"]} | {row["quality"]:.2f}/5 | Replay {row["rank"]}\n\n')
+                    f"{clip_title(row)}\n\n")
     return "".join(cues)
 
 
@@ -325,12 +373,17 @@ aside{display:flex;align-items:baseline;gap:6px}.bar{flex:1}strong{font-size:26p
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--audio", type=Path, help="Original 16000 Hz mono PCM16 WAV")
-    p.add_argument("--transcript", type=Path, help="SRT, WebVTT or JSON from Whisper, Transformers ASR, whisper.cpp or FunASR")
+    timing = p.add_mutually_exclusive_group()
+    timing.add_argument("--window-seconds", type=int, choices=range(1, 31), metavar="N",
+                        help="Review a WAV without a transcript in 1–30 second windows")
+    timing.add_argument("--transcript", type=Path, help="SRT, WebVTT or JSON from Whisper, Transformers ASR, whisper.cpp or FunASR")
     p.add_argument("--demo", action="store_true", help="Use the bundled reading and two noisy copies")
     p.add_argument("--checkpoint", type=Path, help="Local Jev-Tiny directory")
     p.add_argument("--output", type=Path, help="New directory for review.json and review.html")
     p.add_argument("--previews", type=int, default=0, choices=range(9),
                    help="Embed audio for this many lowest-rated clips in the HTML (default 0)")
+    p.add_argument("--chapters", action="store_true",
+                   help="Write quality.ffmeta for FFmpeg (non-overlapping scored clips)")
     p.add_argument("--quality-track", action="store_true",
                    help="Write quality.vtt and a local player (includes audio only with --demo)")
     p.add_argument("--validate-only", action="store_true", help="Check inputs without inference or reports")
@@ -341,7 +394,8 @@ def main():
     args = p.parse_args()
     if args.replay_demo or args.demo_inputs:
         if any((args.demo, args.audio, args.transcript, args.checkpoint, args.output,
-                args.validate_only, args.quality_track, args.previews, args.replay_demo and args.demo_inputs)):
+                args.validate_only, args.quality_track, args.chapters, args.window_seconds,
+                args.previews, args.replay_demo and args.demo_inputs)):
             p.error("Use --replay-demo or --demo-inputs on its own")
         if args.demo_inputs:
             try:
@@ -363,10 +417,10 @@ def main():
             p.exit(1, f"Demo failed: {exc}\n")
         print("Wrote the listening demo with precomputed ratings. No model was run.")
         return
-    if args.demo and (args.audio or args.transcript):
-        p.error("Use --demo alone or supply --audio and --transcript")
-    if not args.demo and not (args.audio and args.transcript):
-        p.error("Supply both --audio and --transcript")
+    if args.demo and (args.audio or args.transcript or args.window_seconds):
+        p.error("Use --demo without --audio, --transcript or --window-seconds")
+    if not args.demo and not (args.audio and (args.transcript or args.window_seconds)):
+        p.error("Supply --audio and either --transcript or --window-seconds")
     if not args.validate_only:
         if not args.checkpoint or not args.output:
             p.error("Scoring needs --checkpoint and --output")
@@ -387,7 +441,8 @@ def main():
                     reason = str(exc).split("; inspect ")[0]
                     raise RuntimeError(f"{reason}. Check the CPU installation, Tiny snapshot and free memory.") from exc
 
-            report, clips = review(audio, transcript, None if args.validate_only else infer, args.previews)
+            report, clips = review(audio, transcript, None if args.validate_only else infer, args.previews,
+                                   window_seconds=args.window_seconds, chapters=args.chapters)
             rows = report["segments"]
             if args.validate_only:
                 print(json.dumps({"total": len(rows), "ready": sum(r["status"] == "ready" for r in rows),
@@ -400,12 +455,16 @@ def main():
             if args.quality_track:
                 track = quality_track(report)
                 player = player_page(track, audio if args.demo else None)
+            if args.chapters:
+                metadata = quality_chapters(report)
             args.output.mkdir(mode=0o700, parents=True)
             (args.output / "review.json").write_text(data + "\n", encoding="utf-8")
             (args.output / "review.html").write_text(page, encoding="utf-8")
             if args.quality_track:
                 (args.output / "quality.vtt").write_bytes(track.encode("utf-8"))
                 (args.output / "player.html").write_text(player, encoding="utf-8")
+            if args.chapters:
+                (args.output / "quality.ffmeta").write_bytes(metadata.encode("utf-8"))
             print(json.dumps({"total": len(rows), "scored": sum("rank" in r for r in rows), "previews": len(clips)}))
     except (OSError, EOFError, ImportError, ValueError, wave.Error, RuntimeError) as exc:
         p.exit(1, f"Review failed: {exc}\n")

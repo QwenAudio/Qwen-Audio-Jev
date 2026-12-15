@@ -15,6 +15,7 @@ on:
       - 'tests/test_funasr_segment_attributes.py'
       - 'examples/review_transcript.py'
       - 'examples/quality_demo.vtt'
+      - 'examples/quality_demo.ffmeta'
       - 'examples/quality_player.html'
       - 'docs/assets/subtitle-player.png'
       - 'tests/test_transcript_review.py'

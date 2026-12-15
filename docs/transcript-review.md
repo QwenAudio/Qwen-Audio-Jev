@@ -1,10 +1,9 @@
-# Which parts of a transcript should I replay?
+# Which parts of a recording should I replay?
 
 [中文指南](#中文指南) · [Example script](../examples/review_transcript.py) · [Score question](../examples/score.json)
 
-You have a recording and a transcript. Before editing the whole thing, listen to the
-passages with the lowest estimated speech quality. Jev-Tiny uses the timestamps to
-find the audio. It never sees the words, speaker IDs or confidence from the recognizer.
+[Start with just a recording](#review-a-recording-without-subtitles) or use an
+existing transcript. Jev-Tiny estimates speech quality for each time interval. It never sees the words, speaker IDs or confidence from the recognizer.
 A clear recording can still have the wrong words.
 
 **[Listen in your browser](https://qwenaudio.github.io/qwen-audio-jev/speech-quality/?lang=en)**. Start at low volume.
@@ -34,6 +33,66 @@ recording order and continues until you pause it.
 This offline exercise pairs a bundled reading and two noisy copies with
 [ratings saved from a CPU run](../examples/quality_demo.vtt). It requires no
 SDK or weights and runs no model. Use a new filename each time.
+
+## Review a recording without subtitles
+
+**Try saved ratings first.** From this repository's root, start with Python
+3.10–3.12 and FFmpeg with `ffprobe` (tested with 7.1.1). Choose unused names.
+This makes a nine-second practice WAV and adds chapters to a separate Matroska
+audio file. It uses [saved ratings](../examples/quality_demo.ffmeta) for this
+recording only. No SDK, weights or speech recognition are needed.
+
+```bash
+python examples/review_transcript.py --demo-inputs chapter-clips
+python examples/review_transcript.py --audio chapter-clips/demo.wav --window-seconds 3 --validate-only
+ffmpeg -n -i chapter-clips/demo.wav -f ffmetadata -i examples/quality_demo.ffmeta \
+  -map 0:a:0 -map_chapters 1 -c:a copy demo-chapters.mka
+ffprobe -v error -show_chapters -of json demo-chapters.mka
+```
+
+Check for three ready windows and chapters starting at 0, 3 and 6 seconds.
+Open `demo-chapters.mka` in a player that shows Matroska chapters. Start at low
+volume. Choose **Clip 2 | 2.12/5 | Replay 1** to hear the louder noise mix first.
+Compare it with Clip 1. Chapter order follows the recording. Replay 1 marks
+the lowest rating. If titles are missing, check the probe output and keep
+`-map_chapters 1`. Adding `-map_metadata -1` stripped the titles in our test.
+
+**Score a WAV on CPU.** Complete the [CPU setup](environment.md#run-jev-tiny-on-cpu)
+and set `JEV_CHECKPOINT` to the original local Tiny snapshot. Try the WAV
+from the previous step. To use your own recording, replace **both** WAV paths
+with the same mono 16 kHz PCM16 file. For a stereo call, first
+[preview and save the intended channel](https://github.com/QwenAudio/Fun-ASR/blob/5dc88ed2c65ebc1cf665542d87b70c93ad063f94/docs/realtime_demo_en.md)
+locally. Use fresh output names. Once installed, scoring works offline.
+
+```bash
+OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 python examples/review_transcript.py \
+  --audio chapter-clips/demo.wav --window-seconds 3 --checkpoint "$JEV_CHECKPOINT" \
+  --quality-track --chapters --output windows
+ffmpeg -n -i chapter-clips/demo.wav -f ffmetadata -i windows/quality.ffmeta \
+  -map 0:a:0 -map_chapters 1 -c:a copy rated.mka
+```
+
+Open `windows/player.html` and select the input WAV if you prefer a browser.
+FFmpeg is optional for this route. The second command copies the audio without
+re-encoding. Keep the recording and any identifying metadata private.
+
+- Use `--window-seconds N` instead of `--transcript`. Choose a whole number
+  from 1 to 30. A window can cut through a word or contain silence. This mode
+  does not detect speech, transcribe or identify speakers. Check the sound
+  before editing. A low score alone is no reason to delete audio.
+- Windows start at zero and cover each sample once. A tail shorter than a
+  second borrows time from the preceding window to make a full second.
+  For one-second windows it joins the preceding window instead. A recording
+  under one second stays unscored. Check `ready` with `--validate-only`.
+- `review.json` gives actual sample boundaries in recording order, with
+  `format` set to `windows`, the requested `window_seconds` and empty text.
+  Allow temporary disk space for the cropped audio, about 115 MB per hour
+  plus file overhead. Longer recordings have more clips to score.
+- `--chapters` also works with transcripts. It writes `quality.ffmeta` with
+  only the scored intervals and numeric labels, using a time base of 1/16000.
+  No scores means only a header. Overlapping eligible intervals stop chapter
+  export before the model loads. For those, omit `--chapters` and use
+  `--quality-track` to keep both cues.
 
 ## Compare six formats on one recording
 
@@ -212,11 +271,44 @@ OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 python examples/review_transcript.py \
 
 ## 中文指南
 
-已经有转写稿，想先听最需要复核的部分，可以按时间戳裁出每段录音，让原版 Jev-Tiny 在 CPU 上按听感打分。模型只听音频，转写文字和说话人编号只用于定位。音质高的片段也可能有错字。
+[只有录音也可以按秒复听](#没有字幕时按秒复听)。已经有转写稿时，可按时间戳裁出每段录音，让原版 Jev-Tiny 在 CPU 上按听感打分。模型只听音频，转写文字和说话人编号只用于定位。音质高的片段也可能有错字。
 
 **[直接在浏览器试听](https://qwenaudio.github.io/qwen-audio-jev/speech-quality/?lang=zh)。** 先调低音量。听完 A、B、C 三段，选出听得最费力的一段，再看保存的评分。三个按钮按时间顺序对应第 1、2、3 段。无需安装或上传录音。
 
 [下载练习文件](https://qwenaudio.github.io/qwen-audio-jev/speech-quality/speech-quality.zip)（247 KiB），解压到单独的目录。播放 `clips/demo.wav`，用文本编辑器并排打开 `clips/demo.srt` 和 `clips-review/quality.vtt`，对照每段的起止时间、音质分和复听顺序。下方命令可以在仓库中重新生成示例。
+
+### 没有字幕时按秒复听
+
+**先用保存的评分试一次。** 在仓库根目录准备 Python 3.10–3.12 和带 `ffprobe` 的 FFmpeg（实测 7.1.1）。选用尚不存在的目录和文件名。下面的命令会生成九秒练习录音，并将[保存的评分](../examples/quality_demo.ffmeta)写入另一个带章节的 Matroska 音频文件。评分只对应这份样音。无需 SDK、权重或语音识别服务。
+
+```bash
+python examples/review_transcript.py --demo-inputs chapter-clips
+python examples/review_transcript.py --audio chapter-clips/demo.wav --window-seconds 3 --validate-only
+ffmpeg -n -i chapter-clips/demo.wav -f ffmetadata -i examples/quality_demo.ffmeta \
+  -map 0:a:0 -map_chapters 1 -c:a copy demo-chapters.mka
+ffprobe -v error -show_chapters -of json demo-chapters.mka
+```
+
+确认 `ready` 为 3，三个章节分别从第 0、3、6 秒开始。用支持 Matroska 章节的播放器打开 `demo-chapters.mka`，调低音量。选 **Clip 2 | 2.12/5 | Replay 1** 听噪声较大的片段，再选 Clip 1 听原声。章节按录音时间排列，Replay 1 表示建议最先复听。看不到标题时先检查 `ffprobe` 的输出，保留 `-map_chapters 1`。实测额外加上 `-map_metadata -1` 会清除章节标题。
+
+**再用 CPU 给录音打分。** 按 [CPU 安装步骤](environment.md#run-jev-tiny-on-cpu)准备环境，把 `JEV_CHECKPOINT` 设为本地原版 Tiny 权重目录。先用上一步生成的 WAV。换自己的录音时，将下方两处 WAV 路径都换成同一个 16 kHz 单声道 PCM16 文件。双声道通话可以先在本机[试听并保存指定声道](https://github.com/QwenAudio/Fun-ASR/blob/5dc88ed2c65ebc1cf665542d87b70c93ad063f94/docs/realtime_demo.md)。每次换新输出名。环境和权重准备好后可离线运行。
+
+```bash
+OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 python examples/review_transcript.py \
+  --audio chapter-clips/demo.wav --window-seconds 3 --checkpoint "$JEV_CHECKPOINT" \
+  --quality-track --chapters --output windows
+ffmpeg -n -i chapter-clips/demo.wav -f ffmetadata -i windows/quality.ffmeta \
+  -map 0:a:0 -map_chapters 1 -c:a copy rated.mka
+```
+
+只想在浏览器中复听，执行第一条命令后打开 `windows/player.html`，选择输入的 WAV 即可，无需 FFmpeg。第二条命令会复制音频，不重新编码。生成的文件含原声，也可能保留原录音的元数据，请妥善保管。
+
+- 用 `--window-seconds N` 代替 `--transcript`，N 取 1 到 30 的整数。按时间切分可能切到半个字或整段静音，不做语音检测、转写或说话人识别。请听过再决定如何剪辑，避免仅凭低分删掉声音。
+- 从第一个采样点开始，每个采样点只出现一次。末尾不足一秒时，从前一段借足一秒所缺的长度。若指定每段一秒，则将尾音并入前一段。整份录音不足一秒时不打分。先用 `--validate-only` 检查 `ready`。
+- `review.json` 按原顺序记录实际采样边界，`format` 为 `windows`，`window_seconds` 为请求的秒数，文字为空。每小时录音需约 115 MB 临时音频空间，另需预留文件和运行记录的空间。片段越多，评分时间越长。
+- 有字幕时也可用 `--chapters`。生成的 `quality.ffmeta` 以 1/16000 秒为单位，只写已评分区间、编号、评分和复听顺序。没有评分时只有文件头。可评分区间互相重叠时会在加载模型前报错，去掉 `--chapters`，改用 `--quality-track` 可保留重叠的字幕。
+
+### 用字幕或转写稿复听
 
 **只用 Python 试听。** 在仓库根目录用 Python 3.10–3.12 执行下面的命令，生成新文件。用启用了 JavaScript 的浏览器打开 `listen.html`，调低音量，点 **Clip 2** 从第 3 秒开始听，再点 **Clip 1** 对比原音。按钮按复听顺序排列，播放会沿原时间线继续，直到手动暂停。示例使用公开朗读和[已保存的 CPU 评分](../examples/quality_demo.vtt)，无需安装 SDK 或下载权重，不运行模型。
 
