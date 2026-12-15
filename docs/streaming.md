@@ -29,6 +29,10 @@ as an ordered object with string indices. Each Score step includes
 the usual probabilities and expected-level `score`. `score_values` only adds
 an output scale mapping.
 
+To turn these probabilities into listening regions,
+[try the local player and export Whisper timestamps](speech-regions.md).
+The bundled example runs without downloading weights.
+
 ## Decode an Audio File
 
 ```bash
