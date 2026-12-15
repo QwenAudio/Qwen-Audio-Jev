@@ -1,4 +1,5 @@
 import base64
+import hashlib
 import io
 import json
 from pathlib import Path
@@ -128,6 +129,18 @@ class TranscriptReviewTest(unittest.TestCase):
         subprocess.run(cmd, capture_output=True, check=True)
         original = {p.name: p.read_bytes() for p in out.iterdir()}
         self.assertIn(b"CC BY 4.0", original["SOURCE.txt"])
+        # Identify the recording by its bytes. The comparison WAV is by
+        # the same speaker but belongs to a different chapter.
+        examples = Path(__file__).resolve().parents[1] / "examples"
+        reference = examples / "audios" / "noul-reference.wav"
+        digest = hashlib.sha256(reference.read_bytes()).hexdigest()
+        manifest = json.loads((examples / "audio_manifest.json").read_text(encoding="utf-8"))
+        sources = {item["source_id"] for item in manifest["audio"].values()
+                   if item["sha256"] == digest}
+        self.assertEqual(len(sources), 1)
+        self.assertIn(sources.pop().encode(), original["SOURCE.txt"])
+        with wave.open(str(reference)) as src, wave.open(io.BytesIO(original["demo.wav"])) as clip:
+            self.assertEqual(src.readframes(48000), clip.readframes(48000))
         self.assertEqual(len(original), 8)
         audio, transcript = demo(self.root)
         self.assertEqual(original["demo.wav"], audio.read_bytes())
