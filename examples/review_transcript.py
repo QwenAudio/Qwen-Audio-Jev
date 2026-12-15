@@ -17,7 +17,7 @@ HERE = Path(__file__).resolve().parent
 RATE = 16000
 JSON_KEYS = {"whisper": "segments", "funasr": "sentence_info",
              "transformers": "chunks", "whisper_cpp": "transcription"}
-DEMO_SOURCE = ("LibriSpeech 6930-76324-0000 · Vassil Panayotov, Guoguo Chen, Daniel Povey "
+DEMO_SOURCE = ("LibriSpeech 6930-75918-0000 · Vassil Panayotov, Guoguo Chen, Daniel Povey "
                "and Sanjeev Khudanpur · https://www.openslr.org/12/ · CC BY 4.0 "
                "https://creativecommons.org/licenses/by/4.0/ · First three seconds, "
                "original and two copies with added noise. Labels describe edits.")
