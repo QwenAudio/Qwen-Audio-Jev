@@ -1,5 +1,8 @@
 # Inference Examples
 
+Already have a transcript? [Review speech quality by segment](../docs/transcript-review.md)
+with Whisper or FunASR JSON. The CPU walkthrough includes an offline listening report.
+
 For a task-first tutorial, start with [31 tasks and five audio examples each](TASKS.md).
 Then follow [benchmark acquisition/evaluation](../benchmark/README.md) and
 [custom data/fine-tuning](../finetune/README.md).

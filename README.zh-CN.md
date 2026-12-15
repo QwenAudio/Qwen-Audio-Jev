@@ -9,6 +9,7 @@
 - **[在本地 CPU 上运行 Tiny](docs/environment.md#run-jev-tiny-on-cpu)**。指南包含权重下载和第一条推理命令。GPU 部署见[快速开始](#快速开始)。
 - **[用自己的标注录音微调](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/task-guide_zh.md)**。已有 [Fun-ASR-Nano 的 `wav.scp`](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/README_zh.md#复用-fun-asr-nano-的录音索引) 时，可以按录音 ID 匹配标签。使用 [Hugging Face Audio 分片](https://github.com/modelscope/FunASR/blob/29096a3ed28277d1b3f98a3cb74abe18c219f957/examples/qwen_audio_jev/finetune/README_zh.md#导入-hugging-face-audio-数据集) 时，可直接从 Parquet 提取内嵌录音并还原类别名称。想先用四段自动生成的 WAV 跑通训练、续训和导出，可跟随 [FunASR 入门教程](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/README_zh.md)。
 - **[训练前检查数据划分](finetune/check-splits.md#中文指南)**。[在 Colab 试用 CPU 示例](https://colab.research.google.com/github/QwenAudio/Qwen-Audio-Jev/blob/main/finetune/speaker_splits.ipynb)。生成 16 段纯音，按场次分组，下载检查通过的训练和验证清单及音频。无需模型权重。
+- **[转写后，哪些片段值得重听？](docs/transcript-review.md#中文指南)** 用 Whisper 或 FunASR 的时间戳，在 CPU 上按音质排序。先听同一段朗读的三个版本，再用自己的录音生成离线报告。
 
 ## 试用已微调的 Tiny
 
