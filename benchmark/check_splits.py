@@ -48,6 +48,17 @@ def group_ids(row, key):
     return [str(v).strip() for v in values]
 
 
+def audio_keys(row, cache):
+    """Yield a fingerprint for each slot, independent of its role."""
+    for slot, audio in enumerate(row["request"]["audio"]):
+        if audio not in cache:
+            try:
+                cache[audio] = fingerprint(audio)
+            except (OSError, EOFError, wave.Error, ValueError) as exc:
+                raise ValueError(f"{row['split']} record {row['id']!r} audio_{slot}: {exc}") from exc
+        yield cache[audio]
+
+
 def index_split(name, path, group_key, cache):
     rows = load_examples(path)
     index = {"ids": {}, "audio": {}}
@@ -61,13 +72,8 @@ def index_split(name, path, group_key, cache):
         if group_key is not None:
             for group in group_ids(row, group_key):
                 index["groups"].setdefault(group, []).append(record)
-        for slot, audio in enumerate(row["request"]["audio"]):
-            if audio not in cache:
-                try:
-                    cache[audio] = fingerprint(audio)
-                except (OSError, EOFError, wave.Error, ValueError) as exc:
-                    raise ValueError(f"{name} record {row['id']!r} audio_{slot}: {exc}") from exc
-            index["audio"].setdefault(cache[audio], []).append({**record, "slot": slot})
+        for slot, key in enumerate(audio_keys(row, cache)):
+            index["audio"].setdefault(key, []).append({**record, "slot": slot})
     return index
 
 

@@ -425,6 +425,122 @@ class SplitCheckTests(unittest.TestCase):
         self.assertIn('truncated', self.check([a], [b], code=2))
 
 
+    def split(self, rows, size, name='out', seed=42, code=0, stratify=False):
+        source = self.root / 'pool.jsonl'
+        payload = ''.join(json.dumps(row) + '\n' for row in rows).encode()
+        source.write_bytes(payload)
+        out = self.root / name
+        args = [sys.executable, '-S', str(ROOT / 'benchmark/split_train.py'),
+                '--train', str(source), '--out-dir', str(out), '--validation-size', str(size),
+                '--group-key', 'speaker', '--seed', str(seed)]
+        if stratify:
+            args.append('--stratify-choice')
+        proc = subprocess.run(args, cwd=self.root.parent, text=True, capture_output=True,
+                              env=dict(os.environ, PYTHONPATH=''), timeout=20)
+        self.assertEqual(source.read_bytes(), payload)
+        self.assertEqual(proc.returncode, code, (proc.stdout, proc.stderr))
+        self.assertNotIn('Traceback', proc.stderr)
+        if code:
+            self.assertEqual(proc.stdout, '')
+            return proc.stderr
+        train = load_examples(out / 'train.jsonl', training=True)
+        validation = load_examples(out / 'validation.jsonl')
+        self.assertTrue(train and validation)
+        report = json.loads(proc.stdout)
+        self.assertEqual((report['train'], report['validation']), (len(train), len(validation)))
+        self.assertEqual(report['requested_validation'], size)
+        self.assertEqual('warning' in report, len(validation) != size)
+        self.assertNotIn(str(self.root), proc.stdout)
+        self.assertNotIn('private-', proc.stdout)
+        self.assertEqual(self.check(train, validation, group=True)['status'], 'NO_OVERLAP_DETECTED')
+        for split, subset in [('train', train), ('validation', validation)]:
+            ids = {r['id'] for r in subset}
+            self.assertEqual(subset, [dict(r, split=split) for r in load_examples(source) if r['id'] in ids])
+        self.assertCountEqual([r['id'] for r in train + validation], [r['id'] for r in rows])
+        return {r['id'] for r in validation}
+
+    def test_grouped_split_links_speakers_and_identical_pcm_across_slots(self):
+        wav = (self.root / 'b.wav').read_bytes()
+        edited = wav[:36] + b'JUNK\x04\x00\x00\x00note' + wav[36:]
+        (self.root / 'alt.wav').write_bytes(edited[:4] + (len(edited)-8).to_bytes(4, 'little') + edited[8:])
+        (self.root / 'four.flac').write_bytes(b'four')
+        pair = self.row('train', 'pair', ['a.wav', 'b.wav'], ['private-A', 42])
+        pair['request']['audio_roles'] = ['reference', 'comparison']
+        stream = self.row('train', 'masked', 'c.wav', ' 42 ')
+        stream.update(target=[1], supervision_mask=[1], task_id='任务')
+        stream['request']['streaming'] = True
+        rows = [pair, stream, self.row('train', 'copy', 'alt.wav', 'private-C'),
+                self.row('train', 'alone', 'four.flac', 'private-D')]
+        self.assertEqual(self.split(rows, 2), {'alone'})
+        self.assertEqual(self.split(rows[::-1], 2, 'reverse'), {'alone'})
+        self.assertIn('connected', self.split(rows[:-1], 1, 'bad', code=2))
+        self.assertFalse((self.root / 'bad').exists())
+
+    def test_grouped_split_is_seeded_and_preserves_input_order(self):
+        rows = []
+        for i in range(20):
+            name = f'{i}.flac'
+            (self.root / name).write_bytes(bytes([i]))
+            rows.append(self.row('train', str(i), name, i // 2))
+        first = self.split(rows, 6)
+        self.assertEqual(len(first), 6)
+        self.assertEqual(first, self.split(rows[::-1], 6, 'reversed'))
+        self.assertNotEqual(first, self.split(rows, 6, 'other', seed=7))
+        self.assertEqual(len(self.split(rows, 1, 'small')), 2)
+        manifest = self.root / 'out' / 'train.jsonl'
+        self.assertFalse(Path(json.loads(manifest.read_text().splitlines()[0])['request']['audio'][0]).is_absolute())
+        before = manifest.read_bytes()
+        self.split(rows, 6, code=2)
+        self.assertEqual(manifest.read_bytes(), before)
+
+    def test_validation_size_uses_feasible_combinations_of_whole_groups(self):
+        from benchmark.split_train import select_validation
+
+        # A four-row group can block the only way to make five rows (two plus three).
+        groups = [['a', 'b', 'c', 'd'], ['e', 'f'], ['g', 'h', 'i']]
+        for seed in range(10):
+            self.assertEqual(select_validation(groups, 5, seed), set('efghi'))
+            self.assertEqual(len(select_validation(groups, 8, seed)), 7)
+
+    def test_stratify_choice_covers_rare_classes_and_rejects_ambiguous_groups(self):
+        rows = []
+        for i, label in enumerate(['rare'] * 2 + ['medium'] * 5 + ['common'] * 13):
+            path = f'{i}.flac'
+            (self.root / path).write_bytes(bytes([i]))
+            row = self.row('train', str(i), path, i)
+            row['request'].update(task='choice', criteria=['rare', 'medium', 'common'])
+            row['target'] = label
+            rows.append(row)
+        selected = self.split(rows, 5, stratify=True)
+        self.assertCountEqual([r['target'] for r in rows if r['id'] in selected],
+                              ['rare', 'medium', 'common', 'common', 'common'])
+        self.assertEqual(self.split(rows[::-1], 5, 'reverse', stratify=True), selected)
+        for size in [2, 18]:
+            self.assertIn('each class', self.split(rows, size, 'bad', code=2, stratify=True))
+        for group, reason in [(1, 'independent'), (2, 'multiple labels')]:
+            rows[0]['provenance']['speaker'] = group
+            self.assertIn(reason, self.split(rows, 5, 'bad', code=2, stratify=True))
+        rows[0]['provenance']['speaker'] = 0
+        rows[0]['request']['criteria'].reverse()
+        self.assertIn('criteria', self.split(rows, 5, 'bad', code=2, stratify=True))
+        self.assertFalse((self.root / 'bad').exists())
+
+    def test_grouped_split_rejects_bad_pool_before_writing(self):
+        left = self.row('train', 'a', 'a.wav', 'a')
+        right = self.row('train', 'b', 'b.wav', 'b')
+        for bad in [dict(right, split='test'), dict(right, split='validation'), dict(right, split='demo'),
+                    dict(right, id='a'), dict(right, provenance={}), dict(right, target=3),
+                    dict(right, extra=float('nan'))]:
+            with self.subTest(row=bad):
+                self.split([left, bad], 1, code=2)
+                self.assertFalse((self.root / 'out').exists())
+        for size in (0, -1, 2):
+            self.assertIn('validation-size', self.split([left, right], size, code=2))
+            self.assertFalse((self.root / 'out').exists())
+        self.assertIn('offline Choice', self.split([left, right], 1, code=2, stratify=True))
+        self.assertFalse((self.root / 'out').exists())
+
+
 class MetricTests(unittest.TestCase):
     def test_binary_ties_perfect_and_single_class(self):
         tied=binary_metrics([0,1],[0.5,0.5])

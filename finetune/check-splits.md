@@ -100,6 +100,58 @@ different utterances by one speaker can evade audio matching. Supply reliable
 group IDs for those cases. Deliberately shared reference audio also appears in
 the report. Review the evaluation protocol before changing data.
 
+## Hold out whole recordings
+
+If you have one labelled training pool, use [split_train.py](../benchmark/split_train.py)
+to create two manifests for FunASR. Start with just the rows eligible for
+training. Every row must have `split=train` and a reliable group ID. Keep any
+published validation and test folds separate.
+
+Try this on **only the 240 training clips** from the ESC-10 example above.
+Set `DATA` to the prepared directory and choose an output directory that
+doesn't exist yet. Run both commands from this checkout.
+
+```bash
+OUT="$DATA/holdout-42"
+python benchmark/split_train.py --train "$DATA/train.jsonl" --out-dir "$OUT" \
+  --group-key freesound_id --validation-size 48 --seed 42 --stratify-choice
+python benchmark/check_splits.py --train "$OUT/train.jsonl" --validation "$OUT/validation.jsonl" \
+  --group-key freesound_id
+```
+
+| Method on the training pool | Train / validation rows | Shared sources | Validation classes |
+| --- | ---: | ---: | ---: |
+| Shuffle individual clips as above | 192 / 48 | 8 | 10 of 10 |
+| Keep sources together, seed 42 | 192 / 48 | 0 | 9 of 10 |
+| Keep sources together and stratify, seed 42 | 192 / 48 | 0 | 10 of 10 |
+
+In the last row, the two sets have 148 and 40 distinct recordings. Each
+class has four or five validation clips. The checker should report
+`NO_OVERLAP_DETECTED`. For a published benchmark, use its original folds.
+
+For your own data, change the group field and requested row count.
+The script links rows sharing **any** group ID or audio fingerprint, even
+through intermediate rows. A shared reference can connect the entire pool,
+in which case the script stops. It ranks groups by seed and smallest record
+ID, so reordering the input keeps the same membership.
+
+- Omit `--stratify-choice` for speakers with several labels, streaming or
+  other tasks. Check label coverage yourself in that case.
+- Use the flag for one offline Choice task with identical ordered criteria.
+  Each connected group must have one label. Each class needs two independent
+  groups and space in both sets. The script allocates proportional targets
+  and keeps each class on both sides.
+- `--validation-size` is a target. Within each allocation the script first
+  tries groups in rank order. If needed, it searches for a combination
+  that fits the quota, or the largest total below it. When every group is
+  too large it takes the smallest group. Review the printed counts and
+  any size warning before training.
+
+The script writes normalized Jev requests in input order, updating audio paths
+relative to the new manifests where possible. Keep the original audio files.
+After checking the result, pass `--train "$OUT/train.jsonl"` and
+`--validation "$OUT/validation.jsonl"` to the [FunASR recipe](README.md#choose-a-training-entry-point).
+
 ## 中文指南
 
 同一条录音切出的两段声音，文件名、样本 ID 和音频内容都可能不同。要衡量模型对新录音的表现，划分数据时应把同一来源的片段放进同一个集合。
@@ -113,3 +165,13 @@ ESC-10 默认划分中的 400 段音频来自 304 条原录音，三个集合之
 退出码 0 表示所选项目未检出重叠。退出码 1 时，查看 `comparisons` 中的 `affected_records` 和 `examples`，每类最多列出五对样本，`slot` 从 0 开始。根据来源重新划分自己的数据，保留官方测试集。退出码 2 时按标准错误提示修复输入。报告包含样本 ID，分享前请检查是否敏感。
 
 程序检查跨集合的所有音频位置，包括双音频请求中互换的角色。对 Python 能读取的 PCM WAV 比较采样率、声道数、采样宽度和样本哈希，其他文件比较完整文件哈希。重新编码、裁剪或同一人说的不同句子可能漏检，需要结合可靠的来源编号。刻意复用的参考音频也会列出，请按评测协议判断。继续训练前，仍需用 [FunASR 输入检查](https://github.com/modelscope/FunASR/blob/431f15b5dc6235fdd5bdd8e547b28dfc041656ab/examples/qwen_audio_jev/finetune/README_zh.md)确认模型能处理这些录音。
+
+### 从训练数据里留出验证集
+
+只有一份训练清单时，先确认每行都是 `split=train`，并且包含可靠的来源编号。运行[分组示例](#hold-out-whole-recordings)中的两条命令，分别生成和检查清单。把 `DATA` 换成数据目录，`OUT` 指向尚不存在的目录。脚本按原顺序输出标准化记录，尽量使用相对于新清单的音频路径。原音频需要保留。确认结果后，将 `$OUT/train.jsonl` 和 `$OUT/validation.jsonl` 分别传给 FunASR 的 `--train` 和 `--validation`。
+
+同一来源或音频指纹相同的样本会分在一起，间接相连也算。若所有记录共用一段参考音频，就无法拆分。脚本根据种子和组内最小样本 ID 确定顺序，优先选取放得下的完整组。凑不齐配额时会搜索其他组合，尽量填满。若一个组也放不下，会选最小的一组。`--validation-size` 是期望条数，训练前请核对实际数量和警告。
+
+示例只取 ESC-10 原训练集的 240 段音频。种子为 42 时，只按来源分组会漏掉直升机这一类。加上 `--stratify-choice` 后，192 条训练样本和 48 条验证样本没有共享来源，验证集每类有 4 或 5 条。正式评测请沿用原始划分。
+
+分层参数适用于选项及顺序完全相同的离线 Choice 任务。每组只能有一种标签，每类至少有两个独立组，训练集和验证集也都要有空间容纳所有类别。脚本按类别比例分配目标条数。若按说话人分组且同一人包含多个标签，或使用流式及其他任务，去掉该参数，再自行检查两侧的标签分布。

@@ -20,7 +20,9 @@ Different clip IDs can share an original recording. After preparing the manifest
 [check for overlapping recordings and groups](check-splits.md) before selecting a
 checkpoint. This offline check needs only Python and the local files. The ESC-10
 example shows how a random split can share eight source recordings even when
-all clip IDs and samples differ. [中文指南](check-splits.md#中文指南)
+all clip IDs and samples differ. If you have only a training pool,
+[create a validation set by source](check-splits.md#hold-out-whole-recordings).
+For Choice tasks you can keep all classes in both sets. [中文指南](check-splits.md#中文指南)
 
 ## Choose a training entry point
 
