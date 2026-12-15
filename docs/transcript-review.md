@@ -5,6 +5,7 @@
 [Start with just a recording](#review-a-recording-without-subtitles) or use an
 existing transcript. Jev-Tiny estimates speech quality for each time interval. It never sees the words, speaker IDs or confidence from the recognizer.
 A clear recording can still have the wrong words.
+[Export SRT and WebVTT without weights](#export-srt-and-webvtt-from-asr-json).
 If a whole sentence is missing, [look for speech outside the caption times](speech-regions.md#check-for-missing-captions).
 
 **[Listen in your browser](https://qwenaudio.github.io/qwen-audio-jev/speech-quality/?lang=en)**. Start at low volume.
@@ -94,6 +95,73 @@ re-encoding. Keep the recording and any identifying metadata private.
   No scores means only a header. Overlapping eligible intervals stop chapter
   export before the model loads. For those, omit `--chapters` and use
   `--quality-track` to keep both cues.
+
+## Export SRT and WebVTT from ASR JSON
+
+Have a transcript but no subtitle file? You can turn it into a pair of
+tracks locally. Use Python 3.10–3.12 in a checkout. No model, recording,
+SDK or FFmpeg is needed for conversion. For just this step you can also
+download [review_transcript.py](../examples/review_transcript.py) on its
+own and drop `examples/` from the command.
+
+```bash
+python examples/review_transcript.py --transcript meeting.json --export-captions tracks
+```
+
+Open the [caption checker](https://qwenaudio.github.io/qwen-audio-jev/caption-gaps/)
+or extract the [offline checker](https://qwenaudio.github.io/qwen-audio-jev/caption-gaps/jev-caption-checker.zip)
+and open `index.html`. Choose your original audio or video and **one** of
+`tracks/timing.srt` or `tracks/timing.vtt` (up to 1 MiB in the checker).
+Leave the third field empty. Select **Check and listen** to hear uncovered
+time, including pauses. [Add Tiny predictions](speech-regions.md#check-for-missing-captions)
+to compare speech on a matching mono 16 kHz PCM16 WAV.
+
+Both tracks use numbered labels such as `Cue 1`. They omit words, speaker
+fields and filenames. Timing can still be sensitive. To put **the words**
+in a subtitle editor or player, explicitly opt in with a new directory.
+
+```bash
+python examples/review_transcript.py --transcript meeting.json --export-captions subtitles --include-text
+```
+
+You get `subtitles/captions.srt` and `subtitles/captions.vtt`. Use plain text.
+Whitespace runs become a single space. Remove styled tags, control characters
+and literal timing arrows first. WebVTT escapes `&`, `<` and `>`.
+Check the result in your player before sharing.
+
+- Inputs use [Whisper segments or Transformers chunks in seconds, whisper.cpp offsets or FunASR sentence_info in milliseconds](#use-a-json-transcript).
+  Use one recording per file. Plain SRT and WebVTT also work.
+- Times stay on the original clock, rounded to the nearest millisecond with
+  ties up. Earlier starts come first. Overlapping cues remain separate.
+  `skipped` counts blanks and cues with no duration after rounding.
+- A missing end or reversed interval stops the export. Without media the
+  converter cannot check duration or synchronize an offset recording.
+  Choose a fresh directory on every run.
+
+### Try a missing line
+
+In a Linux shell at the repository root, generate nine seconds of audio and
+remove the middle label from a copy of the FunASR example. The labels describe
+edits to the recording. No ASR model runs.
+
+```bash
+python examples/review_transcript.py --demo-inputs practice
+python - <<'PY'
+import json
+from pathlib import Path
+source = Path("practice/funasr.json")
+data = json.loads(source.read_text(encoding="utf-8"))
+del data["sentence_info"][1]
+with source.with_name("missing.json").open("x", encoding="utf-8") as f:
+    json.dump(data, f)
+PY
+python examples/review_transcript.py --transcript practice/missing.json --export-captions partial
+python examples/review_transcript.py --transcript practice/funasr.json --export-captions complete
+```
+
+Check `practice/demo.wav` with `partial/timing.vtt`. Replay **3.000–6.000 s**.
+Switch to `complete/timing.srt`. There should be no gaps at the default
+480 ms minimum. A time match cannot tell you whether the words are correct.
 
 ## Compare six formats on one recording
 
@@ -273,11 +341,33 @@ OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 python examples/review_transcript.py \
 ## 中文指南
 
 [只有录音也可以按秒复听](#没有字幕时按秒复听)。已经有转写稿时，可按时间戳裁出每段录音，让原版 Jev-Tiny 在 CPU 上按听感打分。模型只听音频，转写文字和说话人编号只用于定位。音质高的片段也可能有错字。
-如果漏了整句话，可以[找出有人声却没有字幕的区间](speech-regions.md#检查字幕有没有漏句)。
+[将转写 JSON 导出为 SRT 和 WebVTT](#将转写结果导出为字幕)。如果漏了整句话，可以[找出有人声却没有字幕的区间](speech-regions.md#检查字幕有没有漏句)。
 
 **[直接在浏览器试听](https://qwenaudio.github.io/qwen-audio-jev/speech-quality/?lang=zh)。** 先调低音量。听完 A、B、C 三段，选出听得最费力的一段，再看保存的评分。三个按钮按时间顺序对应第 1、2、3 段。无需安装或上传录音。
 
 [下载练习文件](https://qwenaudio.github.io/qwen-audio-jev/speech-quality/speech-quality.zip)（247 KiB），解压到单独的目录。播放 `clips/demo.wav`，用文本编辑器并排打开 `clips/demo.srt` 和 `clips-review/quality.vtt`，对照每段的起止时间、音质分和复听顺序。下方命令可以在仓库中重新生成示例。
+
+### 将转写结果导出为字幕
+
+已经有 Whisper、Transformers、whisper.cpp 或 FunASR 的[带时间戳 JSON](#use-a-json-transcript)时，可以用 Python 3.10–3.12 在仓库根目录直接转换，无需录音、权重、SDK 或 FFmpeg。单独下载[转换脚本](../examples/review_transcript.py)时，去掉命令中的 `examples/` 即可。将输入文件名换成自己的，每次都用新的输出目录。
+
+```bash
+python examples/review_transcript.py --transcript meeting.json --export-captions tracks
+```
+
+打开[中文检查器](https://qwenaudio.github.io/qwen-audio-jev/caption-gaps/?lang=zh)，或解压[离线版](https://qwenaudio.github.io/qwen-audio-jev/caption-gaps/jev-caption-checker.zip)后打开 `index.html`，点击“中文”。选择原始音视频和 `tracks/timing.srt` 或 `tracks/timing.vtt` 中的一个，第三项留空，点“检查并复听”。浏览器接受最多 1 MiB 的字幕，无字幕区间可能包括静音。使用同一份单声道 16 kHz PCM16 WAV 时，还能[加入 Tiny 人声预测](speech-regions.md#检查字幕有没有漏句)进行对照。
+
+默认字幕只有时间和 `Cue 1` 等编号，省略原文、说话人字段和文件名。时间也可能涉及隐私。如需把**原文**带进剪辑软件或播放器，请显式开启文字导出。
+
+```bash
+python examples/review_transcript.py --transcript meeting.json --export-captions subtitles --include-text
+```
+
+输出为 `subtitles/captions.srt` 和 `subtitles/captions.vtt`。连续空白合成一个空格。请先去掉样式标签、控制字符和时间箭头。WebVTT 会转义 `&`、`<` 和 `>`。
+
+- 每个文件对应一条录音。Whisper 的 `segments` 和 Transformers 的 `chunks` 用秒，whisper.cpp 的 `offsets` 和 FunASR 的 `sentence_info` 用毫秒。也可输入普通 SRT 或 WebVTT。
+- 起止时间四舍五入到毫秒，按开始时间排列，保留重叠。空白文字和取整后时长为零的条目计入 `skipped`。缺少终点或时间倒序时停止转换。转换时不读取媒体，请自己核对总时长和起点。
+- 用[九秒练习](#try-a-missing-line)里的命令生成示例。将 `practice/demo.wav` 与 `partial/timing.vtt` 一起打开，复听 **3.000–6.000 秒**。换成 `complete/timing.srt` 后，默认应显示零处。时间对齐时仍需核对文字。
 
 ### 没有字幕时按秒复听
 
