@@ -8,6 +8,37 @@ from finetune.ms_swift.prepare import prepare
 
 
 class PrepareTests(unittest.TestCase):
+    def test_speech_commands_example(self):
+        import wave
+        root = Path(__file__).resolve().parents[1] / 'finetune/ms_swift/examples'
+        speakers = set()
+        with tempfile.TemporaryDirectory() as tmp:
+            for split in ('train', 'validation'):
+                source = root / f'{split}.jsonl'
+                dest = Path(tmp) / f'{split}.jsonl'
+                prepare(source, dest, split)
+                rows = [json.loads(line) for line in dest.read_text().splitlines()]
+                self.assertEqual(len(rows), 3)
+                expected = {'choice': ('down', [0, 1, 0]), 'noul': ('up', [0, 1]),
+                            'score': ('go', [0, 1, 0])}
+                for row in rows:
+                    request = json.loads(row['chat_template_kwargs']['jev_request'])
+                    word, target = expected.pop(request['task'])
+                    self.assertEqual(row['target_probs'], target)
+                    if request['task'] == 'choice':
+                        self.assertEqual(list(request['criteria']), ['up', 'down', 'go'])
+                    audio, = request['audio']
+                    self.assertEqual(Path(audio).parent, root / word)
+                    speaker = Path(audio).name.split('_nohash_')[0]
+                    self.assertNotIn(speaker, speakers)
+                    speakers.add(speaker)
+                    with wave.open(audio) as clip:
+                        self.assertEqual((clip.getnchannels(), clip.getsampwidth(), clip.getframerate()),
+                                         (1, 2, 16000))
+                        self.assertGreater(clip.getnframes(), 0)
+                        self.assertEqual(len(clip.readframes(clip.getnframes())), 2 * clip.getnframes())
+                self.assertFalse(expected)
+
     def test_split_guard_and_ordered_options(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp).resolve()

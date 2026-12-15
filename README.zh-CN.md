@@ -33,6 +33,8 @@ qwen-audio-jev --gpus 0 --checkpoint checkpoints/jev-tiny --input examples/choic
 
 [用四段自动生成的 WAV 跑通训练、续训和导出](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/README_zh.md)。准备自己的数据时，可以[将 Fun-ASR-Nano 的 `wav.scp` 与标签匹配](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/README_zh.md#复用-fun-asr-nano-的录音索引)，或[导入 Hugging Face Audio 数据集](https://github.com/modelscope/FunASR/blob/29096a3ed28277d1b3f98a3cb74abe18c219f957/examples/qwen_audio_jev/finetune/README_zh.md#导入-hugging-face-audio-数据集)。训练前先[检查数据划分](finetune/check-splits.md#中文指南)。[Colab 示例](https://colab.research.google.com/github/QwenAudio/Qwen-Audio-Jev/blob/main/finetune/speaker_splits.ipynb)演示如何按场次留出验证集，无需下载模型。
 
+[用 ms-swift 校准 Tiny 的三个决策头](finetune/ms_swift/README.md)。用仓库内的六段录音在 CPU 上训练，重载模型，再对比断点续训和连续训练得到的权重。
+
 ## 试用已微调的 Tiny
 
 | 想用录音做什么 | 从哪里开始 |

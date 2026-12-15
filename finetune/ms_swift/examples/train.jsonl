@@ -1,0 +1,3 @@
+{"id": "down/f839238a_nohash_0.wav", "split": "train", "request": {"task": "choice", "criteria": {"up": null, "down": null, "go": null}, "question": "Which command word is spoken?", "audio": ["down/f839238a_nohash_0.wav"]}, "target": "down"}
+{"id": "up/9151f184_nohash_0.wav", "split": "train", "request": {"task": "noul", "criteria": {"true": "The speaker says up.", "false": "The speaker says another word."}, "question": "Does the speaker say up?", "audio": ["up/9151f184_nohash_0.wav"]}, "target": 1}
+{"id": "go/c1d39ce8_nohash_8.wav", "split": "train", "request": {"task": "score", "criteria": ["zero", "one", "two or more"], "question": "How many command words are spoken?", "audio": ["go/c1d39ce8_nohash_8.wav"]}, "target": 1}
