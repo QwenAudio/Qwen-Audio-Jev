@@ -5,11 +5,11 @@
 给 Jev 一段录音、一个问题和一组可选答案。一次前向计算就能得到各选项的概率（Choice）、命题成立的概率（Noul），或有序量表上的评分（Score）。
 
 - **[上传录音，在线试用](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev)**。在 *General audio decisions* 选择 Jev（GPU）或 Tiny（CPU）。Tiny 接受一到两段录音，总长最多 30 秒。想看每 160 毫秒有没有人说话，可切换到 *Speech activity (Tiny)*。
+- **[试听九秒，哪段最需要复听？](https://qwenaudio.github.io/qwen-audio-jev/speech-quality/?lang=zh)** 先按听感选一段，再看 Tiny 的音质评分。无需安装或上传录音。[用自己的录音生成复听报告](docs/transcript-review.md#中文指南)，支持 SRT、WebVTT 和 Whisper、Transformers、whisper.cpp、FunASR 的 JSON。
 - **[在 Colab 编辑 CPU 推理示例](https://colab.research.google.com/github/QwenAudio/Qwen-Audio-Jev/blob/main/examples/first_audio_decision.ipynb)**。上传 WAV，修改问题和候选答案，查看每个选项的概率。[预览或下载 notebook](examples/first_audio_decision.ipynb)。
 - **[在本地 CPU 上运行 Tiny](docs/environment.md#run-jev-tiny-on-cpu)**。指南包含权重下载和第一条推理命令。GPU 部署见[快速开始](#快速开始)。
 - **[用自己的标注录音微调](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/task-guide_zh.md)**。已有 [Fun-ASR-Nano 的 `wav.scp`](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/README_zh.md#复用-fun-asr-nano-的录音索引) 时，可以按录音 ID 匹配标签。使用 [Hugging Face Audio 分片](https://github.com/modelscope/FunASR/blob/29096a3ed28277d1b3f98a3cb74abe18c219f957/examples/qwen_audio_jev/finetune/README_zh.md#导入-hugging-face-audio-数据集) 时，可直接从 Parquet 提取内嵌录音并还原类别名称。想先用四段自动生成的 WAV 跑通训练、续训和导出，可跟随 [FunASR 入门教程](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/README_zh.md)。
 - **[训练前检查数据划分](finetune/check-splits.md#中文指南)**。[在 Colab 试用 CPU 示例](https://colab.research.google.com/github/QwenAudio/Qwen-Audio-Jev/blob/main/finetune/speaker_splits.ipynb)。生成 16 段纯音，按场次分组，下载检查通过的训练和验证清单及音频。无需模型权重。
-- **[转写后，哪些片段值得重听？](docs/transcript-review.md#中文指南)** 只用 Python 即可试听。用同一段录音对照六种格式。支持 SRT、WebVTT 和 Whisper、Transformers、whisper.cpp、FunASR 的 JSON。
 
 ## 试用已微调的 Tiny
 

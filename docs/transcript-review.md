@@ -7,6 +7,17 @@ passages with the lowest estimated speech quality. Jev-Tiny uses the timestamps 
 find the audio. It never sees the words, speaker IDs or confidence from the recognizer.
 A clear recording can still have the wrong words.
 
+**[Listen in your browser](https://qwenaudio.github.io/qwen-audio-jev/speech-quality/?lang=en)**. Start at low volume.
+Play A, B and C, then pick the least clear clip to reveal the saved scores.
+The three buttons play clips 1, 2 and 3 in recording order. No upload or
+installation is needed.
+
+[Download the practice files](https://qwenaudio.github.io/qwen-audio-jev/speech-quality/speech-quality.zip) (247 KiB).
+Extract the ZIP into a separate folder. Play `clips/demo.wav` and open
+`clips/demo.srt` alongside `clips-review/quality.vtt` in a text editor.
+Match each interval to its rating and suggested replay order.
+The commands below create a fresh copy from the repository.
+
 ## Listen now with just Python
 
 From the repository root with Python 3.10–3.12, create a new file.
@@ -202,6 +213,10 @@ OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 python examples/review_transcript.py \
 ## 中文指南
 
 已经有转写稿，想先听最需要复核的部分，可以按时间戳裁出每段录音，让原版 Jev-Tiny 在 CPU 上按听感打分。模型只听音频，转写文字和说话人编号只用于定位。音质高的片段也可能有错字。
+
+**[直接在浏览器试听](https://qwenaudio.github.io/qwen-audio-jev/speech-quality/?lang=zh)。** 先调低音量。听完 A、B、C 三段，选出听得最费力的一段，再看保存的评分。三个按钮按时间顺序对应第 1、2、3 段。无需安装或上传录音。
+
+[下载练习文件](https://qwenaudio.github.io/qwen-audio-jev/speech-quality/speech-quality.zip)（247 KiB），解压到单独的目录。播放 `clips/demo.wav`，用文本编辑器并排打开 `clips/demo.srt` 和 `clips-review/quality.vtt`，对照每段的起止时间、音质分和复听顺序。下方命令可以在仓库中重新生成示例。
 
 **只用 Python 试听。** 在仓库根目录用 Python 3.10–3.12 执行下面的命令，生成新文件。用启用了 JavaScript 的浏览器打开 `listen.html`，调低音量，点 **Clip 2** 从第 3 秒开始听，再点 **Clip 1** 对比原音。按钮按复听顺序排列，播放会沿原时间线继续，直到手动暂停。示例使用公开朗读和[已保存的 CPU 评分](../examples/quality_demo.vtt)，无需安装 SDK 或下载权重，不运行模型。
 
