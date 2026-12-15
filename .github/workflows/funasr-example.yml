@@ -13,6 +13,10 @@ on:
       - 'examples/annotate_funasr_segments.py'
       - 'docs/funasr-segment-attributes-zh.md'
       - 'tests/test_funasr_segment_attributes.py'
+      - 'examples/review_transcript.py'
+      - 'tests/test_transcript_review.py'
+      - 'docs/transcript-review.md'
+      - 'docs/assets/transcript-review.png'
       - 'examples/tasks/catalog.json'
       - 'examples/tasks/language/samples.jsonl'
       - 'examples/audios/tasks/1b5c5fd5692b6bd3498997be.wav'
@@ -63,6 +67,8 @@ jobs:
           python3 -m unittest discover -s tests -p test_packet_example.py
           python3 -m unittest discover -s tests -p test_tiny_onnx_example.py
           python3 -m unittest discover -s tests -p test_pairwise_voice_preference.py
+      - name: Verify Whisper and FunASR segment review on generated WAVs
+        run: python3 -m unittest discover -v -s tests -p test_transcript_review.py
       - name: Verify compact ONNX head layouts and integrity
         env:
           PYTHONPATH: src

@@ -9,6 +9,7 @@ Give Jev a recording, a question and a set of possible answers. In one forward p
 - **[Run Tiny on a local CPU](docs/environment.md#run-jev-tiny-on-cpu)**. Download the weights and run a first prediction with the commands in the guide. For GPU inference, follow the [quick start](#quick-start).
 - **[Fine-tune on your labeled recordings](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/task-guide.md)**. If you have a [Fun-ASR-Nano `wav.scp`](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/README.md#use-existing-fun-asr-nano-recordings), join recordings to labels by utterance ID. To try training, resuming and export with four generated WAV files, follow the [FunASR tutorial](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/README.md).
 - **[Check your splits before training](finetune/check-splits.md)**. [Try the CPU notebook in Colab](https://colab.research.google.com/github/QwenAudio/Qwen-Audio-Jev/blob/main/finetune/speaker_splits.ipynb). Generate 16 tones, hold out entire sessions and download the checked manifests with their audio. No model weights needed.
+- **[Find clips to replay after transcription](docs/transcript-review.md)**. Use Whisper or FunASR timestamps to rank speech quality on CPU. Try three versions of the same reading and listen to the lowest-rated clip first.
 
 ## Try a fine-tuned Tiny model
 
