@@ -208,17 +208,61 @@ and are never provided to the model. See the real
 
 ## Import CSV data
 
+### Try six command recordings
+
+From the Jev checkout, use the [training CSV](commands-train.csv) and
+[validation CSV](commands-validation.csv) to prepare the 12-way Speech Commands
+task. Each split has one example of “down”, “go” and “up”. The
+[six recordings](ms_swift/README.md#recordings-and-license) come from six
+speakers. No model download is needed for this check.
+
+```bash
+DATA=$(mktemp -d "$PWD/commands.XXXXXXXX")
+for split in train validation; do
+  PYTHONPATH="$PWD/src" python benchmark/prepare.py --task speech_command \
+    --csv "finetune/commands-$split.csv" --split "$split" --output "$DATA/$split.jsonl"
+done
+PYTHONPATH="$PWD/src" python finetune/train.py --data "$DATA/train.jsonl" --validate-only
+```
+
+Expect three records per split. Use `$DATA` in the FunASR checks below.
+These six clips verify the workflow. For an accuracy comparison, use the
+[full Speech Commands recipe](speech_commands.md) and the held-out test set.
+
+### Import your own recordings
+
 Non-streaming CSV files need `id,audio_0,target`; add `audio_1` for paired audio.
 Paths resolve against the CSV directory. Optional `question` and `criteria`
 columns override the task template. Store criteria JSON using normal CSV
 escaping. Score targets in CSV must already use native level coordinates.
 
+Save the table as UTF-8. A byte order mark is accepted. Use one header per
+column and the same number of cells in every record. For example, the two
+records below use the same ordered choices. A comma inside the question or
+the JSON belongs inside a quoted cell.
+
+```csv
+id,audio_0,target,question,criteria
+clip-1,a.wav,English,"Which language, English or Cantonese?","{""English"":null,""Cantonese"":null}"
+clip-2,b.wav,Cantonese,"Which language, English or Cantonese?","{""English"":null,""Cantonese"":null}"
+```
+
+Replace the paths and labels with your own recordings. Keep speakers separate
+between training and validation. If you see `Duplicate CSV column 'target'` or
+`Duplicate JSON key 'English'`, check the source file and line in the error.
+Keep the intended label or candidate only once. The converter checks for
+duplicate keys in native JSONL, nested questions and answers, and audio maps too.
+For native imports, keep the source audio accessible. Converted clips are cached
+by recording content and segment bounds, so reusing an attachment ID with a
+different recording cannot silently reuse an earlier clip.
+
 ```bash
-python benchmark/prepare.py --task language --csv my-data/train.csv \
-  --split train --output data/my-language/train.jsonl
-python benchmark/prepare.py --task language --csv my-data/validation.csv \
-  --split validation --output data/my-language/validation.jsonl
-python finetune/train.py --data data/my-language/train.jsonl --validate-only
+DATA="$PWD/data/my-language"
+PYTHONPATH="$PWD/src" python benchmark/prepare.py --task language --csv my-data/train.csv \
+  --split train --output "$DATA/train.jsonl"
+PYTHONPATH="$PWD/src" python benchmark/prepare.py --task language --csv my-data/validation.csv \
+  --split validation --output "$DATA/validation.jsonl"
+PYTHONPATH="$PWD/src" python finetune/train.py --data "$DATA/train.jsonl" --validate-only
 ```
 
 ## Check the recordings before a FunASR run
@@ -226,7 +270,6 @@ python finetune/train.py --data data/my-language/train.jsonl --validate-only
 Use the [FunASR recipe environment](https://github.com/modelscope/FunASR/blob/1ef6fd11ac06775a08a496c486dc33de42716ad5/examples/qwen_audio_jev/finetune/README.md#install-training-dependencies-and-get-the-tiny-checkpoint) with its `JEV_SOURCE` and `JEV_CHECKPOINT` variables. From the Jev repository root, set `DATA` to the directory with your train and validation JSONL files. Set `FUNASR_SOURCE` to the FunASR clone used for setup. The commands create a separate worktree for the input check. If you already have this revision checked out, set `FUNASR_DIR` to it and run the Python command.
 
 ```bash
-DATA="$PWD/data/my-language"
 FUNASR_DIR=$(mktemp -d)
 revision=1ef6fd11ac06775a08a496c486dc33de42716ad5
 git -C "$FUNASR_SOURCE" fetch -q --depth 1 origin "$revision" &&
@@ -240,6 +283,10 @@ PYTHONPATH="$FUNASR_DIR" python "$FUNASR_DIR/examples/qwen_audio_jev/finetune/tr
 `INPUTS_CHECKED` reports the longest packed input in each split. The check decodes both recordings of a paired Noul or Score request on CPU and checks their combined token length. Use the same sequence length for training. The [ESC-10 notebook](esc10.ipynb) keeps its original FunASR revision for reproducing that experiment.
 
 ## Train and load the result
+
+The following GPU example uses the language data from your own recordings.
+For the six command recordings, continue with the FunASR trainer using the
+training and validation paths in `$DATA`.
 
 ```bash
 # Validate labels, paths and streaming alignment without weights or a GPU.
