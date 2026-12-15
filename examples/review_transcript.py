@@ -1,4 +1,4 @@
-"""Rank subtitle cues or Whisper and FunASR segments for listening with Jev-Tiny on CPU."""
+"""Rank subtitle cues or timestamped ASR segments for listening with Jev-Tiny on CPU."""
 
 import argparse
 import base64
@@ -15,6 +15,8 @@ import wave
 
 HERE = Path(__file__).resolve().parent
 RATE = 16000
+JSON_KEYS = {"whisper": "segments", "funasr": "sentence_info",
+             "transformers": "chunks", "whisper_cpp": "transcription"}
 DEMO_SOURCE = ("LibriSpeech 6930-76324-0000 · Vassil Panayotov, Guoguo Chen, Daniel Povey "
                "and Sanjeev Khudanpur · https://www.openslr.org/12/ · CC BY 4.0 "
                "https://creativecommons.org/licenses/by/4.0/ · First three seconds, "
@@ -75,25 +77,41 @@ def read_transcript(path):
     data = json.loads(content, parse_float=Decimal, object_pairs_hook=unique)
     if isinstance(data, list) and len(data) == 1 and isinstance(data[0], dict) and "sentence_info" in data[0]:
         data = data[0]
-    if not isinstance(data, dict) or ("segments" in data) == ("sentence_info" in data):
-        raise ValueError("Expected one Whisper object with segments or one FunASR record with sentence_info")
-    whisper = "segments" in data
-    key = "segments" if whisper else "sentence_info"
+    formats = [fmt for fmt, key in JSON_KEYS.items() if isinstance(data, dict) and key in data]
+    if len(formats) != 1:
+        raise ValueError("Expected a single record with exactly one of " + ", ".join(JSON_KEYS.values()))
+    fmt = formats[0]
+    key = JSON_KEYS[fmt]
     if not isinstance(data[key], list):
         raise ValueError(f"{key} must be a list")
-    return ("whisper" if whisper else "funasr"), data[key]
+    return fmt, data[key]
+
+
+def boundaries(item, fmt, field):
+    if fmt == "transformers":
+        pair = item.get("timestamp")
+        if not isinstance(pair, list) or len(pair) != 2 or None in pair:
+            raise ValueError(f"{field}.timestamp needs both start and end seconds. Check the ASR export.")
+        return pair
+    if fmt == "whisper_cpp":
+        # Use the segment offsets even when --output-json-full includes token timings.
+        offsets = item.get("offsets")
+        if not isinstance(offsets, dict):
+            raise ValueError(f"{field}.offsets needs from and to in integer milliseconds")
+        return offsets.get("from"), offsets.get("to")
+    return item.get("start"), item.get("end")
 
 
 def segments(path, frames):
     fmt, items = read_transcript(path)
-    key = {"whisper": "segments", "funasr": "sentence_info"}.get(fmt)
+    key = JSON_KEYS.get(fmt)
     rows = []
     for i, item in enumerate(items):
         field = f"{key}[{i}]" if key else f"{fmt.upper()} cue {i + 1}"
         if not isinstance(item, dict) or not isinstance(item.get("text"), str):
             raise ValueError(f"{field} needs string text")
-        start, end = item.get("start"), item.get("end")
-        if fmt == "whisper":
+        start, end = boundaries(item, fmt, field)
+        if fmt in ("whisper", "transformers"):
             # Keep decimal seconds exact until selecting the first sample at or after each boundary.
             if not all(type(t) in (int, Decimal) and Decimal(t).is_finite() for t in (start, end)):
                 raise ValueError(f"{field} needs numeric seconds")
@@ -113,10 +131,11 @@ def segments(path, frames):
             status = "too_long"
         row = dict(index=i + 1, start_frame=first, end_frame=after, text=item["text"], status=status)
         row["start_ms"], row["end_ms"] = first / 16, after / 16
-        if "spk" in item:
-            if type(item["spk"]) not in (int, str):
-                raise ValueError(f"{field} needs a string or integer spk")
-            row["spk"] = item["spk"]
+        for name in (("spk", "speaker") if fmt == "whisper_cpp" else ("spk",)):
+            if name in item:
+                if type(item[name]) not in (int, str) or ("spk" in row and row["spk"] != item[name]):
+                    raise ValueError(f"{field} needs an unambiguous string or integer speaker ID")
+                row["spk"] = item[name]
         rows.append(row)
     return {"format": fmt, "sample_rate": RATE, "segments": rows}
 
@@ -198,12 +217,38 @@ def clock(frame):
     return f"{minutes:02d}:{ms // 1000:02d}.{ms % 1000:03d}"
 
 
+def timestamp(frame, separator="."):
+    seconds, ms = divmod((frame + 8) // 16, 1000)
+    hours, seconds = divmod(seconds, 3600)
+    return f"{hours:02d}:{seconds // 60:02d}:{seconds % 60:02d}{separator}{ms:03d}"
+
+
+def demo_inputs(folder):
+    """Write six minimal transcripts for the same edit points, without ASR."""
+    folder.mkdir(mode=0o700, parents=True)
+    _, transcript = demo(folder)
+    rows = json.loads(transcript.read_text(encoding="utf-8"))["segments"]
+    transcript.rename(folder / "whisper.json")
+    chunks, transcription, sentences = [], [], []
+    srt, vtt = [], ["WEBVTT\n\n"]
+    for number, row in enumerate(rows, 1):
+        start, end, text = row["start"], row["end"], row["text"]
+        chunks.append({"timestamp": [start, end], "text": text})
+        transcription.append({"offsets": {"from": start * 1000, "to": end * 1000}, "text": text})
+        sentences.append({"start": start * 1000, "end": end * 1000, "text": text})
+        first, after = start * RATE, end * RATE
+        srt.append(f"{number}\n{timestamp(first, ',')} --> {timestamp(after, ',')}\n{text}\n\n")
+        vtt.append(f"{timestamp(first)} --> {timestamp(after)}\n{text}\n\n")
+    for fmt, items in (("transformers", chunks), ("whisper_cpp", transcription), ("funasr", sentences)):
+        data = json.dumps({JSON_KEYS[fmt]: items}, indent=2)
+        (folder / f"{fmt}.json").write_text(data + "\n", encoding="utf-8")
+    (folder / "demo.srt").write_bytes("".join(srt).encode())
+    (folder / "demo.vtt").write_bytes("".join(vtt).encode())
+    (folder / "SOURCE.txt").write_text(DEMO_SOURCE + "\n", encoding="utf-8")
+
+
 def quality_track(report):
     """A separate WebVTT track with ratings only, in playback order."""
-    def timestamp(frame):
-        seconds, ms = divmod((frame + 8) // 16, 1000)
-        hours, seconds = divmod(seconds, 3600)
-        return f"{hours:02d}:{seconds // 60:02d}:{seconds % 60:02d}.{ms:03d}"
 
     cues = ["WEBVTT\n\n"]
     scored = (row for row in report["segments"] if "rank" in row)
@@ -280,7 +325,7 @@ aside{display:flex;align-items:baseline;gap:6px}.bar{flex:1}strong{font-size:26p
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--audio", type=Path, help="Original 16000 Hz mono PCM16 WAV")
-    p.add_argument("--transcript", type=Path, help="SRT, WebVTT, Whisper JSON (seconds) or FunASR JSON (ms)")
+    p.add_argument("--transcript", type=Path, help="SRT, WebVTT or JSON from Whisper, Transformers ASR, whisper.cpp or FunASR")
     p.add_argument("--demo", action="store_true", help="Use the bundled reading and two noisy copies")
     p.add_argument("--checkpoint", type=Path, help="Local Jev-Tiny directory")
     p.add_argument("--output", type=Path, help="New directory for review.json and review.html")
@@ -291,11 +336,20 @@ def main():
     p.add_argument("--validate-only", action="store_true", help="Check inputs without inference or reports")
     p.add_argument("--replay-demo", type=Path, metavar="FILE.html",
                    help="Build the bundled listening demo from saved ratings using only Python")
+    p.add_argument("--demo-inputs", type=Path, metavar="DIR",
+                   help="Write a demo WAV and six matching transcripts to a new directory using only Python")
     args = p.parse_args()
-    if args.replay_demo:
+    if args.replay_demo or args.demo_inputs:
         if any((args.demo, args.audio, args.transcript, args.checkpoint, args.output,
-                args.validate_only, args.quality_track, args.previews)):
-            p.error("Use --replay-demo on its own")
+                args.validate_only, args.quality_track, args.previews, args.replay_demo and args.demo_inputs)):
+            p.error("Use --replay-demo or --demo-inputs on its own")
+        if args.demo_inputs:
+            try:
+                demo_inputs(args.demo_inputs)
+            except (OSError, EOFError, ValueError, wave.Error) as exc:
+                p.exit(1, f"Demo inputs failed: {exc}\n")
+            print("Wrote demo.wav and six matching transcripts with edit labels. No model was run.")
+            return
         if args.replay_demo.suffix.lower() != ".html":
             p.error("Choose a new .html file for the player")
         try:

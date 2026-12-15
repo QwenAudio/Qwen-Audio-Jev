@@ -35,6 +35,110 @@ class TranscriptReviewTest(unittest.TestCase):
         self.transcript.write_text(data, encoding="utf-8-sig")
         return review(self.audio, self.transcript, infer, previews)
 
+    def test_transformers_pipeline_seconds_and_cpp_offsets_select_same_pcm(self):
+        text = " 英文 & English"
+        sources = {
+            "transformers": {"text": text, "chunks": [{"text": text, "timestamp": [0.23, 1.25],
+                                                       "language": "english"}]},
+            "whisper_cpp": {"transcription": [{"text": text, "offsets": {"from": 230, "to": 1250},
+                                               "tokens": [{"offsets": {"from": 230, "to": 260}}]}]},
+        }
+
+        def check(requests):
+            request, = requests
+            self.assertNotIn("text", request)
+            with wave.open(request["audio"][0]) as wav:
+                self.assertEqual(wav.readframes(99999), self.pcm[7360:40000])
+            return [answer(3)]
+
+        expected, _ = self.run_review({"segments": [{"text": text, "start": 0.23, "end": 1.25}]}, check)
+        for fmt, source in sources.items():
+            with self.subTest(fmt=fmt):
+                report, _ = self.run_review(source, check)
+                self.assertEqual(report["format"], fmt)
+                self.assertEqual(report["segments"], expected["segments"])
+
+    def test_pipeline_decimal_boundaries_and_short_words(self):
+        chunks = [{"text": "word", "timestamp": [0, 0.000062501]},
+                  {"text": "sentence", "timestamp": [0.000062501, 2]},
+                  {"text": "empty", "timestamp": [2, 2]}]
+        report, _ = self.run_review({"chunks": chunks})
+        self.assertEqual([(r["start_frame"], r["end_frame"], r["status"]) for r in report["segments"]],
+                         [(0, 2, "too_short"), (2, 32000, "ready"), (32000, 32000, "empty")])
+        self.assertEqual(self.run_review({"chunks": []})[0]["segments"], [])
+        self.assertEqual(self.run_review({"transcription": []})[0]["segments"], [])
+
+    def test_cpp_speaker_but_not_turn_or_token_data(self):
+        base = {"offsets": {"from": 0, "to": 1200}, "text": "<hello>"}
+        report, _ = self.run_review({"transcription": [dict(base, speaker="0"),
+                                                       dict(base, speaker_turn_next=True)]})
+        first, second = report["segments"]
+        self.assertEqual(first["spk"], "0")
+        self.assertNotIn("spk", second)
+        for invalid in [dict(base, speaker=True), dict(base, speaker=[]), dict(base, speaker="A", spk="B")]:
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                self.run_review({"transcription": [invalid]})
+
+    def test_bad_pipeline_timestamps_fail_before_worker(self):
+        good = {"text": "first", "timestamp": [0, 1]}
+        for invalid in [None, [1], [1, 2, 3], [None, 2], [1, None], ["1", "2"], [False, 2],
+                        [-1, 2], [2, 1], [0, 3000], [float("inf"), 2], {"from": 1, "to": 2}]:
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, r"chunks\[1\]"):
+                self.run_review({"chunks": [good, dict(good, timestamp=invalid)]},
+                                lambda _: self.fail("partial transcript was scored"))
+
+    def test_cpp_needs_integer_segment_offsets(self):
+        for bad in [None, {}, [0, 1200], {"from": 0, "to": 1.2}, {"from": False, "to": 1200},
+                    {"from": 300, "to": 100}, {"from": 0, "to": 3001}, {"from": "0", "to": 1200}]:
+            entry = {"text": "A", "offsets": bad, "tokens": [{"offsets": {"from": 0, "to": 1200}}]}
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, r"transcription\[0\]"):
+                self.run_review({"transcription": [entry]}, lambda _: self.fail("invalid offset accepted"))
+
+    def test_reject_ambiguous_or_incomplete_transcripts(self):
+        keys = ("segments", "sentence_info", "chunks", "transcription")
+        for i, key in enumerate(keys):
+            for other in keys[i + 1:]:
+                with self.subTest(key=key, other=other), self.assertRaises(ValueError):
+                    self.run_review({key: [], other: []})
+        for bad in [{"chunks": {}}, {"transcription": None}, [{"chunks": []}], {"text": "no timings"},
+                    {"transcription": [{"text": "A", "start": 1, "end": 2}]},
+                    {"chunks": [{"text": "B", "start": 1, "end": 2}]}]:
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                self.run_review(bad)
+
+    def test_cli_rejects_missing_pipeline_end_without_model_or_output(self):
+        self.transcript.write_text('{"chunks":[{"text":"private","timestamp":[0,null]}]}', encoding="utf-8")
+        output = self.root / "result"
+        proc = subprocess.run([sys.executable, "-S", "examples/review_transcript.py",
+                               "--audio", str(self.audio), "--transcript", str(self.transcript),
+                               "--checkpoint", "unused", "--output", str(output)], capture_output=True)
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn(b"chunks[0]", proc.stderr)
+        self.assertIn(b"timestamp", proc.stderr)
+        self.assertNotIn(b"private", proc.stderr)
+        self.assertFalse(output.exists())
+
+    def test_demo_inputs_round_trip_without_packages(self):
+        out = self.root / "example files"
+        cmd = [sys.executable, "-S", "examples/review_transcript.py", "--demo-inputs", str(out)]
+        for extra in [["--demo"], ["--validate-only"], ["--checkpoint", "unused"],
+                      ["--replay-demo", "other.html"], ["--output", "unused"], ["--quality-track"]]:
+            self.assertNotEqual(subprocess.run(cmd + extra, capture_output=True).returncode, 0)
+            self.assertFalse(out.exists())
+        subprocess.run(cmd, capture_output=True, check=True)
+        original = {p.name: p.read_bytes() for p in out.iterdir()}
+        self.assertIn(b"CC BY 4.0", original["SOURCE.txt"])
+        self.assertEqual(len(original), 8)
+        audio, transcript = demo(self.root)
+        self.assertEqual(original["demo.wav"], audio.read_bytes())
+        expected, _ = review(audio, transcript, None)
+        for fmt in ("transformers", "whisper_cpp", "whisper", "funasr", "srt", "vtt"):
+            filename = fmt + ".json" if fmt not in ("srt", "vtt") else "demo." + fmt
+            report, _ = review(out / "demo.wav", out / filename, None)
+            self.assertEqual(report, dict(expected, format=fmt))
+        self.assertNotEqual(subprocess.run(cmd, capture_output=True).returncode, 0)
+        self.assertEqual(original, {p.name: p.read_bytes() for p in out.iterdir()})
+
     def test_seconds_and_milliseconds_match_without_speaker(self):
         whisper = {"segments": [{"id": 9, "start": 0.001, "end": 1.021, "text": " A"}]}
         funasr = [{"sentence_info": [{"start": 1, "end": 1021, "text": " A"}]}]

@@ -24,6 +24,35 @@ This offline exercise pairs a bundled reading and two noisy copies with
 [ratings saved from a CPU run](../examples/quality_demo.vtt). It requires no
 SDK or weights and runs no model. Use a new filename each time.
 
+## Compare six formats on one recording
+
+From the repository root, run these commands with Python 3.10–3.12. Use a new
+directory. The first command writes a nine-second WAV, its source credit,
+four JSON files, SRT and WebVTT. All six transcripts label the same edits
+to the audio. This needs no ASR model, SDK or weights.
+
+```bash
+python examples/review_transcript.py --demo-inputs clips
+python examples/review_transcript.py --audio clips/demo.wav --transcript clips/transformers.json --validate-only
+python examples/review_transcript.py --audio clips/demo.wav --transcript clips/whisper_cpp.json --validate-only
+```
+
+Both checks should print `"total": 3` and `"ready": 3`. Open the files side
+by side. The second clip spans **3 to 6 seconds**. In `transformers.json`
+its `timestamp` is `[3, 6]`. In `whisper_cpp.json` the offsets are
+`{"from": 3000, "to": 6000}`. Both select samples 48,000 through 95,999.
+Try `whisper.json`, `funasr.json`, `demo.srt` or `demo.vtt` in the same way.
+
+To score a file after [CPU setup](environment.md#run-jev-tiny-on-cpu), use
+the original Tiny weights and a new output directory. Open
+`clips-review/player.html`, select `clips/demo.wav` and try **Clip 2**.
+
+```bash
+OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 python examples/review_transcript.py \
+  --audio clips/demo.wav --transcript clips/whisper_cpp.json \
+  --checkpoint "$JEV_CHECKPOINT" --quality-track --output clips-review
+```
+
 ## Score the same clips on CPU
 
 Start at the root of this repository. With Python 3.10–3.12, check the example
@@ -100,7 +129,7 @@ Export plain cues without positioning, metadata blocks, timestamp maps or
 `-->` in the text. Caption tags are shown literally. Invalid intervals stop
 the run before model loading.
 
-`--quality-track` also works with either JSON format below. With your files,
+`--quality-track` also works with all four JSON formats below. With your files,
 the player and VTT contain times, ratings, clip numbers and ranks only.
 The HTML and JSON **reports** still contain the words. Only the demo player
 bundles its recording. Keep outputs private.
@@ -122,6 +151,24 @@ You only need a JSON export from the recognizer. The review script loads no ASR 
 | --- | --- |
 | [Whisper JSON](https://github.com/openai/whisper/blob/main/whisper/utils.py) with `segments` in **seconds** | `{"segments":[{"start":0.25,"end":1.25,"text":"Hello"}]}` |
 | [FunASR](https://github.com/modelscope/FunASR/blob/816a4df9ba5b933c65555abfcaf754beace532ad/funasr/utils/timestamp_tools.py) with `sentence_info` in **integer milliseconds** | `[{"sentence_info":[{"start":250,"end":1250,"text":"Hello","spk":0}]}]` |
+| [Transformers ASR](https://github.com/huggingface/transformers/blob/aad13b87ed59f2afcfaebc985f403301887a35fc/src/transformers/models/whisper/tokenization_whisper.py#L1129-L1150) with `chunks` in **seconds** | `{"chunks":[{"timestamp":[0.25,1.25],"text":"Hello"}]}` |
+| [whisper.cpp](https://github.com/ggml-org/whisper.cpp/blob/96ec4d9823e9d0211944172da35f9f29134af990/examples/cli/cli.cpp#L699-L752) with `transcription` offsets in **integer milliseconds** | `{"transcription":[{"offsets":{"from":250,"to":1250},"text":"Hello"}]}` |
+
+- **Transformers**. For a Whisper ASR pipeline, request `return_timestamps=True`
+  and save the result for **one** recording with `json.dump`. Each chunk
+  becomes one clip. Word timestamps often produce clips under a second.
+  A missing boundary such as `[3.0, null]` stops the run before inference.
+  Check the indicated chunk and export complete segments. The script never
+  guesses an end from the next chunk or the length of the file.
+- **whisper.cpp**. Use `whisper-cli --output-json` or `--output-json-full`
+  when transcribing. Both use the segment's `offsets`. Display timestamps
+  and nested token times are ignored. A segment's optional `speaker` appears
+  as `spk` in the report. A turn marker alone does not identify a speaker.
+
+In a CPU check with the same three cuts, the Transformers 5.3.0 Whisper
+postprocessor and the whisper.cpp v1.9.6 JSON writer produced inputs that
+yielded identical Jev-Tiny ratings. The test supplied fixed tokens and
+segment boundaries. Different recognizers can choose different boundaries.
 
 A single FunASR object also works. Speaker IDs are optional. For streaming transcripts,
 wait for [completed segments](https://www.funasr.com/en/blog/funasr-realtime-streaming-asr.html)
@@ -148,7 +195,7 @@ OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 python examples/review_transcript.py \
   WAVs for all eligible segments. Allow disk space for the sum of their durations.
 - Each crop includes `start_frame` and excludes `end_frame`. Both are rounded up
   to sample boundaries. `start_ms` and `end_ms` describe the actual crop. A final
-  partial millisecond in FunASR can end at the last sample boundary. For an
+  partial millisecond in a millisecond-based export can end at the last sample boundary. For an
   out-of-range timestamp, verify the recording, time units and any edits first.
   Invalid input or a reused output directory exits with an error.
 
@@ -172,6 +219,24 @@ OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 python examples/review_transcript.py \
 
 用浏览器打开 `listening-demo/review.html`，调低音量，先听第 2 段，再听第 1 段。三段都取自[同一段公开朗读](../examples/AUDIO_ATTRIBUTION.md)的前 3 秒，文字说明标记了加噪方式。一次 CPU 实测中，重噪声版 2.12 分、轻噪声版 3.77 分、原音 4.50 分。这个例子只展示排序方法，没有测量听众打分或识别准确率。
 
+**用同一段录音对照六种格式。** 在仓库根目录下指定一个新目录 `clips`。下面三条命令只用 Python 标准库，生成九秒 WAV、音频来源说明和六份时间相同的示例文件。文字标注的是录音的处理方式，没有运行语音识别。
+
+```bash
+python examples/review_transcript.py --demo-inputs clips
+python examples/review_transcript.py --audio clips/demo.wav --transcript clips/transformers.json --validate-only
+python examples/review_transcript.py --audio clips/demo.wav --transcript clips/whisper_cpp.json --validate-only
+```
+
+两次检查都应显示 `"total": 3` 和 `"ready": 3`。查看第二段，Transformers 的时间是 `[3, 6]` 秒，whisper.cpp 的偏移是 `{"from": 3000, "to": 6000}` 毫秒。两者都选中从 48,000 开始、到 96,000 之前的采样点。还可以把文件名换成 `whisper.json`、`funasr.json`、`demo.srt` 或 `demo.vtt`。
+
+按上面的 CPU 指南准备好模型后，可以直接给示例文件评分。打开 `clips-review/player.html`，选择 `clips/demo.wav`，点 **Clip 2** 复听。
+
+```bash
+OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 python examples/review_transcript.py \
+  --audio clips/demo.wav --transcript clips/whisper_cpp.json \
+  --checkpoint "$JEV_CHECKPOINT" --quality-track --output clips-review
+```
+
 **已有 SRT 或 WebVTT 字幕。** 可以直接加载[官网字幕教程](https://www.funasr.com/blog/generate-subtitles-srt-vtt-from-audio-video.html)中的两种格式。以下假设 `meeting.webm` 只有一条从零开始的音轨，`meeting.srt` 与视频起点一致。先完成上面的 CPU 安装和权重准备。已有匹配的单声道 16 kHz PCM16 WAV 可跳过 FFmpeg 转换。
 
 ```bash
@@ -188,11 +253,19 @@ OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 python examples/review_transcript.py \
 
 使用带数字编号的普通 SRT 或以 `WEBVTT` 和空行开头的 VTT。两种时间格式见上方英文示例。时间行下方可有多行文字，每段之间留空行。请先去掉定位参数、元数据块、时间映射及正文中的 `-->`。字幕标签按原文显示。时间越界会在模型加载前报错。
 
-`--quality-track` 同样适用于下方两种 JSON。处理自己的文件时，播放器和 VTT 只保存时间、序号、分数和复听顺序，不嵌入音视频、原文或说话人编号。两个复听报告仍包含原文，注意保密。内置示例的播放器自带试听音频。
+`--quality-track` 同样适用于下方四种 JSON。处理自己的文件时，播放器和 VTT 只保存时间、序号、分数和复听顺序，不嵌入音视频、原文或说话人编号。两个复听报告仍包含原文，注意保密。内置示例的播放器自带试听音频。
 
 比较字幕格式时，保持评分用的 WAV 不变。上图将原 WAV 的评分叠加到波形视频上。这次另从使用 Opus 编码的 WebM 解码再评分，第 2 段从 2.12 变为 2.27，第 3 段从 3.77 变为 4.01，复听顺序一致。结果只适用于这段录音和本次编码设置。
 
-**已有 JSON 转写稿。** 准备有权处理的单声道 16 kHz PCM16 文件 `meeting.wav` 和时间原点相同的 UTF-8 转写文件 `meeting.json`。可参考上面的 FFmpeg 命令转换格式，保留开头的静音。Whisper 的 `segments` 使用秒，FunASR 的 `sentence_info` 使用整数毫秒。两种 JSON 的最小示例见上表。FunASR 可以是单条对象或只含一个对象的列表，`spk` 可省略。流式结果请先[区分草稿和片段终稿](https://www.funasr.com/blog/funasr-realtime-streaming-asr.html)，避免重复导入。
+**已有 JSON 转写稿。** 准备有权处理的单声道 16 kHz PCM16 文件 `meeting.wav` 和时间原点相同的 UTF-8 转写文件 `meeting.json`。可参考上面的 FFmpeg 命令转换格式，保留开头的静音。每份文件只保存一条录音的结果，格式见[上方对照表](#use-a-json-transcript)。
+
+- Whisper 原版的 `segments` 使用秒。FunASR 的 `sentence_info` 使用整数毫秒，可以是单条对象或只含一个对象的列表，`spk` 可省略。
+- 使用 Transformers 的 Whisper 语音识别流水线时，传入 `return_timestamps=True`，用 `json.dump` 保存单条结果。每个 `chunks` 条目按秒取一段。逐词时间戳往往导致片段不足一秒。遇到 `[3.0, null]` 等不完整时间，程序会在评分前指出出错的条目。请核对后重新导出，不要用录音总时长代替缺失的终点。
+- 使用 whisper.cpp 的 `whisper-cli` 时可选 `--output-json` 或 `--output-json-full`。取 `transcription` 每段的 `offsets.from` 和 `offsets.to`，单位为整数毫秒，忽略显示用时间和词元时间。可选的 `speaker` 会保存在报告的 `spk` 字段里。说话人切换标记本身无法确定说话人编号。
+
+在一次 CPU 实测中，固定相同的三段时间，分别用 Transformers 5.3.0 的 Whisper 后处理和 whisper.cpp v1.9.6 的 JSON 导出代码生成输入，Jev-Tiny 三段分数逐一相同。测试使用预设词元和时间，实际识别时分句可能不同。
+
+流式结果请先[区分草稿和片段终稿](https://www.funasr.com/blog/funasr-realtime-streaming-asr.html)，避免重复导入。
 
 ```bash
 python examples/review_transcript.py --audio meeting.wav --transcript meeting.json --validate-only
