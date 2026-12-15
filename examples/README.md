@@ -1,5 +1,8 @@
 # Inference Examples
 
+[Play three clips and compare your choice with Tiny](https://qwenaudio.github.io/qwen-audio-jev/speech-quality/?lang=en)
+using saved ratings. No upload or installation is needed.
+
 [Jump to low-rated clips in a local recording](../docs/transcript-review.md).
 From the repository root, run `python examples/review_transcript.py --replay-demo listen.html`
 and open `listen.html`. This uses saved ratings and the bundled audio. For new
