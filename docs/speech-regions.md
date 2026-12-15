@@ -1,6 +1,6 @@
 # Listen to speech regions before transcribing with Whisper
 
-[中文指南](#中文指南) · [Find missing captions](#check-for-missing-captions) · [Streaming model guide](streaming.md)
+[中文指南](#中文指南) · [Find missing captions](#check-for-missing-captions) · [faster-whisper](#transcribe-just-the-gaps-with-faster-whisper) · [Streaming model guide](streaming.md)
 
 Which part of a recording contains speech? Try a short reading with a long
 pause. Play the whole WAV once, then use the two buttons to hear only the
@@ -58,7 +58,7 @@ For context limits see [streaming](streaming.md). Invalid input or an existing
 output directory exits nonzero. Fix the cause and choose new output names.
 
 Open `review/listen.html` and select the original WAV locally. The custom
-report contains probabilities and timing. It leaves out your audio and file
+listener contains probabilities and timing. It leaves out your audio and file
 path. Keep the results private. The browser is for listening, not precise
 editing. Use the sample indices for exact cuts.
 
@@ -178,6 +178,58 @@ the file to extract features. This option selects decoding windows. It
 cannot guarantee word boundaries or make the omitted audio confidential.
 [Already have a transcript? Review low-quality segments instead.](transcript-review.md)
 
+## Transcribe just the gaps with faster-whisper
+
+An SRT covers the first reading but misses the second. Listen to the
+[gap exercise](#check-for-missing-captions) first. Open `missing/listen.html`
+and choose **Download clip times in seconds (JSON)**. The file contains
+`[{"start":6.08,"end":9.51}]`, including 160 ms of context before the gap.
+This step works without ASR weights. The value is also in
+`missing/regions.json` under `faster_whisper_clip_timestamps`.
+
+For local CPU transcription, use Python 3.12 in a separate environment.
+Set `FW_MODEL` to a trusted, already downloaded CTranslate2 Whisper directory
+containing `model.bin`, `config.json`, `tokenizer.json` and any other files
+shipped with the model. Keep the tokenizer local. Choose a model that
+supports the language you pass. Run from the repository root.
+
+```bash
+python3.12 -m venv .venv-transcribe
+. .venv-transcribe/bin/activate
+python -m pip install faster-whisper==1.2.1
+export FW_MODEL=/absolute/path/to/local/faster-whisper-model
+PYTHONPATH=src python examples/speech_regions.py --demo \
+  --captions examples/speech_regions_partial.srt \
+  --faster-whisper-model "$FW_MODEL" --language en --output retry
+python examples/review_transcript.py --transcript retry/transcript.json \
+  --export-captions retry-subtitles --include-text
+```
+
+Check `retry-subtitles/captions.srt` or `captions.vtt` against the **original**
+WAV. A second-reading cue starts at 6.080 s. These are clip times.
+Review the words and boundaries before adding anything to an existing track.
+The original SRT stays untouched. Omit `--include-text` to export numbered
+placeholders instead. Keep `transcript.json` private even if you omit the text
+from the subtitles.
+
+For your own WAV, [generate the matching Jev predictions](#find-speech-in-your-own-wav)
+in the Tiny environment first. In the transcription environment replace `--demo`
+with `--audio "$audio" --results vad.json`, set the language and replace the SRT.
+Omit `--captions` for all selected speech. Use a new output directory for each run.
+
+- [BatchedInferencePipeline in 1.2.1](https://github.com/SYSTRAN/faster-whisper/blob/65882eee9f5cdbeeb2d877f1131d48cf241b327d/faster_whisper/transcribe.py#L425-L451)
+  takes dictionaries in **seconds**. The comma-separated timestamps in the
+  previous section are for a different interface. **Skip the call on null or
+  an empty list.** Otherwise the pipeline can decode the entire recording.
+  The script skips model loading and writes an empty segment list in this case.
+- The script uses INT8 on CPU with up to eight clips per call. It keeps the
+  entire waveform in memory. It skips regions shorter than 10 ms and divides
+  continuous regions longer than 30 s evenly to avoid truncation. A cut can
+  split a word. Recheck the join and any overlap with existing captions.
+- Only the selected audio goes through the batch feature extractor. The
+  standalone listener does not run ASR. To share timing without generating
+  text, omit both `--faster-whisper-model` and `--language`.
+
 ## 中文指南
 
 想在转写前检查哪里有人声，可以先听完整录音，再分别听两段候选区间。
@@ -244,6 +296,29 @@ WebVTT 或带时间的 Whisper、whisper.cpp、Transformers、FunASR JSON。
 - 按钮、`regions`、Audacity 标签和 Whisper 区间都包含前后文，相邻区间可能合并。
   如果要去掉前后文，指定 `--pad-ms 0`。去掉 `--captions` 和 `--min-gap-ms` 可恢复导出全部人声。
   原字幕保持不变。
+
+### 用 faster-whisper 补转漏掉的片段
+
+先试[上面的漏句练习](#检查字幕有没有漏句)。打开 `missing/listen.html`，
+切到中文，点击“下载以秒为单位的区间（JSON）”。文件只有
+`[{"start":6.08,"end":9.51}]`，包含句首前 160 毫秒。下载区间无需识别模型。
+
+按[英文示例](#transcribe-just-the-gaps-with-faster-whisper)创建独立的 Python 3.12 环境。
+将 `FW_MODEL` 指向可信的本地 CTranslate2 Whisper 模型目录，需包含
+`model.bin`、`config.json`、`tokenizer.json` 等原配文件。示例用英语模型支持的
+`en`，中文录音请用支持中文的多语模型和 `--language zh`。该命令在 CPU 上运行。
+
+- 查看 `retry/transcript.json`。如有文字，第二遍的字幕从原录音的 6.080 秒开始。
+  `retry-subtitles/captions.srt` 和 `captions.vtt` 是独立的候选字幕，时间对应每段
+  音频，精度未到词级。先复听，再手动合入原字幕。去掉 `--include-text` 可将导出的
+  字幕改为编号。转写 JSON 仍含原文，请妥善保管。
+- 用自己的录音时，先在 Tiny 环境生成 `vad.json`，回到识别环境后将 `--demo` 换成
+  `--audio "$audio" --results vad.json`，替换字幕路径和输出目录。去掉 `--captions`
+  会转写选中的全部人声。只想导出时间时，同时去掉模型和语言参数。
+- 自行调用 1.2.1 批量接口时，读取 `regions.json` 的 `faster_whisper_clip_timestamps`，
+  使用以秒为单位的对象列表。遇到 `null` 或空列表请直接跳过，否则可能转写整段。
+  脚本会跳过不足 10 毫秒的区间，超过 30 秒的区间会均分，每次最多送入八段。
+  整段波形仍会读入内存。切分处可能切到词中间，请复听确认。
 
 ## Verification and audio credit
 

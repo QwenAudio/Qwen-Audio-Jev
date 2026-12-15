@@ -254,3 +254,107 @@ class SpeechRegions(unittest.TestCase):
             self.assertIn("--min-gap-ms", self.invoke("--captions", path, "--min-gap-ms", value, ok=False))
         self.assertIn("--captions", self.invoke("--min-gap-ms", "100", ok=False))
         self.assertFalse(self.out.exists())
+
+    def test_batched_ranges_use_seconds_on_the_original_clock(self):
+        report = self.invoke("--demo")
+        self.assertEqual(report["faster_whisper_clip_timestamps"], [
+            {"start": 0.8, "end": 4.8}, {"start": 6.08, "end": 9.51},
+        ])
+        self.assertFalse((self.out / "transcript.json").exists())
+
+    def test_batched_ranges_can_target_only_the_missing_reading(self):
+        data = self.invoke("--demo", "--captions", SCRIPT.with_name("speech_regions_partial.srt"))
+        self.assertEqual(data["faster_whisper_clip_timestamps"], [{"start": 6.08, "end": 9.51}])
+
+    def test_long_ranges_are_balanced_and_never_truncated(self):
+        self.fixture([1] * 376, 960001)
+        clips = self.invoke()["faster_whisper_clip_timestamps"]
+        self.assertEqual(len(clips), 3)
+        # faster-whisper 1.2.1 converts seconds back to samples using int().
+        self.assertEqual([(int(c["start"] * 16000), int(c["end"] * 16000)) for c in clips],
+                         [(0, 320000), (320000, 640000), (640000, 960001)])
+
+    def test_sample_round_trip_even_when_float_seconds_round_down(self):
+        self.fixture([1] * 7, 16016)
+        self.assertLess(int(1.001 * 16000), 16016)
+        clips = self.invoke()["faster_whisper_clip_timestamps"]
+        self.assertEqual(int(clips[0]["end"] * 16000), 16016)
+
+    def test_empty_plan_skips_import_and_does_not_transcribe_the_whole_wav(self):
+        self.fixture([0, 0, 0])
+        data = self.invoke("--faster-whisper-model", "unused", "--language", "en")
+        self.assertIsNone(data["faster_whisper_clip_timestamps"])
+        self.assertEqual(json.loads((self.out / "transcript.json").read_text()), {"segments": []})
+
+    def test_subframe_only_selection_is_not_sent_to_asr(self):
+        self.fixture([0, 1], 2561)
+        data = self.invoke("--pad-ms", "0", "--faster-whisper-model", "unused", "--language", "en")
+        self.assertIsNone(data["faster_whisper_clip_timestamps"])
+        self.assertEqual(json.loads((self.out / "transcript.json").read_text()), {"segments": []})
+
+    def test_require_local_checkpoint_and_explicit_language_before_asr(self):
+        self.assertIn("--language", self.invoke("--demo", "--faster-whisper-model", "tiny", ok=False))
+        self.assertIn("--faster-whisper-model", self.invoke("--demo", "--language", "en", ok=False))
+        for name in ("model.bin", "config.json", "tokenizer.json"):
+            message = self.invoke("--demo", "--faster-whisper-model", self.folder, "--language", "en", ok=False)
+            self.assertIn(name, message)
+            (self.folder / name).touch()
+        self.assertFalse(self.out.exists())
+
+    def test_batched_decoder_uses_absolute_offsets_and_bounds_rounded_tail(self):
+        from examples.speech_regions_faster_whisper import batched_clips, decode
+        from types import SimpleNamespace
+
+        batches = []
+        def transcribe(audio, **kwargs):
+            self.assertIs(audio, original)
+            self.assertFalse(kwargs["vad_filter"])
+            self.assertEqual(kwargs["language"], "en")
+            self.assertTrue(kwargs["without_timestamps"])
+            batch = kwargs["clip_timestamps"]
+            batches.append(len(batch))
+            return (SimpleNamespace(start=round(c["start"], 3), end=round(c["end"], 3),
+                                    text=" word") for c in batch), None
+
+        original = object()
+        spans = [(i * 16000 + 3200, i * 16000 + 15996) for i in range(17)]
+        clips = batched_clips(spans)
+        rows = decode(transcribe, original, clips, "en", {})
+        self.assertEqual(batches, [8, 8, 1])
+        self.assertEqual(rows, [{"start": a / 16000, "end": b / 16000, "text": " word"}
+                                for a, b in spans])
+
+    def test_subtitle_readback_stops_at_the_last_partial_millisecond(self):
+        from examples.review_transcript import export_captions, segments
+        from examples.speech_regions_faster_whisper import batched_clips, decode
+        from types import SimpleNamespace
+
+        def transcribe(*args, **kwargs):
+            return iter([SimpleNamespace(start=0, end=1, text="last word")]), None
+
+        clips = batched_clips([(0, 15996)])
+        rows = decode(transcribe, None, clips, "en", {})
+        self.assertEqual(rows[0]["end"], 0.99975)
+        track = self.folder / "transcript.json"
+        track.write_text(json.dumps({"segments": rows}))
+        export_captions(track, self.out, include_text=True)
+        for name in ("captions.srt", "captions.vtt"):
+            restored = segments(self.out / name, 15996)["segments"]
+            self.assertEqual(restored[0]["end_frame"], 15996)
+            self.assertEqual(restored[0]["text"], "last word")
+            with self.assertRaises(ValueError):
+                segments(self.out / name, 15984)
+
+    def test_decoder_blocks_timestamp_tokens_but_keeps_normal_suppression(self):
+        from examples.speech_regions_faster_whisper import decode
+        from types import SimpleNamespace
+
+        vocab = {"<|0.00|>": 100, "<|30.00|>": 1600, "<|0.02|>": 101,
+                 "1.20": 4, "<|en|>": 6, "<|notimestamps|>": 99}
+
+        def transcribe(audio, **kwargs):
+            self.assertCountEqual(kwargs["suppress_tokens"], [-1, 100, 101, 1600])
+            return iter([SimpleNamespace(start=1, end=2, text="test")]), None
+
+        clip = {"start": 1, "end": 2}
+        self.assertEqual(decode(transcribe, None, [clip], "en", vocab), [dict(clip, text="test")])

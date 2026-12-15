@@ -9,8 +9,10 @@ from qwen_audio_jev.protocol import make_request, stream_response_for, validate_
 
 if __package__:
     from .review_transcript import segments, timestamp
+    from .speech_regions_faster_whisper import batched_clips, transcribe_local
 else:
     from review_transcript import segments, timestamp
+    from speech_regions_faster_whisper import batched_clips, transcribe_local
 
 HERE = Path(__file__).resolve().parent
 RATE = 16000
@@ -119,7 +121,8 @@ def select(count, scores, threshold, pad_ms, *, captions=None, min_gap_ms=480):
                    for start, end in spans)
     # An empty list or string makes Whisper process the entire recording.
     timestamps = ",".join(f"{n / 100:.2f}" for pair in frames for n in pair) or None
-    report.update(regions=intervals(spans), whisper_clip_timestamps=timestamps)
+    report.update(regions=intervals(spans), whisper_clip_timestamps=timestamps,
+                  faster_whisper_clip_timestamps=batched_clips(spans))
     return report
 
 
@@ -165,7 +168,12 @@ def main():
     parser.add_argument("--pad-ms", type=int, default=160, help="Context on each side, in milliseconds")
     parser.add_argument("--captions", type=Path, help="Review speech outside SRT, WebVTT or timed ASR JSON")
     parser.add_argument("--min-gap-ms", type=int, help="Minimum continuous uncovered speech in ms (default 480)")
+    parser.add_argument("--faster-whisper-model", type=Path,
+                        help="Also transcribe selected regions with a local faster-whisper directory")
+    parser.add_argument("--language", help="Spoken language code for faster-whisper, e.g. en")
     args = parser.parse_args()
+    if bool(args.faster_whisper_model) != bool(args.language):
+        parser.error("Use --faster-whisper-model and --language together")
     if args.min_gap_ms is not None and (args.captions is None or args.min_gap_ms < 1):
         parser.error("--min-gap-ms requires --captions and a positive integer")
     if args.demo and (args.audio or args.results) or not args.demo and not (args.audio and args.results):
@@ -176,8 +184,16 @@ def main():
         count, scores, pcm = load(args.audio, args.results)
         report = select(count, scores, args.threshold, args.pad_ms,
                         captions=args.captions, min_gap_ms=args.min_gap_ms or 480)
+        if args.faster_whisper_model:
+            if args.output.exists():
+                raise ValueError("Choose a new output directory")
+            rows = transcribe_local(args.faster_whisper_model, args.language,
+                                    report["faster_whisper_clip_timestamps"], args.audio, pcm, count)
         export(args.output, report, scores, pcm)
-    except (OSError, EOFError, ValueError, wave.Error) as exc:
+        if args.faster_whisper_model:
+            transcript = json.dumps({"segments": rows}, ensure_ascii=False, indent=2)
+            (args.output / "transcript.json").write_text(transcript + "\n", encoding="utf-8")
+    except (OSError, EOFError, ValueError, RuntimeError, wave.Error) as exc:
         parser.exit(1, f"Speech export failed: {exc}\n")
     print(json.dumps({"regions": len(report["regions"]),
                       "whisper_clip_timestamps": report["whisper_clip_timestamps"]}))

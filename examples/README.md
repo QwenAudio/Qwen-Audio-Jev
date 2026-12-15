@@ -160,6 +160,8 @@ is produced per 160 ms of audio: 2,560 mono samples at 16 kHz.
 [Find speech before transcribing with Whisper](../docs/speech-regions.md).
 Replay two regions with saved CPU probabilities, then export your own
 recording's timestamps and Audacity labels.
+[Transcribe only the missing reading with faster-whisper](../docs/speech-regions.md#transcribe-just-the-gaps-with-faster-whisper)
+and keep its subtitle on the original clock.
 
 ### Process an audio file
 
