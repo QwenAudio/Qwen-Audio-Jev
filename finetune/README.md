@@ -1,5 +1,10 @@
 # Prepare your data and fine-tune
 
+To try data preparation without a model or your own recordings, start with the
+[speaker split notebook](speaker_splits.ipynb) · [Open in Colab](https://colab.research.google.com/github/QwenAudio/Qwen-Audio-Jev/blob/main/finetune/speaker_splits.ipynb).
+Use a CPU runtime to create two FunASR manifests and their audio. The notebook
+needs no training environment. [中文指南](check-splits.md#中文指南)
+
 Start with `examples/tasks/<task>/README.md`. Each task provides five real audio
 examples, inference commands and a labelled `samples.jsonl`. Inspect these
 examples, then prepare your own data in the same format. Run commands from the
