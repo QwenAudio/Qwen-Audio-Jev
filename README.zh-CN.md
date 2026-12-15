@@ -5,7 +5,7 @@
 给 Jev 一段录音、一个问题和一组可选答案。一次前向计算就能得到各选项的概率（Choice）、命题成立的概率（Noul），或有序量表上的评分（Score）。
 
 - **[上传录音，在线试用](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev)**。在 *General audio decisions* 选择 Jev（GPU）或 Tiny（CPU）。Tiny 接受一到两段录音，总长最多 30 秒。想看每 160 毫秒有没有人说话，可切换到 *Speech activity (Tiny)*。也可以用已有预测[在线试听两段人声](https://qwenaudio.github.io/qwen-audio-jev/speech-regions/?lang=zh)。
-- **[检查字幕有没有漏句](https://qwenaudio.github.io/qwen-audio-jev/caption-gaps/?lang=zh)**。选择本机音视频和 SRT 或 WebVTT 即可复听。支持[将转写 JSON 导出为字幕](docs/transcript-review.md#将转写结果导出为字幕)，无需安装模型。也可以[对照人声预测](docs/speech-regions.md#检查字幕有没有漏句)。
+- **[检查字幕有没有漏句](https://qwenaudio.github.io/qwen-audio-jev/caption-gaps/?lang=zh)**。选择本机音视频和 SRT 或 WebVTT 即可复听。支持[将转写 JSON 导出为字幕](docs/transcript-review.md#将转写结果导出为字幕)，无需安装模型。还可以[对照人声预测](docs/speech-regions.md#检查字幕有没有漏句)，[用 faster-whisper 补转漏掉的片段](docs/speech-regions.md#用-faster-whisper-补转漏掉的片段)。
 - **[试听九秒，哪段最需要复听？](https://qwenaudio.github.io/qwen-audio-jev/speech-quality/?lang=zh)** 先按听感选一段，再看 Tiny 的音质评分。无需安装或上传录音。[只有录音也能按秒打分](docs/transcript-review.md#没有字幕时按秒复听)，也可用[字幕或转写稿](docs/transcript-review.md#中文指南)定位，支持 SRT、WebVTT 和 Whisper、Transformers、whisper.cpp、FunASR 的 JSON。
 - **[在 Colab 编辑 CPU 推理示例](https://colab.research.google.com/github/QwenAudio/Qwen-Audio-Jev/blob/main/examples/first_audio_decision.ipynb)**。上传 WAV，修改问题和候选答案，查看每个选项的概率。[预览或下载 notebook](examples/first_audio_decision.ipynb)。
 - **[在本地 CPU 上运行 Tiny](docs/environment.md#run-jev-tiny-on-cpu)**。指南包含权重下载和第一条推理命令。GPU 部署见[快速开始](#快速开始)。

@@ -16,6 +16,11 @@ button:hover,button[aria-pressed=true]{color:white;background:#4246ae}button:dis
 code{overflow-wrap:anywhere;font-size:15px}small{display:block;margin-top:18px;color:#4d5c77}#status{min-height:1.5em}
 #check{background:#fff0ce;color:#532e0b;padding:10px 14px;border-radius:10px}
 #check[hidden]{display:none}
+.batch{margin-top:16px;border-top:1px solid #d6ddeb;padding-top:14px}
+.batch a{display:inline-block;margin-top:6px;color:#363791;font-weight:600}
+.batch a[hidden]{display:none}
+.batch code{display:block;margin:6px 0;color:#40506e}
+.batch b{overflow-wrap:anywhere}
 </style>
 <main>
 <header><b>Qwen-Audio-Jev · Tiny</b><button id="language">中文</button></header>
@@ -28,6 +33,11 @@ code{overflow-wrap:anywhere;font-size:15px}small{display:block;margin-top:18px;c
 <label id="choose"><span id="hint"></span><input type="file" id="file" accept=".wav,audio/wav"></label>
 <div id="clips"></div><p id="status" role="status"></p>
 <b>Whisper · clip_timestamps</b><br><code id="times"></code>
+<div class="batch">
+<b>faster-whisper · BatchedInferencePipeline</b>
+<code id="batchTimes"></code>
+<a id="download" download="faster-whisper.json" hidden></a>
+</div>
 </section>
 <small id="note"></small>
 <noscript>Enable JavaScript to play regions. See regions.json and labels.txt for the times.</noscript>
@@ -37,6 +47,12 @@ const data = /*REPORT*/null;
 const byId = id => document.getElementById(id);
 const player = byId('player'), canvas = byId('chart'), picker = byId('file');
 const check = data.caption_check;
+const clips = data.faster_whisper_clip_timestamps;
+const download = byId('download');
+if (clips) {
+  download.href = URL.createObjectURL(new Blob([JSON.stringify(clips) + '\n'], {type:'application/json'}));
+  download.hidden = false;
+}
 const duration = data.audio_samples / data.sample_rate;
 let zh = false, active = -1, objectURL, frame;
 const text = (en, cn) => zh ? cn : en;
@@ -91,6 +107,10 @@ function render() {
   canvas.setAttribute('aria-label',byId('key').textContent);
   byId('hint').textContent = text('Choose the original WAV to listen locally.', '选取原始 WAV 在本地复听。');
   byId('times').textContent = data.whisper_clip_timestamps || text('No usable frames. Skip transcription.', '没有可用帧，跳过转写。');
+  byId('batchTimes').textContent = !clips ? text('No usable frames. Skip transcription.', '没有可用帧，跳过转写。')
+    : clips.length <= 3 ? JSON.stringify(clips)
+    : clips.length + text(' clips, each up to 30 s', ' 段，每段不超过 30 秒');
+  download.textContent = text('Download clip times in seconds (JSON)', '下载以秒为单位的区间（JSON）');
   byId('note').textContent = data.demo ? text('Saved CPU predictions. The LibriSpeech reading plays twice with a pause in between.','已保存的 CPU 预测。两遍 LibriSpeech 朗读之间加入了静音。')+
     ' LibriSpeech 6930-75918-0000 · Vassil Panayotov, Guoguo Chen, Daniel Povey & Sanjeev Khudanpur · CC BY 4.0' :
     text('Audio stays on this device. Check file identity yourself. Duration alone cannot identify a recording.',
