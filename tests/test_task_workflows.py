@@ -1,7 +1,7 @@
 """Label, scoring and training regression checks for the task tutorials."""
 import copy
 import hashlib
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 import json
 import os
@@ -192,6 +192,34 @@ class TaskDataTests(unittest.TestCase):
         cutoff, selected = bottom_tenth(records, "human_mos")
         self.assertEqual(cutoff, 2)
         self.assertEqual(selected, {"0", "1", "2"})
+
+    def test_task_demo_rejects_duplicate_override_keys(self):
+        from examples.task_demo import main
+
+        for task, flag, key, raw in [
+            ('language', '--criteria', 'English', r'{"English":"A","Engl\u0069sh":"B","Japanese":null}'),
+            ('language', '--criteria', 'name', '[{"name":"English","name":"French","description":null},'
+                                               '{"name":"Japanese","description":null}]'),
+            ('quality', '--score-values', 'low', '{"low":0,"low":1}'),
+        ]:
+            for mode in ('--print-request', '--validate-only'):
+                with self.subTest(key=key, mode=mode):
+                    stdout, stderr = StringIO(), StringIO()
+                    with redirect_stdout(stdout), redirect_stderr(stderr):
+                        result = main(['--task', task, flag, raw, mode])
+                    self.assertEqual(result, 2)
+                    self.assertEqual(stdout.getvalue(), '')
+                    self.assertIn(f"Duplicate JSON key {key!r}", stderr.getvalue())
+
+    def test_task_demo_previews_ordered_choices_from_checkout(self):
+        result = subprocess.run(
+            [sys.executable, '-I', '-S', str(ROOT / 'examples/task_demo.py'), '--task', 'language',
+             '--criteria', '{"日本語":null,"English":"English"}', '--print-request'],
+            text=True, capture_output=True, timeout=20,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(list(json.loads(result.stdout)['criteria'].items()),
+                         [('日本語', None), ('English', 'English')])
 
     def test_task_demo_runs_the_selected_sample_with_vllm(self):
         from examples.task_demo import main

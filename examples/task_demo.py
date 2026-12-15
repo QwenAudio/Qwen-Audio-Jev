@@ -49,8 +49,11 @@ def main(argv=None):
         request['audio']=[str((sample_file.parent/path).resolve()) for path in request['audio']]
         if args.audio:request['audio']=[str(Path(path).expanduser().resolve()) for path in args.audio]
         if args.question is not None:request['question']=args.question
-        for field in ['criteria','score_values']:
-            if getattr(args,field) is not None:request[field]=json.loads(getattr(args,field))
+        from qwen_audio_jev.data import unique_json_object
+        for field in ('criteria', 'score_values'):
+            raw = getattr(args, field)
+            if raw is not None:
+                request[field] = json.loads(raw, object_pairs_hook=unique_json_object)
         missing=any(not Path(path).is_file() for path in request['audio'])
         if args.print_request:
             if missing:
@@ -77,4 +80,6 @@ def main(argv=None):
         print(f'{type(error).__name__}: {error}',file=sys.stderr);return 2
 
 
-if __name__=='__main__':raise SystemExit(main())
+if __name__ == '__main__':
+    sys.path.insert(0, str(EXAMPLES.parent / 'src'))
+    raise SystemExit(main())
