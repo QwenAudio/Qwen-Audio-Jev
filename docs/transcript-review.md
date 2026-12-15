@@ -7,7 +7,24 @@ passages with the lowest estimated speech quality. Jev-Tiny uses the timestamps 
 find the audio. It never sees the words, speaker IDs or confidence from the recognizer.
 A clear recording can still have the wrong words.
 
-## Try three clips on CPU
+## Listen now with just Python
+
+From the repository root with Python 3.10–3.12, create a new file.
+
+```bash
+python examples/review_transcript.py --replay-demo listen.html
+```
+
+Open `listen.html` in a browser with JavaScript enabled. Lower the volume and
+choose **Clip 2**. Playback starts at 3 seconds. Choose **Clip 1** to compare
+the original reading. The buttons are in listening order. The audio stays in
+recording order and continues until you pause it.
+
+This offline exercise pairs a bundled reading and two noisy copies with
+[ratings saved from a CPU run](../examples/quality_demo.vtt). It requires no
+SDK or weights and runs no model. Use a new filename each time.
+
+## Score the same clips on CPU
 
 Start at the root of this repository. With Python 3.10–3.12, check the example
 without installing the SDK or downloading weights.
@@ -31,7 +48,7 @@ Open `listening-demo/review.html` in your browser. Start at low volume. Listen t
 clip 2 first, then clip 1. All three use the same three seconds of
 [LibriSpeech](../examples/AUDIO_ATTRIBUTION.md). The two noisy versions share
 a seeded noise track at different levels. The demo's text labels describe
-the edits. They were written for this example.
+the edits. They were written for this example. Add `--quality-track` to generate a player with freshly computed ratings.
 
 ![Listening report showing the noisiest copy first, then the quieter mix and the original](assets/transcript-review.png)
 
@@ -39,7 +56,56 @@ In one offline CPU run, the louder noise mix scored **2.12**, the quieter mix
 **3.77** and the original **4.50** out of five. These are model ratings for one
 reading, with no listener votes or word error measurements.
 
-## Use an existing transcript
+## Jump to a subtitle in the original recording
+
+If you have [SRT or WebVTT subtitles](https://www.funasr.com/en/blog/generate-subtitles-srt-vtt-from-audio-video.html),
+use them directly. Keep the same start time for the recording and captions.
+Prepare the CPU installation and local weights above. For a video with a
+single audio track starting at zero, use FFmpeg to make the analysis WAV.
+Skip the first line if you already have the matching mono 16 kHz PCM16 WAV.
+
+```bash
+ffmpeg -n -i meeting.webm -map 0:a:0 -ac 1 -ar 16000 -c:a pcm_s16le meeting.wav
+python examples/review_transcript.py --audio meeting.wav --transcript meeting.srt --validate-only
+OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 python examples/review_transcript.py \
+  --audio meeting.wav --transcript meeting.srt --checkpoint "$JEV_CHECKPOINT" \
+  --quality-track --output subtitle-review
+```
+
+1. Look for `"format": "srt"` and a positive `ready` count before scoring.
+   Substitute `meeting.vtt` in both commands for WebVTT. The extension selects
+   the parser. The file must be UTF-8.
+2. Open `subtitle-review/player.html` and choose the original video or WAV.
+   Pick a clip to jump to it. Playback is local. Try the WAV if your browser
+   cannot decode the video. If a shorter file is rejected or the timing drifts,
+   check cuts, offsets and the audio track. Duration alone cannot identify a file.
+3. For another player, load `quality.vtt` as a separate subtitle track.
+   `Clip 2 | 2.12/5 | Replay 1` means the second input cue is first to review.
+   The file uses playback order and millisecond timestamps. Skipped cues are
+   absent. A header alone means nothing was scored.
+
+![Player showing clip 2 first, at 3 seconds in a local waveform video](assets/subtitle-player.png)
+
+The screenshot pairs scores from the original WAV with a video of its waveform.
+To compare subtitle formats, keep the WAV fixed. In this exercise, scoring
+the audio decoded from an Opus WebM instead changed clip 2 from 2.12 to
+2.27 and clip 3 from 3.77 to 4.01. The order stayed the same. These numbers
+describe this recording and encoding only.
+
+Use numbered SRT (`00:00:03,000 --> 00:00:06,000`) or plain WebVTT
+(`WEBVTT`, a blank line, then cues like `00:03.000 --> 00:06.000`).
+WebVTT hours and cue identifiers are optional. Put text below each timing
+line and separate cues with a blank line. Multiline captions are supported.
+Export plain cues without positioning, metadata blocks, timestamp maps or
+`-->` in the text. Caption tags are shown literally. Invalid intervals stop
+the run before model loading.
+
+`--quality-track` also works with either JSON format below. With your files,
+the player and VTT contain times, ratings, clip numbers and ranks only.
+The HTML and JSON **reports** still contain the words. Only the demo player
+bundles its recording. Keep outputs private.
+
+## Use a JSON transcript
 
 Use a mono **16 kHz PCM16 WAV** and UTF-8 JSON for the same recording. Keep
 the same time origin. For example, convert an existing single-track recording
@@ -90,7 +156,13 @@ OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 python examples/review_transcript.py \
 
 已经有转写稿，想先听最需要复核的部分，可以按时间戳裁出每段录音，让原版 Jev-Tiny 在 CPU 上按听感打分。模型只听音频，转写文字和说话人编号只用于定位。音质高的片段也可能有错字。
 
-**先试三段录音。** 在仓库根目录用 Python 3.10–3.12 运行下方第一行。看到 `"ready": 3` 表示输入通过检查。这一步只用标准库。要生成报告，请先按 [Linux CPU 指南](environment.md#run-jev-tiny-on-cpu) 安装依赖，另行准备原版 Jev-Tiny 权重，并将 `JEV_CHECKPOINT` 指向本地模型目录。准备好后可离线执行。
+**只用 Python 试听。** 在仓库根目录用 Python 3.10–3.12 执行下面的命令，生成新文件。用启用了 JavaScript 的浏览器打开 `listen.html`，调低音量，点 **Clip 2** 从第 3 秒开始听，再点 **Clip 1** 对比原音。按钮按复听顺序排列，播放会沿原时间线继续，直到手动暂停。示例使用公开朗读和[已保存的 CPU 评分](../examples/quality_demo.vtt)，无需安装 SDK 或下载权重，不运行模型。
+
+```bash
+python examples/review_transcript.py --replay-demo listen.html
+```
+
+**在 CPU 上给三段录音评分。** 在仓库根目录用 Python 3.10–3.12 运行下方第一行。看到 `"ready": 3` 表示输入通过检查。这一步只用标准库。要生成报告，请先按 [Linux CPU 指南](environment.md#run-jev-tiny-on-cpu) 安装依赖，另行准备原版 Jev-Tiny 权重，并将 `JEV_CHECKPOINT` 指向本地模型目录。准备好后可离线执行。
 
 ```bash
 python examples/review_transcript.py --demo --validate-only
@@ -100,7 +172,27 @@ OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 python examples/review_transcript.py \
 
 用浏览器打开 `listening-demo/review.html`，调低音量，先听第 2 段，再听第 1 段。三段都取自[同一段公开朗读](../examples/AUDIO_ATTRIBUTION.md)的前 3 秒，文字说明标记了加噪方式。一次 CPU 实测中，重噪声版 2.12 分、轻噪声版 3.77 分、原音 4.50 分。这个例子只展示排序方法，没有测量听众打分或识别准确率。
 
-**换成自己的录音。** 准备有权处理的单声道 16 kHz PCM16 文件 `meeting.wav` 和时间原点相同的 UTF-8 转写文件 `meeting.json`。可参考上面的 FFmpeg 命令转换格式，保留开头的静音。Whisper 的 `segments` 使用秒，FunASR 的 `sentence_info` 使用整数毫秒。两种 JSON 的最小示例见上表。FunASR 可以是单条对象或只含一个对象的列表，`spk` 可省略。流式结果请先[区分草稿和片段终稿](https://www.funasr.com/blog/funasr-realtime-streaming-asr.html)，避免重复导入。
+**已有 SRT 或 WebVTT 字幕。** 可以直接加载[官网字幕教程](https://www.funasr.com/blog/generate-subtitles-srt-vtt-from-audio-video.html)中的两种格式。以下假设 `meeting.webm` 只有一条从零开始的音轨，`meeting.srt` 与视频起点一致。先完成上面的 CPU 安装和权重准备。已有匹配的单声道 16 kHz PCM16 WAV 可跳过 FFmpeg 转换。
+
+```bash
+ffmpeg -n -i meeting.webm -map 0:a:0 -ac 1 -ar 16000 -c:a pcm_s16le meeting.wav
+python examples/review_transcript.py --audio meeting.wav --transcript meeting.srt --validate-only
+OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 python examples/review_transcript.py \
+  --audio meeting.wav --transcript meeting.srt --checkpoint "$JEV_CHECKPOINT" \
+  --quality-track --output subtitle-review
+```
+
+1. 检查 `format` 为 `srt` 且 `ready` 大于零，再运行评分。用 VTT 时将两处 `meeting.srt` 换成 `meeting.vtt`。脚本按扩展名选格式，文件编码用 UTF-8。
+2. 打开 `subtitle-review/player.html`，选择本机原视频或 WAV，点片段即可跳转。若浏览器不支持视频编码，可选评分时用的 WAV。提示文件过短或播放错位时，先核对剪辑、时间原点和音轨。时长相同也可能选错文件。
+3. 也可把 `quality.vtt` 作为单独的字幕轨载入支持 WebVTT 的播放器。`Clip 2 | 2.12/5 | Replay 1` 表示输入的第二段得分 2.12，建议先听。字幕按播放时间排列，精确到毫秒。跳过的片段不写入，只有文件头表示没有片段获得评分。
+
+使用带数字编号的普通 SRT 或以 `WEBVTT` 和空行开头的 VTT。两种时间格式见上方英文示例。时间行下方可有多行文字，每段之间留空行。请先去掉定位参数、元数据块、时间映射及正文中的 `-->`。字幕标签按原文显示。时间越界会在模型加载前报错。
+
+`--quality-track` 同样适用于下方两种 JSON。处理自己的文件时，播放器和 VTT 只保存时间、序号、分数和复听顺序，不嵌入音视频、原文或说话人编号。两个复听报告仍包含原文，注意保密。内置示例的播放器自带试听音频。
+
+比较字幕格式时，保持评分用的 WAV 不变。上图将原 WAV 的评分叠加到波形视频上。这次另从使用 Opus 编码的 WebM 解码再评分，第 2 段从 2.12 变为 2.27，第 3 段从 3.77 变为 4.01，复听顺序一致。结果只适用于这段录音和本次编码设置。
+
+**已有 JSON 转写稿。** 准备有权处理的单声道 16 kHz PCM16 文件 `meeting.wav` 和时间原点相同的 UTF-8 转写文件 `meeting.json`。可参考上面的 FFmpeg 命令转换格式，保留开头的静音。Whisper 的 `segments` 使用秒，FunASR 的 `sentence_info` 使用整数毫秒。两种 JSON 的最小示例见上表。FunASR 可以是单条对象或只含一个对象的列表，`spk` 可省略。流式结果请先[区分草稿和片段终稿](https://www.funasr.com/blog/funasr-realtime-streaming-asr.html)，避免重复导入。
 
 ```bash
 python examples/review_transcript.py --audio meeting.wav --transcript meeting.json --validate-only

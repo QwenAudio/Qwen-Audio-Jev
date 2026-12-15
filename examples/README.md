@@ -1,7 +1,9 @@
 # Inference Examples
 
-Already have a transcript? [Review speech quality by segment](../docs/transcript-review.md)
-with Whisper or FunASR JSON. The CPU walkthrough includes an offline listening report.
+[Jump to low-rated clips in a local recording](../docs/transcript-review.md).
+From the repository root, run `python examples/review_transcript.py --replay-demo listen.html`
+and open `listen.html`. This uses saved ratings and the bundled audio. For new
+scores, pair your recording with SRT, WebVTT, Whisper JSON or FunASR JSON.
 
 For a task-first tutorial, start with [31 tasks and five audio examples each](TASKS.md).
 Then follow [benchmark acquisition/evaluation](../benchmark/README.md) and

@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; media-src blob: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Replay by speech quality · Qwen-Audio-Jev</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#173630;background:#f4f6f1;font:16px/1.5 system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding:42px 20px}
+small{font-weight:650;letter-spacing:.09em;color:#366259}
+h1{font-size:clamp(27px,5vw,40px);letter-spacing:-.04em;line-height:1.15;margin:8px 0}
+p{margin:6px 0 20px}
+section{padding:20px;background:#143f38;border-radius:18px;color:#fff}
+video,audio{width:100%;display:block;max-height:50vh;border-radius:8px}
+input{max-width:100%;display:block;margin-top:8px}
+input::file-selector-button{border:none;border-radius:6px;padding:7px 10px;background:#e2f4e6;color:#173630;cursor:pointer}
+#media:not(:empty){margin:10px 0}
+#status{font-weight:600}
+#list{display:grid;gap:9px;margin:14px 0}
+button{display:grid;grid-template-columns:38px minmax(0,1fr) auto;align-items:center;gap:14px;
+  font:inherit;text-align:left;background:white;border:1px solid #d4e0d7;border-radius:14px;
+  padding:15px 18px;color:inherit;cursor:pointer}
+button:hover,button[aria-current]{background:#e2f4e6;border-color:#257661}
+button:focus-visible{outline:3px solid #99560e}
+button::before{content:"▶";font-size:14px;text-align:center;border-radius:50%;background:#e3f0e8;color:#156152;padding:9px 0}
+button:first-child::before{color:#92410c;background:#ffebcf}
+strong{font-size:24px;font-variant-numeric:tabular-nums}
+span{font-weight:650}
+time,footer{display:block;font-size:14px;font-weight:400;color:#416159;overflow-wrap:anywhere}
+footer{margin-top:20px}
+@media(max-width:440px){main{padding:22px 12px}section{padding:14px}button{padding:12px;gap:8px;grid-template-columns:32px minmax(0,1fr) auto}time{font-size:12px}strong{font-size:20px}}
+</style>
+<main>
+<small>QWEN-AUDIO-JEV &nbsp; / &nbsp; TINY</small>
+<h1>Replay by speech quality</h1>
+<p>{{note}}Lowest rating first. Start at low volume. Choose a clip to play from its start.</p>
+<section>
+<div id="status" role="status">Choose the matching recording below.</div>
+<div id="media"></div>
+<label id="pick">Local audio or video with the same time origin
+<input type="file" accept="audio/*,video/*"></label>
+</section>
+<div id="list"></div>
+<footer>Ratings run from 1 (very poor) to 5 (excellent). They do not measure word accuracy.
+Skipped clips have no rating. Keep this page private. {{credit}}</footer>
+<noscript>Enable JavaScript for local playback or load quality.vtt in a compatible player.</noscript>
+</main>
+<script>
+const demo = "{{demo}}";
+const captions = "data:text/vtt;base64,{{track}}";
+const statusLine = document.querySelector("#status");
+const container = document.querySelector("#media");
+const list = document.querySelector("#list");
+let localURL;
+
+function clock(seconds) {
+  const ms = Math.round(seconds * 1000);
+  const pad = n => String(n).padStart(2, "0");
+  return pad(Math.floor(ms / 60000)) + ":" + pad(Math.floor(ms / 1000) % 60) +
+    "." + String(ms % 1000).padStart(3, "0");
+}
+
+function loadMedia(url, type) {
+  const media = document.createElement(type);
+  media.controls = true;
+  media.preload = "metadata";
+  media.volume = 0.3;
+  media.setAttribute("playsinline", "");
+  const track = document.createElement("track");
+  track.kind = "metadata";
+  track.src = captions;
+  media.append(track);
+  container.replaceChildren(media);
+  list.replaceChildren();
+  statusLine.textContent = "Loading local media…";
+  function fail(text) {
+    if (!media.isConnected) return;
+    list.replaceChildren();
+    statusLine.textContent = text;
+  }
+  function ready() {
+    if (!media.isConnected || media.error || media.readyState < 1 || track.readyState !== 2) return;
+    const cues = Array.from(track.track.cues);
+    if (!cues.length) return fail("No scored clips. Check the durations in review.json.");
+    if (cues.some(c => c.endTime > media.duration + 0.001)) {
+      return fail("This file is shorter than the track. Check the recording and start time.");
+    }
+    const rank = c => Number(c.text.split(" ").pop());
+    cues.sort((a, b) => rank(a) - rank(b));
+    statusLine.textContent = cues.length + " rated · Select a clip";
+    list.replaceChildren();
+    for (const cue of cues) {
+      const [clip, rating] = cue.text.split(" | ");
+      const button = document.createElement("button");
+      const label = document.createElement("span");
+      label.textContent = clip;
+      const time = document.createElement("time");
+      time.textContent = clock(cue.startTime) + " – " + clock(cue.endTime);
+      label.append(time);
+      const score = document.createElement("strong");
+      score.textContent = rating;
+      button.append(label, score);
+      button.onclick = () => {
+        media.currentTime = cue.startTime;
+        media.play().catch(() => fail("Playback unavailable. Try the matching PCM WAV."));
+      };
+      cue.onenter = () => button.setAttribute("aria-current", "true");
+      cue.onexit = () => button.removeAttribute("aria-current");
+      list.append(button);
+    }
+    track.track.oncuechange = () => {
+      if (!media.isConnected) return;
+      const active = Array.from(track.track.activeCues || []);
+      statusLine.textContent = active.map(c => c.text).join(" · ") || "Between rated clips";
+    };
+  }
+  media.onloadedmetadata = ready;
+  track.onload = ready;
+  track.onerror = () => fail("Unable to read ratings. Try opening quality.vtt separately.");
+  media.onerror = () => fail("Unsupported media. Choose the 16 kHz PCM WAV used for scoring.");
+  media.src = url;
+  track.track.mode = "hidden";
+}
+
+document.querySelector("#pick").hidden = Boolean(demo);
+if (demo) loadMedia(demo, "audio");
+document.querySelector("input").onchange = event => {
+  const file = event.target.files[0];
+  if (!file) return;
+  if (localURL) {
+    container.firstElementChild.pause();
+    URL.revokeObjectURL(localURL);
+  }
+  localURL = URL.createObjectURL(file);
+  loadMedia(localURL, file.type.startsWith("audio/") ? "audio" : "video");
+};
+</script>
+</html>

@@ -1,4 +1,4 @@
-"""Rank Whisper or FunASR speech segments for listening with Jev-Tiny on CPU."""
+"""Rank subtitle cues or Whisper and FunASR segments for listening with Jev-Tiny on CPU."""
 
 import argparse
 import base64
@@ -8,12 +8,17 @@ import json
 import math
 from pathlib import Path
 import random
+import re
 import struct
 import tempfile
 import wave
 
 HERE = Path(__file__).resolve().parent
 RATE = 16000
+DEMO_SOURCE = ("LibriSpeech 6930-76324-0000 · Vassil Panayotov, Guoguo Chen, Daniel Povey "
+               "and Sanjeev Khudanpur · https://www.openslr.org/12/ · CC BY 4.0 "
+               "https://creativecommons.org/licenses/by/4.0/ · First three seconds, "
+               "original and two copies with added noise. Labels describe edits.")
 
 
 def unique(pairs):
@@ -23,8 +28,51 @@ def unique(pairs):
     return obj
 
 
-def segments(path, frames):
-    data = json.loads(path.read_text(encoding="utf-8-sig"), parse_float=Decimal, object_pairs_hook=unique)
+def subtitle_rows(content, fmt):
+    """Read plain Whisper-style subtitles without interpreting caption markup."""
+    vtt = fmt == "vtt"
+    if "\x00" in content:
+        raise ValueError("Expected UTF-8 subtitles without NUL bytes")
+    blocks = re.split(r"\n(?:[ \t]*\n)+", content.strip("\n")) if content.strip() else []
+    if vtt:
+        if not blocks or blocks.pop(0).strip() != "WEBVTT":
+            raise ValueError("Expected WEBVTT followed by a blank line, without timing offsets or metadata")
+    pattern = r"(?:([0-9]{2,}):)?([0-5][0-9]):([0-5][0-9])\.([0-9]{3})" if vtt else (
+        r"([0-9]{2,}):([0-5][0-9]):([0-5][0-9]),([0-9]{3})"
+    )
+    clock_pattern = re.compile(pattern)
+
+    def milliseconds(value, field):
+        match = clock_pattern.fullmatch(value)
+        if not match:
+            raise ValueError(f"{field} needs plain timestamps with three millisecond digits")
+        hours, minutes, seconds, ms = map(int, match.groups("0"))
+        return ((hours * 60 + minutes) * 60 + seconds) * 1000 + ms
+
+    for number, block in enumerate(blocks, 1):
+        field = f"{fmt.upper()} cue {number}"
+        lines = block.split("\n")
+        if not vtt:
+            if not re.fullmatch(r"[0-9]+", lines[0].strip()):
+                raise ValueError(f"{field} needs a numeric cue identifier")
+            lines.pop(0)
+        elif "-->" not in lines[0]:
+            lines.pop(0)  # optional WebVTT cue identifier
+        if len(lines) < 2 or any("-->" in line for line in lines[1:]):
+            raise ValueError(f"{field} needs timing and text, with a blank line between cues")
+        timing = lines[0].split()
+        if len(timing) != 3 or timing[1] != "-->":
+            raise ValueError(f"{field} needs a plain start --> end line without settings")
+        yield {"start": milliseconds(timing[0], field), "end": milliseconds(timing[2], field),
+               "text": "\n".join(lines[1:])}
+
+
+def read_transcript(path):
+    content = path.read_text(encoding="utf-8-sig")
+    fmt = path.suffix.lower().lstrip(".")
+    if fmt in ("srt", "vtt"):
+        return fmt, subtitle_rows(content, fmt)
+    data = json.loads(content, parse_float=Decimal, object_pairs_hook=unique)
     if isinstance(data, list) and len(data) == 1 and isinstance(data[0], dict) and "sentence_info" in data[0]:
         data = data[0]
     if not isinstance(data, dict) or ("segments" in data) == ("sentence_info" in data):
@@ -33,13 +81,19 @@ def segments(path, frames):
     key = "segments" if whisper else "sentence_info"
     if not isinstance(data[key], list):
         raise ValueError(f"{key} must be a list")
+    return ("whisper" if whisper else "funasr"), data[key]
+
+
+def segments(path, frames):
+    fmt, items = read_transcript(path)
+    key = {"whisper": "segments", "funasr": "sentence_info"}.get(fmt)
     rows = []
-    for i, item in enumerate(data[key]):
-        field = f"{key}[{i}]"
+    for i, item in enumerate(items):
+        field = f"{key}[{i}]" if key else f"{fmt.upper()} cue {i + 1}"
         if not isinstance(item, dict) or not isinstance(item.get("text"), str):
             raise ValueError(f"{field} needs string text")
         start, end = item.get("start"), item.get("end")
-        if whisper:
+        if fmt == "whisper":
             # Keep decimal seconds exact until selecting the first sample at or after each boundary.
             if not all(type(t) in (int, Decimal) and Decimal(t).is_finite() for t in (start, end)):
                 raise ValueError(f"{field} needs numeric seconds")
@@ -64,7 +118,7 @@ def segments(path, frames):
                 raise ValueError(f"{field} needs a string or integer spk")
             row["spk"] = item["spk"]
         rows.append(row)
-    return {"format": "whisper" if whisper else "funasr", "sample_rate": RATE, "segments": rows}
+    return {"format": fmt, "sample_rate": RATE, "segments": rows}
 
 
 def write_wav(path, pcm):
@@ -144,6 +198,34 @@ def clock(frame):
     return f"{minutes:02d}:{ms // 1000:02d}.{ms % 1000:03d}"
 
 
+def quality_track(report):
+    """A separate WebVTT track with ratings only, in playback order."""
+    def timestamp(frame):
+        seconds, ms = divmod((frame + 8) // 16, 1000)
+        hours, seconds = divmod(seconds, 3600)
+        return f"{hours:02d}:{seconds // 60:02d}:{seconds % 60:02d}.{ms:03d}"
+
+    cues = ["WEBVTT\n\n"]
+    scored = (row for row in report["segments"] if "rank" in row)
+    for row in sorted(scored, key=lambda r: r["start_frame"]):
+        cues.append(f'{timestamp(row["start_frame"])} --> {timestamp(row["end_frame"])}\n'
+                    f'Clip {row["index"]} | {row["quality"]:.2f}/5 | Replay {row["rank"]}\n\n')
+    return "".join(cues)
+
+
+def player_page(track, demo_audio=None, *, precomputed=False):
+    """Only the bundled exercise includes audio. Never insert transcript strings."""
+    template = (HERE / "quality_player.html").read_text(encoding="utf-8")
+    encoded = base64.b64encode(track.encode("utf-8")).decode("ascii")
+    demo_url = credit = ""
+    if demo_audio is not None:
+        demo_url = "data:audio/wav;base64," + base64.b64encode(demo_audio.read_bytes()).decode("ascii")
+        credit = escape(DEMO_SOURCE)
+    note = "Precomputed demo ratings. " if precomputed else ""
+    return (template.replace("{{track}}", encoded).replace("{{demo}}", demo_url)
+            .replace("{{credit}}", credit).replace("{{note}}", note))
+
+
 def render(report, previews):
     rows = report["segments"]
     ordered = sorted(rows, key=lambda row: row.get("rank", len(rows) + 1))
@@ -198,14 +280,35 @@ aside{display:flex;align-items:baseline;gap:6px}.bar{flex:1}strong{font-size:26p
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--audio", type=Path, help="Original 16000 Hz mono PCM16 WAV")
-    p.add_argument("--transcript", type=Path, help="Whisper JSON (seconds) or FunASR JSON (ms)")
+    p.add_argument("--transcript", type=Path, help="SRT, WebVTT, Whisper JSON (seconds) or FunASR JSON (ms)")
     p.add_argument("--demo", action="store_true", help="Use the bundled reading and two noisy copies")
     p.add_argument("--checkpoint", type=Path, help="Local Jev-Tiny directory")
     p.add_argument("--output", type=Path, help="New directory for review.json and review.html")
     p.add_argument("--previews", type=int, default=0, choices=range(9),
                    help="Embed audio for this many lowest-rated clips in the HTML (default 0)")
+    p.add_argument("--quality-track", action="store_true",
+                   help="Write quality.vtt and a local player (includes audio only with --demo)")
     p.add_argument("--validate-only", action="store_true", help="Check inputs without inference or reports")
+    p.add_argument("--replay-demo", type=Path, metavar="FILE.html",
+                   help="Build the bundled listening demo from saved ratings using only Python")
     args = p.parse_args()
+    if args.replay_demo:
+        if any((args.demo, args.audio, args.transcript, args.checkpoint, args.output,
+                args.validate_only, args.quality_track, args.previews)):
+            p.error("Use --replay-demo on its own")
+        if args.replay_demo.suffix.lower() != ".html":
+            p.error("Choose a new .html file for the player")
+        try:
+            with tempfile.TemporaryDirectory() as folder:
+                audio, _ = demo(Path(folder))
+                track = (HERE / "quality_demo.vtt").read_text(encoding="utf-8")
+                page = player_page(track, audio, precomputed=True)
+                with args.replay_demo.open("x", encoding="utf-8") as out:
+                    out.write(page)
+        except (OSError, EOFError, ValueError, wave.Error) as exc:
+            p.exit(1, f"Demo failed: {exc}\n")
+        print("Wrote the listening demo with precomputed ratings. No model was run.")
+        return
     if args.demo and (args.audio or args.transcript):
         p.error("Use --demo alone or supply --audio and --transcript")
     if not args.demo and not (args.audio and args.transcript):
@@ -237,15 +340,18 @@ def main():
                                   "format": report["format"]}))
                 return
             if args.demo:
-                report["source"] = ("LibriSpeech 6930-76324-0000 · Vassil Panayotov, Guoguo Chen, Daniel Povey "
-                                    "and Sanjeev Khudanpur · https://www.openslr.org/12/ · CC BY 4.0 "
-                                    "https://creativecommons.org/licenses/by/4.0/ · First three seconds, "
-                                    "original and two copies with added noise. Labels describe edits.")
+                report["source"] = DEMO_SOURCE
             data = json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False)
             page = render(report, clips)
+            if args.quality_track:
+                track = quality_track(report)
+                player = player_page(track, audio if args.demo else None)
             args.output.mkdir(mode=0o700, parents=True)
             (args.output / "review.json").write_text(data + "\n", encoding="utf-8")
             (args.output / "review.html").write_text(page, encoding="utf-8")
+            if args.quality_track:
+                (args.output / "quality.vtt").write_bytes(track.encode("utf-8"))
+                (args.output / "player.html").write_text(player, encoding="utf-8")
             print(json.dumps({"total": len(rows), "scored": sum("rank" in r for r in rows), "previews": len(clips)}))
     except (OSError, EOFError, ImportError, ValueError, wave.Error, RuntimeError) as exc:
         p.exit(1, f"Review failed: {exc}\n")
