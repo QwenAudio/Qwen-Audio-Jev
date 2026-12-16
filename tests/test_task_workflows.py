@@ -2,6 +2,7 @@
 import copy
 import csv
 import hashlib
+import importlib.util
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 import json
@@ -99,6 +100,40 @@ class PreparationTests(unittest.TestCase):
         self.labels.write_text('id,audio_0,target\na,a.wav,English\nb,a.wav,Cantonese,extra\n')
         self.prepare('--csv', self.labels, '--limit', 1)
         self.assertEqual([r['id'] for r in load_examples(self.output, training=True)], ['a'])
+
+    def test_native_import_prefers_system_ffmpeg(self):
+        from benchmark.prepare import _ffmpeg_executable
+
+        with patch('shutil.which', return_value='/local/bin/ffmpeg') as which, \
+                patch.dict(sys.modules, imageio_ffmpeg=None):
+            self.assertEqual(_ffmpeg_executable(), '/local/bin/ffmpeg')
+            which.assert_called_once_with('ffmpeg')
+
+    @unittest.skipUnless(importlib.util.find_spec('imageio_ffmpeg'), 'Optional HF audio dependencies')
+    def test_native_streaming_import_without_system_ffmpeg(self):
+        source = next((ROOT / 'finetune/ms_swift/examples/down').glob('*.wav'))
+        row = dict(id='speech', streaming=True, step_samples=2560,
+                   audio=dict(path=str(source), sample_rate=16000, start_sample=2560, num_samples=5120),
+                   decision_labels=[0, 1], decision_mask=[1, 1])
+        annotations = self.root / 'native.jsonl'
+        annotations.write_text(json.dumps(row), encoding='utf-8')
+        with patch.dict(os.environ, PATH='', IMAGEIO_FFMPEG_EXE=''):
+            self.prepare('--native', annotations, '--task', 'streaming_vad')
+        sample, = load_examples(self.output, training=True)
+        self.assertEqual(sample['target'], [0, 1])
+        with wave.open(str(source)) as original, wave.open(sample['request']['audio'][0]) as clip:
+            original.setpos(2560)
+            self.assertEqual(clip.getnframes(), 5120)
+            self.assertEqual(clip.readframes(5120), original.readframes(5120))
+
+    def test_native_import_reports_missing_ffmpeg_with_source_line(self):
+        source = self.root / 'labels.jsonl'
+        row = self.native_questions(['speech'], {'speech': {'noul': 1}})
+        source.write_text('\n' + json.dumps(row), encoding='utf-8')
+        with patch.dict(os.environ, PATH=''), patch.dict(sys.modules, imageio_ffmpeg=None):
+            with self.assertRaisesRegex(ValueError, r'labels\.jsonl:2: .*FFmpeg.*imageio-ffmpeg.*PATH'):
+                self.prepare('--native', source)
+        self.assertFalse(self.output.exists())
 
     def test_native_audio_cache_follows_the_mapped_recording(self):
         path = self.root / 'labels.jsonl'

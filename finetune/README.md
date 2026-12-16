@@ -198,8 +198,10 @@ identifies the source line. If you previously imported multi-question ChatML,
 rebuild your manifests from the annotations. Older versions kept only the first
 question and used the task name as its ID.
 
-Run from the repository root with the SDK installed, FFmpeg on your path and a
-local `recording.wav`. Suppose a listener heard sea waves in the foreground and
+Run from the repository root with the SDK installed and a local `recording.wav`.
+The converter uses FFmpeg from your PATH first, then the binary supplied by
+the [SDK's HF extra](../docs/dependencies.md#install-from-a-wheel) on supported platforms.
+Suppose a listener heard sea waves in the foreground and
 no speech. The illustrative annotations below use the exact Choice key, a Noul
 label of 0 and a zero-based Score of 2. Replace them with your own annotations.
 Keep model probabilities and predicted ratings out of the ground truth.
