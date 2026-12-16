@@ -2,13 +2,17 @@
 
 English | [简体中文](README.zh-CN.md) | [日本語ガイド](docs/quickstart-ja.md) · [Technical report](https://arxiv.org/abs/2610.21614)
 
-**Which instrument is playing? Do these voices belong to the same speaker? How clear is the recording?** Jev takes audio and a question. In one forward pass it returns probabilities for candidate answers (Choice), a yes/no probability (Noul), or a rating on an ordered scale (Score).
+Jev answers a question about one or two recordings in a single forward pass. Pick an example, play the audio, then select **Decide with Tiny**. No installation or upload is needed.
+
+- [Which instrument is playing?](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=tiny-instrument) Get probabilities for ten instrument families (Choice).
+- [Do both clips feature the same speaker?](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=tiny-speakers) See the probability that the speakers match (Noul).
+- [How clear is the speech?](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=tiny-score) See how Tiny rates the recording on a five-point scale (Score).
 
 [**Try your own audio**](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev) · [**Run in Colab**](https://colab.research.google.com/github/QwenAudio/Qwen-Audio-Jev/blob/main/examples/first_audio_decision.ipynb) · [31 task examples](examples/TASKS.md) · [GPU setup](#quick-start) · [Fine-tuning with FunASR](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/task-guide.md)
 
 ## Try Tiny on CPU
 
-[Listen to this four-second clip](examples/audios/choice.wav). The [example question](examples/choice.json) asks Tiny to choose one of ten instrument families. Run it on Linux x86-64 with Bash, Git and Python 3.10–3.12. The command downloads about 1.73 GiB of model weights in addition to the Python packages.
+Run the same four-second instrument example locally with the [WAV file](examples/audios/choice.wav) and [request JSON](examples/choice.json). Use Linux x86-64 with Bash, Git and Python 3.10–3.12. The command downloads about 1.73 GiB of model weights in addition to the Python packages.
 
 ```bash
 git clone --depth 1 https://github.com/QwenAudio/Qwen-Audio-Jev.git &&
