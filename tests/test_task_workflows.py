@@ -302,6 +302,74 @@ class PreparationTests(unittest.TestCase):
                 self.assertFalse(self.output.exists())
 
 
+class ChoiceRecordExportTests(unittest.TestCase):
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.root = Path(work.name)
+        self.data = self.root / "source" / "train.jsonl"
+        self.output = self.root / "ordered" / "train.jsonl"
+        self.data.parent.mkdir()
+        for name in ("a.wav", "b.wav"):
+            (self.data.parent / name).write_bytes(b"clip")
+        self.rows = [
+            dict(id=str(i), split="train", target=label, provenance={"line": i},
+                 request=dict(task="choice", question="Which command?", criteria=options,
+                              audio=["a.wav", "b.wav"], audio_roles=["reference", "comparison"]))
+            for i, (label, options) in enumerate([
+                ("down", {"down": None, "go": "Start"}),
+                ("go", [{"name": "go", "description": "前进"}, {"name": "down", "description": None}]),
+                ("down", ["up", "down"]),
+            ])
+        ]
+
+    def export(self, data, output):
+        return subprocess.run(
+            [sys.executable, "-I", "-B", "-S", str(ROOT / "benchmark/export_choice_records.py"),
+             "--data", str(data), "--output", str(output)],
+            cwd=self.root, text=True, capture_output=True,
+        )
+
+    def test_ordered_records_round_trip_with_per_row_choices(self):
+        write_jsonl(self.data, self.rows)
+        original = self.data.read_bytes()
+        result = self.export(self.data, self.output)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(original, self.data.read_bytes())
+        raw = [json.loads(line) for line in self.output.read_text(encoding="utf-8").splitlines()]
+        expected = [[("down", None), ("go", "Start")], [("go", "前进"), ("down", None)],
+                    [("up", "up"), ("down", "down")]]
+        for row, options in zip(raw, expected):
+            self.assertEqual(row["request"]["criteria"],
+                             [{"name": name, "description": desc} for name, desc in options])
+            self.assertEqual(row["request"]["audio"], ["../source/a.wav", "../source/b.wav"])
+        self.assertEqual(load_examples(self.data, training=True), load_examples(self.output, training=True))
+        again = self.root / "ordered" / "again.jsonl"
+        self.assertEqual(self.export(self.output, again).returncode, 0)
+        self.assertEqual(self.output.read_bytes(), again.read_bytes())
+
+    def test_export_rejects_mixed_tasks_and_preserves_existing_files(self):
+        self.rows[-1].update(request=dict(task="noul", question="Speech?", audio="a.wav"), target=1)
+        write_jsonl(self.data, self.rows)
+        result = self.export(self.data, self.output)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Choice", result.stderr)
+        self.assertIn("row '2'", result.stderr)
+        self.assertFalse(self.output.exists())
+        write_jsonl(self.output, self.rows[:1])
+        original = self.output.read_bytes()
+        self.assertNotEqual(self.export(self.output, self.output).returncode, 0)
+        self.assertEqual(self.output.read_bytes(), original)
+
+    def test_export_rejects_duplicate_options_before_writing(self):
+        self.rows[-1]["request"]["criteria"] = ["up", "up"]
+        write_jsonl(self.data, self.rows)
+        result = self.export(self.data, self.output)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("distinct", result.stderr)
+        self.assertFalse(self.output.exists())
+
+
 class TaskDataTests(unittest.TestCase):
     def test_duplicate_fields_in_labelled_jsonl_fail_before_training_or_scoring(self):
         # Raw JSON keeps the conflicting fields that a Python dict would collapse.

@@ -150,14 +150,16 @@ set for final evaluation.
 
 ## Labels for the three heads
 
-**Choice:** `criteria` is an object or string list with 2–64 options. The target
-is the exact option key. Preserve candidate order during preparation and
-inference. Custom audio understanding uses a question and explicit candidates;
-the model returns a constrained decision.
+**Choice:** Supply 2–64 options as an object, a list of names or an ordered list
+of `name` and `description` records. The target is the exact option key.
+Keep candidate order the same during preparation and inference. The model
+selects an answer from the candidates supplied with each question.
 
 ```json
 {"id":"scene-1","task_id":"scene","split":"train","request":{"task":"choice","question":"Which acoustic scene best describes audio_0?","criteria":{"park":"An outdoor park","bus":"Inside a bus","cafe":"Inside a cafe"},"audio":["audio/scene.wav"]},"target":"park"}
 ```
+
+For Arrow-based training, [export per-row options](#keep-each-rows-choices-in-arrow) before loading the dataset.
 
 **Noul:** the target is a probability in 0–1 that the proposition in the question
 is true. Hard labels use `0` or `1`. For a synthetic-speech question, `1` means
@@ -186,6 +188,63 @@ the following example, MOS=4.25 corresponds to `target=3.25`.
 Score benchmark MAE/RMSE divide native predictions and targets by K−1 to obtain
 errors on the 0–1 scale. Each task's examples retain their source questions and
 rating conventions; tasks can use different values of K.
+
+### Keep each row's choices in Arrow
+
+When the candidates or their order vary by recording, export **before** loading
+the original JSONL with an Arrow-based reader. For example, Datasets 2.20.0
+and 2.21.0 with PyArrow 21.0.0 can turn
+`{"down":null,"go":null}` and `{"go":null,"up":null}` into the same set of
+three fields. The label `go` still looks valid, but the second example now has
+an extra option and a different target index.
+
+From the repository root, use the original labelled Choice file for each split.
+The export uses the Python standard library and the checkout. It leaves the
+input and recordings in place and requires a new output path.
+
+```bash
+python benchmark/export_choice_records.py --data data/train.jsonl --output ordered/train.jsonl
+python finetune/train.py --data ordered/train.jsonl --validate-only
+```
+
+The second row now has
+`"criteria":[{"name":"go","description":null},{"name":"up","description":null}]`.
+Both forms work with Jev. The records preserve the difference between a missing
+option and an option with a null description. A list of names uses each name
+as its own description. Use the output directory as the audio root in readers
+that resolve relative paths separately. Load files with the same task and
+criteria format together. If a reader already merged the options, start again
+from the original annotations.
+
+With Hugging Face Datasets 2.20.0 and 2.21.0, a first chunk containing only
+null descriptions can cause a later string to fail with a cast error during
+non-streaming reads. When the other fields have consistent types, declare
+both option fields as strings in the dataset schema. A string field accepts
+nulls. Keep the list around the record so each option stays together.
+
+```python
+import json
+
+import pyarrow as pa
+from datasets import Features, Value, load_dataset
+
+path = "ordered/train.jsonl"
+with open(path, encoding="utf-8") as source:
+    first = json.loads(next(source))
+features = Features.from_arrow_schema(pa.Table.from_pylist([first]).schema)
+features["request"]["criteria"] = [{"name": Value("string"), "description": Value("string")}]
+train = load_dataset("json", data_files=path, split="train", features=features)
+```
+
+### 在 Arrow 读取前保留每条录音的候选顺序
+
+不同录音的选项或顺序不同时，请在读取原始 JSONL 前运行上面的导出命令。
+例如第二条录音原本只有 `go` 和 `up`，合并字段后可能多出 `down`。
+即使目标名称仍是 `go`，它的位置也会改变。导出后按顺序保留每个选项及其描述，
+包括 `null`。训练集和验证集分别转换，音频根目录设为输出文件所在目录。
+如果选项已被合并，请从原始标注重新导出。若首个数据块的描述全是空值，后续才出现
+文字，Datasets 2.20.0 和 2.21.0 的非流式读取可能报类型错误。在其他字段类型一致时，
+可按上例显式指定两个选项字段的类型，保留原始空值。
 
 ## Select a question from labelled ChatML
 
