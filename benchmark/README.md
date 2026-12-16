@@ -89,8 +89,11 @@ The `.run.json` receipts record the inference device and dtype for each checkpoi
 Other datasets have different acquisition requirements. Each recipe links to
 the publisher, including access requirements where applicable. Native conversion
 requires FFmpeg. Use `--audio-map` for an exact mapping from source attachment
-identifiers to local files. Conversion processes the complete
-input by default; `--limit` selects a smoke subset. Output files must be new.
+identifiers to local files. Relative paths in the map resolve from the map's
+directory. A missing mapped file stops conversion even if the original path
+exists. Unlisted IDs still use the normal audio lookup. Conversion processes
+the complete input by default. `--limit` selects a smoke subset. Output files
+must be new.
 
 Streaming data requires aligned per-step targets and masks. Paired tasks retain
 reference/comparison order. Explicitly resolve concatenation semantics for

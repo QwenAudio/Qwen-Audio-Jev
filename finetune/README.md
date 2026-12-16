@@ -311,7 +311,11 @@ between training and validation. If you see `Duplicate CSV column 'target'` or
 `Duplicate JSON key 'English'`, check the source file and line in the error.
 Keep the intended label or candidate only once. The converter checks for
 duplicate keys in native JSONL, nested questions and answers, and audio maps too.
-For native imports, keep the source audio accessible. Converted clips are cached
+For native imports, keep the source audio accessible. If `--audio-map` maps
+`a.wav` to `train/down.wav`, the importer requires that file relative to the
+map. It stops if the file is missing, even when `a.wav` exists. If an earlier
+import used a broken mapping, correct the path and rebuild the manifest from
+the original annotations. Converted clips are cached
 by recording content and segment bounds, so reusing an attachment ID with a
 different recording cannot silently reuse an earlier clip.
 
