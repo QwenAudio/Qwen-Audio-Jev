@@ -2,13 +2,17 @@
 
 [English](README.md) | 简体中文 | [日本語ガイド](docs/quickstart-ja.md) · [技术报告](https://arxiv.org/abs/2610.21614)
 
-**这是什么乐器？两段声音来自同一个人吗？录音有多清晰？** 给 Jev 录音和问题，一次前向计算就能得到各选项的概率（Choice）、命题成立的概率（Noul），或有序量表上的评分（Score）。
+给 Jev 一段或两段录音和一个问题，一次前向计算就能得到判断结果。任选一个问题，播放示例录音，再点 **Decide with Tiny**。无需安装或上传文件。
+
+- [这是什么乐器？](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=tiny-instrument) 查看十类乐器各自的概率（Choice）。
+- [两段录音是同一个人在说话吗？](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=tiny-speakers) 查看两段声音来自同一人的概率（Noul）。
+- [这段语音有多清晰？](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=tiny-score) 查看五个等级的概率和音质评分（Score）。
 
 [**上传录音试用**](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev) · [**在 Colab 运行**](https://colab.research.google.com/github/QwenAudio/Qwen-Audio-Jev/blob/main/examples/first_audio_decision.ipynb) · [31 个任务示例](examples/TASKS.zh-CN.md) · [GPU 部署](#快速开始) · [用 FunASR 微调](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/task-guide_zh.md)
 
 ## 在 CPU 上试用 Tiny
 
-[先听这段四秒的录音](examples/audios/choice.wav)，猜猜它属于哪类乐器。[示例请求](examples/choice.json)让 Tiny 在十个选项中选择一个。以下命令适用于 Linux x86-64，需要 Bash、Git 和 Python 3.10–3.12。除 Python 依赖外，还会下载约 1.73 GiB 模型权重。
+用同一段四秒的[乐器录音（WAV）](examples/audios/choice.wav)和[示例请求（JSON）](examples/choice.json)在本地运行。以下命令适用于 Linux x86-64，需要 Bash、Git 和 Python 3.10–3.12。除 Python 依赖外，还会下载约 1.73 GiB 模型权重。
 
 ```bash
 git clone --depth 1 https://github.com/QwenAudio/Qwen-Audio-Jev.git &&

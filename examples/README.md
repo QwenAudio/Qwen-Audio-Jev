@@ -38,13 +38,15 @@ JEV_RUN_DIR=$(mktemp -d "$PWD/runs/examples.XXXXXX")
 All WAV files below are included in [audios/](audios/); no separate audio download
 is required. Streaming requests reuse these clips.
 
-| Example request | Included audio |
-| --- | --- |
-| [Choice](choice.json) | [choice.wav](audios/choice.wav) |
-| [Noul / speaker verification](noul.json) | [noul-reference.wav](audios/noul-reference.wav), [noul-comparison.wav](audios/noul-comparison.wav) |
-| [Score / speech quality](score.json) | [score.wav](audios/score.wav) |
-| [Streaming VAD](streaming_vad.json) | [noul-reference.wav](audios/noul-reference.wav) |
-| [Streaming SNR](streaming_snr.json) | [score.wav](audios/score.wav) |
+Play a sample, then select **Decide with Tiny** to run the corresponding request.
+
+| Example request | Included audio | Try Tiny in your browser |
+| --- | --- | --- |
+| [Choice](choice.json) | [choice.wav](audios/choice.wav) | [Identify the instrument](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=tiny-instrument) |
+| [Noul / speaker verification](noul.json) | [noul-reference.wav](audios/noul-reference.wav), [noul-comparison.wav](audios/noul-comparison.wav) | [Compare the voices](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=tiny-speakers) |
+| [Score / speech quality](score.json) | [score.wav](audios/score.wav) | [Rate the speech](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=tiny-score) |
+| [Streaming VAD](streaming_vad.json) | [noul-reference.wav](audios/noul-reference.wav) | — |
+| [Streaming SNR](streaming_snr.json) | [score.wav](audios/score.wav) | — |
 
 See [Audio Sources and Attribution](AUDIO_ATTRIBUTION.md) for dataset origins and
 licenses. The requests demonstrate the interfaces; use audio and criteria suited
