@@ -16,7 +16,7 @@
       "published_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     "Runtime/FunASR/funasr/frontends/whisper_frontend.py": {
-      "published_sha256": "631b5daeed600d2a16d01b8a21c656f391d69ced18ea37533f629ad0b1a4c89d",
+      "published_sha256": "ad90729a99cb8564bb76587fe1afea899e104e24a7dae65e88133bb6fd05e7ba",
       "source_sha256": "59be43b301d11645444c9702e6207dce08319826762efb3986787f504c3dc04b"
     },
     "Runtime/FunASR/funasr/models/__init__.py": {

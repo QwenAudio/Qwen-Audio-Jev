@@ -323,7 +323,7 @@ class NativeStreamingTests(unittest.TestCase):
         from qwen_audio_jev.hf.streaming_jev import streaming_inputs, JevStreamingSession
         self.processor._prepare_frontend()
         request = dict(task="noul", question="Speech?", audio=AUDIO, streaming=True)
-        with mock.patch("funasr.utils.load_utils.load_audio", return_value=torch.ones(3000)):
+        with mock.patch("qwen_audio_jev._vendor.funasr.utils.load_utils.load_audio", return_value=torch.ones(3000)):
             with self.assertRaisesRegex(ValueError, "partial"):
                 streaming_inputs(self.processor, request)
             inputs, samples = streaming_inputs(self.processor, request, pad_final_chunk=True)

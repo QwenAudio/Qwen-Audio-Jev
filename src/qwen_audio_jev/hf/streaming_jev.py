@@ -61,7 +61,7 @@ def streaming_inputs(processor, request, *, pad_final_chunk=False):
     request = normalize_request({**request, "streaming": True})
     prefix, marker = stream_prefix(processor, request)
     processor._prepare_frontend()
-    from funasr.utils.load_utils import load_audio
+    from .._vendor.funasr.utils.load_utils import load_audio
     waveform = torch.as_tensor(load_audio(request["audio"][0], duration=-1)).squeeze()
     if waveform.ndim != 1 or waveform.numel() == 0 or not torch.isfinite(waveform).all():
         raise ValueError("Expected nonempty finite mono streaming audio")
