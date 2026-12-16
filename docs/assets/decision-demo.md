@@ -13,8 +13,12 @@ audio input, and structured results:
 Questions, criteria, waveform envelopes, and example outputs are in
 [decision-demo.json](decision-demo.json).
 
-Click the README animation to open the interactive demo with audio playback.
-The GIF itself is silent. A [static preview](decision-demo.png) is also included.
+The [GIF](decision-demo.gif) and [static preview](decision-demo.png) are silent.
+[Play the recordings](https://qwenaudio.github.io/qwen-audio-jev/request-examples.html?lang=en#full-clip-demos) under **Choice**, **Noul**, and **Score**.
+The first sample in each tab matches the corresponding scene.
+For the final scene, [open Tiny’s speech activity example](https://qwenaudio.github.io/qwen-audio-jev/request-examples.html?lang=en#streaming)
+and move the timeline to 12.80 seconds. The animation follows the recording
+through 19.20 seconds.
 
 To regenerate both images, install the optional authoring dependency Pillow
 in a separate environment and run from the repository root:

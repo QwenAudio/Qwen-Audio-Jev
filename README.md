@@ -46,15 +46,15 @@ Look for `answers.instrument_family.choice` in the printed JSON. On this clip, T
 
 In one CREMA-D recording the actor was asked to sound happy, yet **0 of 8** audio-only listeners chose happy. Play that clip in the comparison above to hear what the listeners judged and see both predictions for the same question. [Inspect the original votes](examples/tasks/emotion/README.md#what-did-listeners-hear)
 
-<a href="https://qwenaudio.github.io/qwen-audio-jev/#demos">
+<a href="https://qwenaudio.github.io/qwen-audio-jev/request-examples.html?lang=en#full-clip-demos">
   <img src="docs/assets/decision-demo.gif" alt="Four-task walkthrough: select Choice, Noul, Score, or Streaming decisions; type a prompt and answer criteria; add audio; inspect candidate probabilities, a proposition probability, a rating, or continuous decisions." width="960" />
 </a>
 
 **Select a task → write a prompt → define the answers → add audio → decide.**
-The animation walks through Choice candidates, Noul true/false criteria, Score
-levels, and Tiny streaming decisions every 160 ms.
-Open the [interactive audio demo](https://qwenaudio.github.io/qwen-audio-jev/#demos)
-to hear the samples. [Animation guide](docs/assets/decision-demo.md).
+[Hear the singer from the GIF](https://qwenaudio.github.io/qwen-audio-jev/request-examples.html?lang=en#full-clip-demos) under **Choice**.
+Select **Noul** to check whether two clips have the same speaker, or **Score** for the speech quality rating.
+[Follow Tiny’s speech activity decisions](https://qwenaudio.github.io/qwen-audio-jev/request-examples.html?lang=en#streaming)
+every 160 ms from 12.80 to 19.20 seconds in the recording. [Animation guide](docs/assets/decision-demo.md).
 
 ## Highlights
 
@@ -112,8 +112,7 @@ Both models support single-GPU inference. Jev-Tiny can also run locally on a CPU
 | Streaming decisions | Speech activity probability and rolling SNR levels, updated every 160 ms | [Streaming task demos](examples/TASKS.md#qwen-audio-31-jev-tiny-streaming) |
 
 The [interactive demo page](https://qwenaudio.github.io/qwen-audio-jev/#demos)
-provides audio playback and example predictions for ten complete-audio cases
-and two streaming decision cases.
+pairs 34 complete-audio cases and two streaming cases with recorded predictions.
 
 Explore [31 tasks with five labelled examples each](examples/TASKS.md). The [workflow guide](docs/workflow-guide.md) connects [training data preparation](finetune/README.md) with [inference and evaluation](benchmark/README.md). For integration, see the [calling examples](examples/CALLING_EXAMPLES.md), [FunASR AutoModel](#funasr-automodel) and [FunASR vLLM](docs/vllm.md).
 
