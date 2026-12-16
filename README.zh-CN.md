@@ -46,12 +46,14 @@ qwen-audio-jev --gpus 0 --checkpoint checkpoints/jev-tiny --input examples/choic
 
 在 CREMA-D 的一条录音中，演员按要求表达“喜悦”，8 位只听声音的听众中有 0 位选了“喜悦”。上面的演示可试听这条录音，还可用同一个问题对比两版模型给出的概率。[查看这条录音的原始票数](examples/tasks/emotion/README.md#what-did-listeners-hear)
 
-<a href="https://qwenaudio.github.io/qwen-audio-jev/#demos">
+<a href="https://qwenaudio.github.io/qwen-audio-jev/request-examples.html?lang=zh#full-clip-demos">
   <img src="docs/assets/decision-demo.gif" alt="四类任务操作演示：选择任务类型，逐步填写提示词及答案规范，添加音频，查看 Choice、Noul、Score 和 Streaming decisions 的结构化输出。" width="960" />
 </a>
 
 **选择任务类型 → 填写提示词 → 定义答案 → 添加音频 → 输出决策。**
-动画依次展示 Choice 候选选项、Noul 真假命题、Score 有序等级，以及 Tiny 版本每 160 ms 更新的流式决策。打开[交互式音频 Demo](https://qwenaudio.github.io/qwen-audio-jev/#demos) 可试听样例。[动画说明](docs/assets/decision-demo.md)。
+[试听动画里的歌声](https://qwenaudio.github.io/qwen-audio-jev/request-examples.html?lang=zh#full-clip-demos)，查看**选择**任务的候选答案。
+切换到**判断**，比较两段录音是否出自同一人。切换到**评分**，查看语音质量分数。
+[试听 Tiny 的语音活动检测示例](https://qwenaudio.github.io/qwen-audio-jev/request-examples.html?lang=zh#streaming)，在录音的 12.80 到 19.20 秒之间查看动画里每 160 毫秒更新的判断。[动画说明](docs/assets/decision-demo.md)。
 
 ## 核心特性
 
@@ -95,7 +97,7 @@ Qwen-Audio-Jev 由音频编码器、音频到语言的适配器、语言骨干�
 | Score | 整体音质、噪声、音色失真、断续、响度、发音准确度、流畅度、韵律和可懂度 | [Score 任务示例](examples/TASKS.zh-CN.md#score) |
 | Streaming decisions | 每 160 ms 更新的语音活动概率和滚动信噪比等级 | [流式任务示例](examples/TASKS.zh-CN.md#流式任务) |
 
-[交互式 Demo](https://qwenaudio.github.io/qwen-audio-jev/#demos) 提供十个完整音频案例和两个流式决策案例，可试听音频并查看预测示例。
+[交互式 Demo](https://qwenaudio.github.io/qwen-audio-jev/#demos) 提供 34 个完整音频案例和 2 个流式案例，可试听录音并查看已保存的模型预测。
 
 还有 [31 个任务，每个任务 5 条标注示例](examples/TASKS.zh-CN.md)，包括[普通话和粤语试听](examples/TASKS.zh-CN.md#试听普通话和粤语)。从任务到训练可参照[任务流程](docs/workflow-guide.md)、[数据格式](finetune/README.md)和[基准评测](benchmark/README.md)。集成时可参考[调用示例](examples/CALLING_EXAMPLES.md)、[FunASR AutoModel](#funasr-automodel) 和 [FunASR vLLM](docs/vllm.md)。
 
