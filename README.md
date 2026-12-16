@@ -31,6 +31,7 @@ qwen-audio-jev --gpus 0 --checkpoint checkpoints/jev-tiny --input examples/choic
 Look for `answers.instrument_family.choice` in the printed JSON. On this clip, Tiny chose **bass** with a probability of **0.9983** in one CPU run. The `probabilities` field lists all ten candidates. The probability applies to this recording and candidate list.
 
 - **Change the question** in the [notebook](examples/first_audio_decision.ipynb) or [identify the language of another clip](examples/TASKS.md#identify-the-language-of-one-clip-on-cpu). In the same shell, set `export JEV_CHECKPOINT="$PWD/checkpoints/jev-tiny"` to reuse the weights in other examples.
+- [Transcribe speech with FunASR and identify its language with Tiny](docs/huggingface.md#transcribe-and-identify-the-language-in-one-process) in the same Python process.
 - **Already have the weights?** See [CPU setup and memory use](docs/environment.md#run-jev-tiny-on-cpu). For GPU inference see [Hugging Face](docs/huggingface.md) or [FunASR vLLM](docs/vllm.md). For speech activity every 160 ms, [listen to a streaming example](https://qwenaudio.github.io/qwen-audio-jev/speech-regions/).
 
 ## Train on your recordings

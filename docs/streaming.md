@@ -122,7 +122,7 @@ The [paced packet benchmark](../benchmark/streaming_vad/latency/README.md) measu
 
 ### Carry decoder state between windows
 
-With SDK v0.6.0, pass `use_cache=True` when creating a native Tiny session to encode each window once and retain its decoder state:
+With SDK v0.6.0 or later, pass `use_cache=True` when creating a native Tiny session to encode each window once and retain its decoder state:
 
 ```python
 session = JevStreamingSession(

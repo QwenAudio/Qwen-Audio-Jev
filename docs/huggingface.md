@@ -201,6 +201,49 @@ correspond to the three decision heads. For structured JSON with probabilities
 and score mappings, use `JevModel.predict()` as shown in the
 [Python example](../examples/README.md#python) or use the CLI.
 
+## Transcribe and identify the language in one process
+
+FunASR transcribes the speech. Jev-Tiny scores the same recording against three candidate languages. Both models run on CPU in one Python process with [SDK 0.6.1](dependencies.md#install-from-a-wheel) or a checkout containing [#138](https://github.com/QwenAudio/Qwen-Audio-Jev/pull/138). If SDK 0.6.0 has already loaded the audio frontend, upgrade and restart the Python process or notebook kernel.
+
+Start in the repository root with the native SDK and its `hf` dependencies installed. Install FunASR in that environment and point the variables at local model directories. The example uses [Paraformer](https://modelscope.cn/models/iic/speech_seaco_paraformer_large_asr_nat-zh-cn-16k-common-vocab8404-pytorch) and the [original Tiny checkpoint](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny/tree/63057b786f90c0faf5a98ffaa285e05c9bb76a5d).
+
+```bash
+python -m pip install funasr==1.4.29
+export ASR_CHECKPOINT=/path/to/paraformer
+export JEV_CHECKPOINT=/path/to/jev-tiny
+```
+
+```python
+import os
+
+import soundfile as sf
+import torch
+from funasr import AutoModel
+from qwen_audio_jev import JevForAudioDecision, JevProcessor
+
+clip = "examples/audios/tasks/601158e75e991eeff3dface8.wav"
+samples, rate = sf.read(clip, dtype="float32")
+assert rate == 16000 and samples.ndim == 1
+asr = AutoModel(model=os.environ["ASR_CHECKPOINT"], device="cpu", ncpu=2, disable_update=True)
+print(asr.generate(input=samples)[0]["text"])
+
+checkpoint = os.environ["JEV_CHECKPOINT"]
+processor = JevProcessor.from_pretrained(checkpoint)
+model = JevForAudioDecision.from_pretrained(checkpoint, dtype=torch.float32, local_files_only=True)
+labels = ["English", "French", "Mandarin Chinese"]
+inputs = processor({
+    "task": "choice",
+    "question": "Which language is spoken in audio_0?",
+    "criteria": dict.fromkeys(labels),
+    "audio": [clip],
+})
+with torch.inference_mode():
+    probabilities = model(**inputs).choice_logits[0, :len(labels)].softmax(-1)
+print(dict(zip(labels, probabilities.tolist())))
+```
+
+On the [bundled recording](../examples/audios/tasks/601158e75e991eeff3dface8.wav), Paraformer returned “这并不是告别这是一个篇章的结束也是新篇章的开始” with spaces between characters. Tiny gave Mandarin Chinese a probability of 0.821 among the three choices. A recording in a different language still gets one of these three labels. Replace `clip` with a 16 kHz mono WAV to try your own recording.
+
 ## Loading with `AutoModel`
 
 If the checkpoint includes its model and configuration code, you can use

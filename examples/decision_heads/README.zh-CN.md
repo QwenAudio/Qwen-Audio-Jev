@@ -6,7 +6,7 @@
 
 ## 先用一段公开录音核对结果
 
-在仓库根目录操作。建议使用 Python 3.12 独立环境，先安装匹配的 PyTorch 和 TorchAudio CPU 版本，再运行 `python -m pip install -e '.[hf]'` 或[安装已发布的 SDK 0.6.0](../../docs/dependencies.md#install-from-a-wheel)。使用安装包时也要保留仓库中的示例脚本。如果系统已安装 FFmpeg，在同一个终端执行 `ffmpeg -version` 确认它能启动。
+在仓库根目录操作。建议使用 Python 3.12 独立环境，先安装匹配的 PyTorch 和 TorchAudio CPU 版本，再运行 `python -m pip install -e '.[hf]'` 或[安装已发布的 SDK 0.6.1](../../docs/dependencies.md#install-from-a-wheel)。使用安装包时也要保留仓库中的示例脚本。如果系统已安装 FFmpeg，在同一个终端执行 `ffmpeg -version` 确认它能启动。
 
 首次下载需要联网。前两条命令会下载约 1.73 GiB 的 Tiny 原始权重、约 16 KiB 的评分头压缩包和一段公开的电话录音。已有完整缓存时跳过下载，把命令里的路径改成本地目录。不同版本的权重请分目录存放。
 
