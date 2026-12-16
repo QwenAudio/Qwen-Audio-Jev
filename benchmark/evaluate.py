@@ -4,9 +4,18 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import sys
+
+if __name__ == '__main__':
+    here = Path(__file__).resolve().parent
+    sys.path[:0] = [str(here.parent / 'src'), str(here)]
 
 from qwen_audio_jev.data import load_examples
-from metrics import evaluate
+
+if __package__:
+    from .metrics import evaluate
+else:
+    from metrics import evaluate
 
 
 def read_predictions(path):
