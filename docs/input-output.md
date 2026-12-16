@@ -103,10 +103,10 @@ and later. Save this request in `examples/` to replay the included recording.
 
 Use a distinct `name` and an explicit `description` (text or `null`) in
 every record. The SDK builds the model's named criteria object in array
-order. SDK 0.6.0 rejects repeated candidate names in this array, but its CLI
-silently keeps the last value if the JSON text specifies an object key twice.
-The [source fix](https://github.com/QwenAudio/Qwen-Audio-Jev/pull/105)
-rejects duplicate JSON keys as well.
+order. The SDK rejects repeated candidate names in this array. Starting with
+[SDK 0.6.1](dependencies.md#install-from-a-wheel), the CLI also rejects
+[duplicate JSON keys](https://github.com/QwenAudio/Qwen-Audio-Jev/pull/105).
+The 0.6.0 CLI kept the last value for each repeated key.
 When calling a service that expects the native `questions` object
 directly, preserve the order of its named criteria in the serialized JSON.
 
