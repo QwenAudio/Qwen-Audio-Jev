@@ -5,7 +5,11 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import sys
 import time
+
+if __name__ == '__main__':
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
 
 from qwen_audio_jev.data import load_examples
 
@@ -37,7 +41,6 @@ def main(argv=None):
         os.environ['CUDA_VISIBLE_DEVICES'] = ''
     import torch
     import transformers
-    import sys
     from qwen_audio_jev.hf.inference import inference_device, load_inference_model
     from qwen_audio_jev.hf.processing_jev import JevProcessor
     from qwen_audio_jev.hf.streaming_jev import streaming_inputs, probabilities_for

@@ -6,6 +6,10 @@ import json
 from pathlib import Path
 import random
 import shutil
+import sys
+
+if __name__ == '__main__':
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
 
 from qwen_audio_jev.data import load_examples
 from qwen_audio_jev.training import decision_states, supervised_loss

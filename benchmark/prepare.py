@@ -10,11 +10,16 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+if __name__ == '__main__':
+    # Use this checkout's label reader even when an older SDK is installed.
+    sys.path.insert(0, str(ROOT / 'src'))
 
 from qwen_audio_jev.data import load_examples, unique_json_object, write_jsonl
 
-ROOT = Path(__file__).resolve().parents[1]
 LANGUAGES = dict(cmn_hans_cn='Mandarin Chinese',yue_hant_hk='Cantonese',en_us='English',ja_jp='Japanese',
     ko_kr='Korean',fr_fr='French',de_de='German',es_419='Spanish',it_it='Italian',pt_br='Portuguese',
     ru_ru='Russian',ar_eg='Arabic',hi_in='Hindi',vi_vn='Vietnamese',th_th='Thai',id_id='Indonesian',
