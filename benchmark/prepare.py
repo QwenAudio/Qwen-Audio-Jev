@@ -135,13 +135,15 @@ def materialize(info, destination, *, audio_root=None, audio_map=None, digests=N
     if 'start_sample' in info:
         start = info['start_sample']/info['sample_rate']; duration=info['num_samples']/info['sample_rate']
     mapped = (audio_map or {}).get(uri)
-    source = Path(mapped).expanduser() if mapped else Path(uri).expanduser()
+    source = Path(mapped if mapped is not None else uri).expanduser()
     if not source.is_absolute() and '://' not in uri and audio_root:
-        source=audio_root/source
-    if not source.is_file() and audio_root:
-        # Exact URI path structure, not a potentially colliding basename search.
-        if '://' not in uri:
-            source = audio_root/uri.lstrip('/')
+        source = audio_root / source
+    if not source.is_file():
+        if mapped is not None:
+            raise ValueError(f'Mapped audio for {uri!r} is missing or not a file: {source}')
+        # Only unmapped attachments can use the original path under the audio root.
+        if audio_root and '://' not in uri:
+            source = audio_root / uri.lstrip('/')
     if not source.is_file():
         raise ValueError('Audio unavailable; provide local files with --audio-map or --audio-root')
 

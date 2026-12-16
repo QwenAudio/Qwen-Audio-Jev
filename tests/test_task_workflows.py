@@ -135,6 +135,31 @@ class PreparationTests(unittest.TestCase):
                 self.prepare('--native', source)
         self.assertFalse(self.output.exists())
 
+    def test_missing_mapped_audio_cannot_fall_back_to_an_existing_attachment(self):
+        source = self.root / 'labels.jsonl'
+        row = self.native_questions(['speech'], {'speech': {'noul': 1}})
+        source.write_text('\n' + json.dumps(row), encoding='utf-8')
+        mapping = self.root / 'map.json'
+        mapping.write_text(json.dumps({'a.wav': 'missing.wav'}), encoding='utf-8')
+        recording = next((ROOT / 'finetune/ms_swift/examples/down').glob('*.wav'))
+        (self.root / 'a.wav').write_bytes(recording.read_bytes())
+        with self.assertRaisesRegex(ValueError, r"labels\.jsonl:2: .*'a\.wav'.*missing\.wav"):
+            self.prepare('--native', source, '--audio-map', mapping)
+        self.assertFalse(self.output.exists())
+
+    def test_partial_audio_map_keeps_unlisted_attachments(self):
+        source = self.root / 'labels.jsonl'
+        row = self.native_questions(['speech'], {'speech': {'noul': 1}})
+        source.write_text(json.dumps(row), encoding='utf-8')
+        recording = next((ROOT / 'finetune/ms_swift/examples/down').glob('*.wav'))
+        (self.root / 'a.wav').write_bytes(recording.read_bytes())
+        mapping = self.root / 'map.json'
+        mapping.write_text(json.dumps({'other': 'unused.wav'}), encoding='utf-8')
+        self.prepare('--native', source, '--audio-map', mapping)
+        example, = load_examples(self.output, training=True)
+        with wave.open(str(recording)) as original, wave.open(example['request']['audio'][0]) as actual:
+            self.assertEqual(actual.readframes(actual.getnframes()), original.readframes(original.getnframes()))
+
     def test_native_audio_cache_follows_the_mapped_recording(self):
         path = self.root / 'labels.jsonl'
         mapping = self.root / 'map.json'
