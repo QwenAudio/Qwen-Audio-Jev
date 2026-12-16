@@ -11,6 +11,9 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 VALIDATORS = ("benchmark/run.py", "finetune/train.py")
 SCORER = "benchmark/evaluate.py"
+SWIFT = "finetune/ms_swift/prepare.py"
+KESPEECH = "benchmark/dialect/KeSpeech/prepare.py"
+LIVETALK = "benchmark/rank_livetalk.py"
 
 
 class CheckoutCommandTests(unittest.TestCase):
@@ -36,7 +39,7 @@ class CheckoutCommandTests(unittest.TestCase):
                             "--output", "train.jsonl", *args)
 
     def test_help_without_an_installed_sdk(self):
-        for script in ("benchmark/prepare.py", *VALIDATORS, SCORER):
+        for script in ("benchmark/prepare.py", *VALIDATORS, SCORER, SWIFT, KESPEECH, LIVETALK):
             with self.subTest(script=script):
                 result = self.command(script, "--help", isolated=True)
                 self.assertEqual(result.returncode, 0, result.stderr)
@@ -47,8 +50,10 @@ class CheckoutCommandTests(unittest.TestCase):
             "import sys\n"
             "sys.path[:0] = sys.argv[1:]\n"
             "before = sys.path.copy()\n"
-            "from benchmark import prepare, run, evaluate\n"
+            "from benchmark import prepare, run, evaluate, rank_livetalk\n"
+            "from benchmark.dialect.KeSpeech import prepare as kespeech\n"
             "from finetune import train\n"
+            "from finetune.ms_swift import prepare as swift\n"
             "assert sys.path == before\n"
         )
         subprocess.run([sys.executable, "-IS", "-c", code, str(ROOT), str(ROOT / "src")],
@@ -80,15 +85,58 @@ class CheckoutCommandTests(unittest.TestCase):
 
     def test_older_sdk_cannot_mask_conflicting_labels(self):
         (self.cwd / "labels.jsonl").write_text('\n{"target":0,"target":1}\n')
-        for script in (*VALIDATORS, SCORER):
-            flags = ("--validate-only",)
-            if script == SCORER:
-                flags = ("--predictions", "pred.jsonl", "--output", "metrics.json")
+        commands = {
+            **dict.fromkeys(VALIDATORS, ("--validate-only",)),
+            SCORER: ("--predictions", "pred.jsonl", "--output", "metrics.json"),
+            SWIFT: ("--split", "train", "--output", "swift.jsonl"),
+            LIVETALK: ("--predictions", "pred.jsonl", "--csv", "rank.csv"),
+        }
+        for script, flags in commands.items():
             with self.subTest(script=script):
                 result = self.command(script, "--data", "labels.jsonl", *flags)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("labels.jsonl:2: Duplicate JSON key 'target'", result.stderr)
-        self.assertFalse((self.cwd / "metrics.json").exists())
+        for filename in ("metrics.json", "swift.jsonl", "rank.csv"):
+            self.assertFalse((self.cwd / filename).exists())
+
+    def test_swift_uses_checkout_and_keeps_label_position(self):
+        (self.cwd / "a.wav").write_bytes(b"placeholder")
+        row = {"id": "a", "split": "train", "target": "down", "request": {
+            "audio": ["a.wav"], "task": "choice", "question": "Which word?",
+            "criteria": {"up": None, "down": None, "go": None}}}
+        source = self.cwd / "labels.jsonl"
+        source.write_text(json.dumps(row), encoding="utf-8")
+        flags = ("--data", source.name, "--split", "train", "--output", "swift.jsonl")
+        result = self.command(SWIFT, *flags)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        converted = json.loads((self.cwd / "swift.jsonl").read_text(encoding="utf-8"))
+        self.assertEqual(converted["target_probs"], [0, 1, 0])
+        request = json.loads(converted["chat_template_kwargs"]["jev_request"])
+        self.assertEqual(list(request["criteria"]), ["up", "down", "go"])
+
+    def test_kespeech_rejects_conflicting_references_before_conversion(self):
+        (self.cwd / "input.jsonl").write_text('\n{"reference":"Mandarin","reference":"Beijing"}\n')
+        result = self.command(KESPEECH, "--input", "input.jsonl", "--output", "dialect.jsonl")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("input.jsonl:2: Duplicate JSON key 'reference'", result.stderr)
+        self.assertFalse((self.cwd / "dialect.jsonl").exists())
+
+    def test_livetalk_module_checks_predictions_with_older_sdk(self):
+        (self.cwd / "a.wav").write_bytes(b"placeholder")
+        row = {"id": "a", "split": "test", "target": 0, "request": {
+            "audio": ["a.wav"], "task": "score", "question": "Rate the audio.",
+            "criteria": ["bad", "poor", "fair", "good", "excellent"], "score_values": [1, 2, 3, 4, 5]}}
+        (self.cwd / "test.jsonl").write_text(json.dumps(row))
+        (self.cwd / "pred.jsonl").write_text('{"id":"a","response":{},"response":{}}\n')
+        result = subprocess.run(
+            [sys.executable, "-S", "-m", "benchmark.rank_livetalk", "--data", "test.jsonl",
+             "--predictions", "pred.jsonl", "--csv", "rank.csv"],
+            cwd=self.cwd, env=dict(os.environ, PYTHONPATH=os.pathsep.join((str(ROOT), str(self.cwd)))),
+            capture_output=True, text=True,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("pred.jsonl:1: Duplicate JSON key 'response'", result.stderr)
+        self.assertFalse((self.cwd / "rank.csv").exists())
 
 
 if __name__ == "__main__":

@@ -4,9 +4,13 @@ import argparse
 import json
 import os
 from pathlib import Path
+import sys
 import tempfile
 
-from qwen_audio_jev.data import load_examples, write_jsonl
+if __name__ == '__main__':
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'src'))
+
+from qwen_audio_jev.data import load_examples, unique_json_object, write_jsonl
 
 LABELS = {'Mandarin':'Standard Mandarin','Northeastern':'Northeastern Mandarin','Beijing':'Beijing Mandarin',
           'Ji-Lu':'Ji-Lu Mandarin','Jiao-Liao':'Jiao-Liao Mandarin','Zhongyuan':'Zhongyuan Mandarin',
@@ -21,9 +25,12 @@ def main():
     args=p.parse_args()
     if args.limit<0 or args.output.exists():raise ValueError('Use nonnegative limit and a new output filename')
     rows=[]
-    for line in args.input.read_text().splitlines():
+    for number, line in enumerate(args.input.read_text(encoding='utf-8').split('\n'), 1):
         if not line.strip():continue
-        source=json.loads(line)
+        try:
+            source = json.loads(line, object_pairs_hook=unique_json_object)
+        except ValueError as error:
+            raise ValueError(f'{args.input}:{number}: {error}') from error
         if source['reference'] not in LABELS:raise ValueError('Unexpected KeSpeech reference taxonomy')
         audio=Path(source['audio']).expanduser()
         if not audio.is_absolute():audio=args.input.resolve().parent/audio

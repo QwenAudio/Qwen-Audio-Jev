@@ -6,9 +6,20 @@ import json
 import math
 from pathlib import Path
 from statistics import mean
+import sys
 
-from benchmark.metrics import correlation, evaluate, ranks
+if __name__ == "__main__":
+    here = Path(__file__).resolve().parent
+    sys.path[:0] = [str(here.parent / "src"), str(here)]
+
 from qwen_audio_jev.data import load_examples
+
+if __package__:
+    from .evaluate import read_predictions
+    from .metrics import correlation, evaluate, ranks
+else:
+    from evaluate import read_predictions
+    from metrics import correlation, evaluate, ranks
 
 
 def bottom_tenth(records, column):
@@ -68,8 +79,7 @@ def main():
     parser.add_argument("--csv", type=Path, required=True, help="New file, sorted by predicted MOS")
     args = parser.parse_args()
     rows = load_examples(args.data)
-    with args.predictions.open(encoding="utf-8") as f:
-        predictions = [json.loads(line) for line in f if line.strip()]
+    predictions = list(read_predictions(args.predictions))
     records, result = rank_livetalk(rows, predictions)
     with args.csv.open("x", encoding="utf-8", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=["id", "human_mos", "tiny_mos", "human_rank", "tiny_rank",

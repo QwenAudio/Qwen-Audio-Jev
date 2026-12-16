@@ -3,6 +3,11 @@ import argparse
 import json
 import math
 from pathlib import Path
+import sys
+
+if __name__ == '__main__':
+    # Older SDKs silently keep the last occurrence of a duplicate label.
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'src'))
 
 from qwen_audio_jev.data import load_examples, write_jsonl
 
