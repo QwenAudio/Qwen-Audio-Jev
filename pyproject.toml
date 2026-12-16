@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "qwen-audio-jev"
-version = "0.6.0"
+version = "0.6.1"
 description = "Qwen-Audio-Jev audio decisions: Choice, Noul and Score"
 readme = "README.md"
 license = "MIT"
@@ -23,7 +23,7 @@ qwen-audio-jev = "qwen_audio_jev.cli:main"
 
 [tool.setuptools]
 packages = [
-    "qwen_audio_jev", "qwen_audio_jev.hf",
+    "qwen_audio_jev", "qwen_audio_jev.hf", "qwen_audio_jev._vendor",
     "qwen_audio_jev._vendor.funasr", "qwen_audio_jev._vendor.funasr.frontends",
     "qwen_audio_jev._vendor.funasr.models", "qwen_audio_jev._vendor.funasr.models.sense_voice",
     "qwen_audio_jev._vendor.funasr.models.sense_voice.whisper_lib", "qwen_audio_jev._vendor.funasr.utils",

@@ -74,7 +74,7 @@ class PackedPromptTests(unittest.TestCase):
             for rate in (8, 16):
                 processor = JevProcessor(tokenizer, filters, audio_downsample=rate)
                 processor._prepare_frontend()
-                with mock.patch("funasr.utils.load_utils.load_audio", side_effect=decode_pcm):
+                with mock.patch("qwen_audio_jev._vendor.funasr.utils.load_utils.load_audio", side_effect=decode_pcm):
                     for task, criteria in (("choice", {"B": "bird", "A": "dog"}),
                                            ("noul", {"true": "Same", "false": "Different"}),
                                            ("score", ["low", "high"])):

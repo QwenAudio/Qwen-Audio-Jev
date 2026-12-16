@@ -3,7 +3,6 @@ from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
 import re
-import sys
 
 import torch
 from transformers import AutoTokenizer
@@ -43,18 +42,7 @@ class JevProcessor:
     def _prepare_frontend(self):
         if self.frontend is not None:
             return
-        package = Path(__file__).resolve().parents[1]
-        directory = package / "_vendor"
-        if not (directory / "funasr").is_dir():
-            # Direct source and editable installs use the original upstream layout.
-            directory = package.parents[1] / "third_party" / "runtime" / "FunASR"
-        if not (directory / "funasr").is_dir():
-            raise RuntimeError("The SDK installation is missing its bundled FunASR frontend")
-        installed = sys.modules.get("funasr")
-        if installed is not None and not Path(installed.__file__).resolve().is_relative_to(directory):
-            raise RuntimeError("A different FunASR implementation was already imported")
-        sys.path.insert(0, str(directory))
-        from funasr.frontends.whisper_frontend import WhisperFrontend
+        from .._vendor.funasr.frontends.whisper_frontend import WhisperFrontend
         self.frontend = WhisperFrontend(filters_path=str(self.mel_filters_path))
 
     def _audio_token_count(self, frames):
@@ -73,7 +61,7 @@ class JevProcessor:
             raise ValueError("Use JevStreamingSession or streaming_inputs for a streaming request")
         system, user, _ = bundle_for(normalized)["example"]["messages"]
         self._prepare_frontend()
-        from funasr.utils.load_utils import load_audio
+        from .._vendor.funasr.utils.load_utils import load_audio
 
         parts = AUDIO_MARKER.split(user["content"])
         references = user["audios"]

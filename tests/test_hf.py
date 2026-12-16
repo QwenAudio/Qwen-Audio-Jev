@@ -154,6 +154,29 @@ class NativeHFTests(unittest.TestCase):
                         "qwen_audio_jev.hf.processing_jev.AutoTokenizer.from_pretrained", return_value=aligned_tokenizer()):
                     self.assertEqual(JevProcessor.from_pretrained(root).audio_downsample, rate)
 
+    def test_bundled_frontend_does_not_shadow_funasr(self):
+        import pickle
+        import sys
+        from types import ModuleType
+        from qwen_audio_jev import JevProcessor
+        from streaming_fixtures import aligned_tokenizer
+
+        public = ModuleType("funasr")
+        public.__file__ = __file__
+        for installed in (None, public):
+            with self.subTest(preloaded=installed is not None), patch.dict(sys.modules), patch.object(sys, "path", sys.path.copy()):
+                if installed is None:
+                    sys.modules.pop("funasr", None)
+                else:
+                    sys.modules["funasr"] = installed
+                path = sys.path.copy()
+                processor = JevProcessor(aligned_tokenizer(), __file__)
+                processor._prepare_frontend()
+                self.assertEqual(sys.path, path)
+                self.assertIs(sys.modules.get("funasr"), installed)
+                frontend = processor.frontend
+                self.assertIs(type(pickle.loads(pickle.dumps(frontend))), type(frontend))
+
     def test_processor_accepts_explicit_offline_tokenizer_loading(self):
         from qwen_audio_jev.hf.processing_jev import JevProcessor
         from streaming_fixtures import aligned_tokenizer

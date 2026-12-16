@@ -5,7 +5,7 @@ import torch
 import torch.nn as nn
 from torch.nn.utils.rnn import pad_sequence
 
-from funasr.models.sense_voice.whisper_lib.audio import HOP_LENGTH, N_FFT, mel_filters
+from ..models.sense_voice.whisper_lib.audio import HOP_LENGTH, N_FFT, mel_filters
 
 
 class WhisperFrontend(nn.Module):
