@@ -114,6 +114,19 @@ def streaming_native_row(row, task_id):
     return result, [row['audio']]
 
 
+def _ffmpeg_executable():
+    """Follow the native decoder's lookup order without importing the model runtime."""
+    executable = shutil.which('ffmpeg')
+    if executable:
+        return executable
+    try:
+        from imageio_ffmpeg import get_ffmpeg_exe
+        return get_ffmpeg_exe()
+    except (ImportError, RuntimeError) as error:
+        raise ValueError('Native audio conversion requires FFmpeg. Install imageio-ffmpeg '
+                         'or put ffmpeg on PATH.') from error
+
+
 def materialize(info, destination, *, audio_root=None, audio_map=None, digests=None):
     uri = info.get('path',info.get('data'))
     start = float(info.get('start',info.get('start_time',0)))
@@ -150,11 +163,14 @@ def materialize(info, destination, *, audio_root=None, audio_map=None, digests=N
     destination.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='jev-audio-') as temporary:
         output = Path(temporary)/'output.wav'
-        command=['ffmpeg','-nostdin','-v','error','-i',str(source)]
+        command=[_ffmpeg_executable(),'-nostdin','-v','error','-i',str(source)]
         if start:command+=['-ss',str(start)]
         if duration>0:command+=['-t',str(duration)]
         command+=['-ac','1','-ar','16000','-c:a','pcm_s16le',str(output)]
-        subprocess.run(command,check=True)
+        try:
+            subprocess.run(command,check=True)
+        except OSError as error:
+            raise ValueError('Cannot run FFmpeg. Check the executable and its permissions.') from error
         with target.open('xb') as out,output.open('rb') as data:shutil.copyfileobj(data,out)
     return target.resolve()
 
