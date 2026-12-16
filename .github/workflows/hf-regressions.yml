@@ -23,6 +23,7 @@ on:
       - 'tests/test_speech_commands_archive.py'
       - 'tests/test_speech_commands_training.py'
       - 'finetune/train.py'
+      - 'finetune/ms_swift/prepare.py'
       - 'finetune/prepare_speech_commands.py'
       - 'finetune/prepare_crema_d.py'
       - 'finetune/crema_d.md'
