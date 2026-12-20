@@ -346,8 +346,10 @@ the [Python API](examples/README.md#python), and
 
 For applications built with FunASR, use `funasr.AutoModel` to load a local Jev
 checkpoint and return structured decisions. Follow the
-[FunASR installation guide](https://github.com/modelscope/FunASR/blob/694a931c2080a94f5f65b795f979899f64d8ded1/examples/qwen_audio_jev/README.md#prepare-the-environment-and-checkpoint) and the
+[FunASR installation guide](https://github.com/modelscope/FunASR/blob/8d56c0f5191f7d71ecc5166d819dd6552bac0be1/examples/qwen_audio_jev/README.md#prepare-the-environment-and-checkpoint) and the
 [speech-quality calling example](examples/CALLING_EXAMPLES.md#funasr-automodel).
+On Tiny CPU, [run all three questions in one batch](https://www.funasr.com/en/docs/qwen-audio-jev.html#run-choice-noul-and-score-with-one-model-load)
+with `batch_size=3` to load the weights once.
 
 [Environment](docs/environment.md) · [HF Models and Loading](docs/huggingface.md) ·
 [Third-Party Notices](THIRD_PARTY_NOTICES.md)
