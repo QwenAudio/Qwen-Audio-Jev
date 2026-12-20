@@ -4,7 +4,7 @@ English | [简体中文](README.zh-CN.md) | [日本語ガイド](docs/quickstart
 
 Jev answers a question about one or two recordings in a single forward pass. Pick an example, play the audio, then select **Decide with Tiny**. No installation or upload is needed.
 
-- [Which instrument is playing?](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=tiny-instrument) Get probabilities for ten instrument families (Choice).
+- [Which instrument is playing?](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=tiny-instrument) Get probabilities for ten instrument families (Choice). [Play the four-second clip](https://www.funasr.com/en/docs/qwen-audio-jev.html).
 - [Do both clips feature the same speaker?](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=tiny-speakers) See the probability that the speakers match (Noul).
 - [How clear is the speech?](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=tiny-score) See how Tiny rates the recording on a five-point scale (Score).
 
@@ -31,6 +31,28 @@ qwen-audio-jev --gpus 0 --checkpoint checkpoints/jev-tiny --input examples/choic
 ```
 
 Look for `answers.instrument_family.choice` in the printed JSON. On this clip, Tiny chose **bass** with a probability of **0.9983** in one CPU run. The `probabilities` field lists all ten candidates. The probability applies to this recording and candidate list.
+
+<details>
+<summary>What if the correct instrument is missing?</summary>
+
+[Listen to the four-second clip](https://www.funasr.com/en/docs/qwen-audio-jev.html). In the [Tiny demo](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=tiny-instrument), run **Decide with Tiny**, delete only the `bass` line in **Options**, then run again. Tiny must pick from the remaining labels.
+
+To reproduce both lists locally, run this [four-request batch](examples/choice_candidates.jsonl) after the CPU setup above. Use a new output filename each time.
+
+```bash
+qwen-audio-jev --gpus 0 --checkpoint checkpoints/jev-tiny --batch examples/choice_candidates.jsonl --output choices.jsonl
+```
+
+Here are the top choices from one CPU run on the same [NSynth bass note](examples/AUDIO_ATTRIBUTION.md#original-four-interface-clips).
+
+| Question ID | All ten options | Without `bass` |
+| --- | --- | --- |
+| `instrument_family` (lines 1–2) | bass 99.83% | guitar 58.22% |
+| `q1` (lines 3–4, as in the demo) | bass 99.84% | string 52.63% |
+
+Compare across a row to isolate the effect of removing a label. Compare down a column to see why the [question ID](docs/input-output.md) matters. It appears in the prompt. Keep it fixed when comparing candidate lists, and use the output line number to track each request.
+
+</details>
 
 - **Change the question** in the [notebook](examples/first_audio_decision.ipynb) or [identify the language of another clip](examples/TASKS.md#identify-the-language-of-one-clip-on-cpu). In the same shell, set `export JEV_CHECKPOINT="$PWD/checkpoints/jev-tiny"` to reuse the weights in other examples.
 - [Transcribe speech with FunASR and identify its language with Tiny](docs/huggingface.md#transcribe-and-identify-the-language-in-one-process) in the same Python process.

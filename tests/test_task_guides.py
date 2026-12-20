@@ -42,6 +42,32 @@ class TaskIndexTest(unittest.TestCase):
         self.assertIn("bass", request["criteria"])
         self.assertEqual(request["audio"], [str(EXAMPLES / "audios/choice.wav")])
 
+    def test_instrument_comparison_changes_only_candidates_and_prompt_id(self):
+        from qwen_audio_jev.cli import load_batch
+
+        root = EXAMPLES.parent
+        sample = "examples/choice_candidates.jsonl"
+        for filename in ("README.md", "README.zh-CN.md"):
+            guide = (root / filename).read_text(encoding="utf-8")
+            self.assertIn(f"]({sample})", guide)
+            self.assertIn(f"--batch {sample} --output choices.jsonl", guide)
+
+        original = json.loads((EXAMPLES / "choice.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(original["criteria"]), 10)
+        reduced = dict(original["criteria"])
+        del reduced["bass"]
+        expected = [
+            dict(original, question_id=qid, criteria=choices)
+            for qid in ("instrument_family", "q1")
+            for choices in (original["criteria"], reduced)
+        ]
+        lines = (root / sample).read_text(encoding="utf-8").splitlines()
+        self.assertEqual([json.loads(line) for line in lines], expected)
+        for (number, request), reference in zip(load_batch(root / sample), expected):
+            with self.subTest(line=number):
+                self.assertEqual(list(request["criteria"]), list(reference["criteria"]))
+                self.assertEqual(request["audio"], [str(EXAMPLES / "audios/choice.wav")])
+
     def test_indexes_link_each_runnable_task_and_benchmark(self):
         catalog = json.loads((EXAMPLES / "tasks/catalog.json").read_text(encoding="utf-8"))
         for filename in ("TASKS.md", "TASKS.zh-CN.md"):
