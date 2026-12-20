@@ -12,6 +12,8 @@
 
 ## 在 CPU 上试用 Tiny
 
+在 Linux x86-64 或搭载 Apple 芯片的 Mac 上，[无需克隆仓库即可运行 CLI](https://www.funasr.com/deploy/qwen-audio-jev.html)。下载权重前先检查请求和音频路径，运行后可与指南中链接的 FunASR Python 示例对比结果。
+
 用同一段四秒的[乐器录音（WAV）](examples/audios/choice.wav)和[示例请求（JSON）](examples/choice.json)在本地运行。以下命令适用于 Linux x86-64，需要 Bash、Git 和 Python 3.10–3.12。除 Python 依赖外，还会下载约 1.73 GiB 模型权重。
 
 ```bash
