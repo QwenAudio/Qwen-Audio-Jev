@@ -6,6 +6,9 @@ on:
     paths: &example_paths
       - 'README*.md'
       - 'examples/README.md'
+      - 'examples/choice.json'
+      - 'examples/choice_candidates.jsonl'
+      - 'examples/audios/choice.wav'
       - 'examples/TASKS*.md'
       - 'tests/test_task_guides.py'
       - 'docs/environment.md'

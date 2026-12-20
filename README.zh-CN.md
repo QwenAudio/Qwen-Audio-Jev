@@ -4,7 +4,7 @@
 
 给 Jev 一段或两段录音和一个问题，一次前向计算就能得到判断结果。任选一个问题，播放示例录音，再点 **Decide with Tiny**。无需安装或上传文件。
 
-- [这是什么乐器？](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=tiny-instrument) 查看十类乐器各自的概率（Choice）。
+- [这是什么乐器？](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=tiny-instrument) 查看十类乐器各自的概率（Choice）。[先听四秒原音](https://www.funasr.com/docs/qwen-audio-jev.html)。
 - [两段录音是同一个人在说话吗？](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=tiny-speakers) 查看两段声音来自同一人的概率（Noul）。
 - [这段语音有多清晰？](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=tiny-score) 查看五个等级的概率和音质评分（Score）。
 
@@ -31,6 +31,28 @@ qwen-audio-jev --gpus 0 --checkpoint checkpoints/jev-tiny --input examples/choic
 ```
 
 查看终端输出的 JSON。一次 CPU 实测中，`answers.instrument_family.choice` 的结果为 **bass**，对应概率约为 **0.9983**。`probabilities` 列出全部十个选项的概率。这一数值只适用于本次录音和候选列表。
+
+<details>
+<summary>如果选项里没有正确答案，Tiny 会选什么？</summary>
+
+[先听这段四秒录音](https://www.funasr.com/docs/qwen-audio-jev.html)。在 [Tiny 演示](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=tiny-instrument)中点击 **Decide with Tiny**，在 **Options** 中只删掉 `bass` 这一行，再运行一次。模型仍会从剩下的选项里选出一个答案。
+
+完成上面的 CPU 安装后，运行[四条对照请求](examples/choice_candidates.jsonl)。每次运行请用新的输出文件名。
+
+```bash
+qwen-audio-jev --gpus 0 --checkpoint checkpoints/jev-tiny --batch examples/choice_candidates.jsonl --output choices.jsonl
+```
+
+以下是同一个 [NSynth 贝斯音符](examples/AUDIO_ATTRIBUTION.md#original-four-interface-clips)在一次 CPU 实测中得分最高的选项及其概率。
+
+| 问题 ID | 保留全部十项 | 去掉 `bass` |
+| --- | --- | --- |
+| `instrument_family`（第 1、2 行） | bass 99.83% | guitar 58.22% |
+| `q1`（第 3、4 行，与在线演示一致） | bass 99.84% | string 52.63% |
+
+横向看同一行，可以比较少一个选项的影响。纵向看同一列，可以看到只改[问题 ID](docs/input-output.md) 也可能改变结果，因为它会写入提示词。对比候选列表时请固定问题 ID，用输出中的行号区分各条请求。
+
+</details>
 
 - **换个问题**。打开 [notebook](examples/first_audio_decision.ipynb) 修改候选项，或[识别另一段录音的语种](examples/TASKS.zh-CN.md#在本地用-cpu-运行)。在当前终端执行 `export JEV_CHECKPOINT="$PWD/checkpoints/jev-tiny"`，其他示例就能复用这份权重。
 - [在同一 Python 进程中用 FunASR 转写，再用 Tiny 判断语种](docs/huggingface.md#transcribe-and-identify-the-language-in-one-process)。示例使用仓库自带的普通话录音，两款模型均可在 CPU 上运行。
