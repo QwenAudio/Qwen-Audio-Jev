@@ -31,18 +31,20 @@ class FunASRExampleTest(unittest.TestCase):
             decision = response_for(bundle_for(request), [0.0, 0.25, 0.5, 0.25, 0.0])
             return [{"key": key, "decision": decision}]
 
-        sdk = Mock()
-        sdk.AutoModel.return_value.generate.side_effect = generate
-        out = io.StringIO()
-        with patch.dict(sys.modules, funasr=sdk), patch.dict(
-            os.environ, JEV_SOURCE=str(ROOT), JEV_CHECKPOINT="/local/tiny"
-        ), redirect_stdout(out):
-            exec(compile(program, name, "exec"), {})
-        sdk.AutoModel.assert_called_once_with(
-            model="Qwen-Audio-Jev", jev_checkpoint="/local/tiny",
-            device="cuda:0", disable_update=True, disable_pbar=True,
-        )
-        row = json.loads(out.getvalue())
-        self.assertEqual(row["key"], "quality-demo")
-        answer = row["decision"]["answers"]["speech_quality"]
-        self.assertEqual((answer["score"], answer["mapped_score"]), (2.0, 3.0))
+        for device in ("cpu", "cuda:0"):
+            with self.subTest(device=device):
+                sdk = Mock()
+                sdk.AutoModel.return_value.generate.side_effect = generate
+                out = io.StringIO()
+                with patch.dict(sys.modules, funasr=sdk), patch.dict(
+                    os.environ, JEV_SOURCE=str(ROOT), JEV_CHECKPOINT="/local/tiny", JEV_DEVICE=device
+                ), redirect_stdout(out):
+                    exec(compile(program, name, "exec"), {})
+                sdk.AutoModel.assert_called_once_with(
+                    model="Qwen-Audio-Jev", jev_checkpoint="/local/tiny",
+                    device=device, disable_update=True, disable_pbar=True,
+                )
+                row = json.loads(out.getvalue())
+                self.assertEqual(row["key"], "quality-demo")
+                answer = row["decision"]["answers"]["speech_quality"]
+                self.assertEqual((answer["score"], answer["mapped_score"]), (2.0, 3.0))

@@ -217,7 +217,7 @@ qwen-audio-jev --backend vllm --input examples/choice.json --output "$JEV_RUN_DI
 
 ### FunASR AutoModel
 
-在已有 FunASR 应用中，可通过 `funasr.AutoModel` 加载本地 Jev 检查点并返回结构化决策。环境准备见 [FunASR 安装指南](https://github.com/modelscope/FunASR/blob/694a931c2080a94f5f65b795f979899f64d8ded1/examples/qwen_audio_jev/README_zh.md)，完整代码见[音质评分调用示例](examples/CALLING_EXAMPLES.md#funasr-automodel)。
+在已有 FunASR 应用中，可通过 `funasr.AutoModel` 加载本地 Jev 检查点并返回结构化决策。环境准备见 [FunASR 安装指南](https://github.com/modelscope/FunASR/blob/8d56c0f5191f7d71ecc5166d819dd6552bac0be1/examples/qwen_audio_jev/README_zh.md)，完整代码见[音质评分调用示例](examples/CALLING_EXAMPLES.md#funasr-automodel)。用 CPU 运行 Tiny 时，可以设置 `batch_size=3`，[一次加载权重完成乐器分类、说话人比对和音质评分](https://www.funasr.com/docs/qwen-audio-jev.html#加载一次模型依次运行-choicenoul-和-score)。
 
 [运行环境](docs/environment.md) · [HF 模型与加载](docs/huggingface.md) · [第三方声明](THIRD_PARTY_NOTICES.md)
 

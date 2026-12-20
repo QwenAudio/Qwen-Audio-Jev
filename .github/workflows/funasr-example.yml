@@ -6,6 +6,7 @@ on:
     paths: &example_paths
       - 'README*.md'
       - 'examples/README.md'
+      - 'examples/CALLING_EXAMPLES.md'
       - 'examples/choice.json'
       - 'examples/choice_candidates.jsonl'
       - 'examples/audios/choice.wav'

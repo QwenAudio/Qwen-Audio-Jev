@@ -126,9 +126,13 @@ reference utterance verbatim; see the [task tutorials](TASKS.md) for those input
 ### FunASR AutoModel
 
 Use `funasr.AutoModel` to rate speech quality in a FunASR application. Complete
-[FunASR installation and checkpoint setup](https://github.com/modelscope/FunASR/blob/694a931c2080a94f5f65b795f979899f64d8ded1/examples/qwen_audio_jev/README.md#prepare-the-environment-and-checkpoint) first.
+[FunASR installation and checkpoint setup](https://github.com/modelscope/FunASR/blob/8d56c0f5191f7d71ecc5166d819dd6552bac0be1/examples/qwen_audio_jev/README.md#prepare-the-environment-and-checkpoint) first.
 Set `JEV_SOURCE` to this repository's local directory and `JEV_CHECKPOINT` to a
-complete local Jev-Tiny checkpoint. The example loads the bundled
+complete local Jev-Tiny checkpoint. In the same shell, keep `JEV_DEVICE` from
+the installation guide. Set `export JEV_DEVICE=cpu` for Tiny on CPU or
+`export JEV_DEVICE=cuda:0` for one visible CUDA GPU.
+
+The example loads the bundled
 [Score request](score.json).
 
 ```python
@@ -142,7 +146,7 @@ examples = Path(os.environ["JEV_SOURCE"]).expanduser().resolve(strict=True) / "e
 request = json.loads((examples / "score.json").read_text(encoding="utf-8"))
 model = AutoModel(
     model="Qwen-Audio-Jev", jev_checkpoint=os.environ["JEV_CHECKPOINT"],
-    device="cuda:0", disable_update=True, disable_pbar=True,
+    device=os.environ["JEV_DEVICE"], disable_update=True, disable_pbar=True,
 )
 row, = model.generate(input=request, key="quality-demo", jev_base_dir=str(examples))
 print(json.dumps(row, ensure_ascii=False, allow_nan=False))
@@ -154,6 +158,17 @@ level index (0–4).
 
 To rate your own recording, set `request["audio"] = ["/path/to/recording.wav"]`
 before calling `generate()`.
+
+When comparing with the [online demo](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=tiny-score),
+keep the question ID fixed. It is part of the prompt. On the same recording,
+changing only `question_id` from `speech_quality` to the demo's `q1` changed
+one Tiny CPU result from 4.13 to 4.12. If you use `q1`, also read
+`row["decision"]["answers"]["q1"]["mapped_score"]`.
+
+To run [all three examples](batch.jsonl) on Tiny CPU, follow the
+[FunASR batch example](https://www.funasr.com/en/docs/qwen-audio-jev.html#run-choice-noul-and-score-with-one-model-load).
+With the linked revisions, `batch_size=3` runs Choice, Noul and Score in
+order with one model load. The default batch size is one.
 
 ## Streaming
 
