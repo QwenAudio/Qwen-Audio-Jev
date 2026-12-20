@@ -12,6 +12,8 @@ Jev answers a question about one or two recordings in a single forward pass. Pic
 
 ## Try Tiny on CPU
 
+On Linux x86-64 or Apple silicon, [run the CLI without cloning the repository](https://www.funasr.com/en/deploy/qwen-audio-jev.html). Validate the request and audio path before downloading the weights. Then compare the CLI result with the linked FunASR Python example.
+
 Run the same four-second instrument example locally with the [WAV file](examples/audios/choice.wav) and [request JSON](examples/choice.json). Use Linux x86-64 with Bash, Git and Python 3.10–3.12. The command downloads about 1.73 GiB of model weights in addition to the Python packages.
 
 ```bash
