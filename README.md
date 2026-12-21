@@ -56,6 +56,7 @@ Compare across a row to isolate the effect of removing a label. Compare down a c
 
 - **Change the question** in the [notebook](examples/first_audio_decision.ipynb) or [identify the language of another clip](examples/TASKS.md#identify-the-language-of-one-clip-on-cpu). In the same shell, set `export JEV_CHECKPOINT="$PWD/checkpoints/jev-tiny"` to reuse the weights in other examples.
 - [Transcribe speech with FunASR and identify its language with Tiny](docs/huggingface.md#transcribe-and-identify-the-language-in-one-process) in the same Python process.
+- [Export SenseVoice subtitles](docs/transcript-review.md#from-sensevoice-to-subtitles) with just Python, then use Tiny to find the least clear parts of the recording.
 - **Already have the weights?** See [CPU setup and memory use](docs/environment.md#run-jev-tiny-on-cpu). For GPU inference see [Hugging Face](docs/huggingface.md) or [FunASR vLLM](docs/vllm.md). For speech activity every 160 ms, [listen to a streaming example](https://qwenaudio.github.io/qwen-audio-jev/speech-regions/).
 
 ## Train on your recordings

@@ -5,6 +5,7 @@
 [Start with just a recording](#review-a-recording-without-subtitles) or use an
 existing transcript. Jev-Tiny estimates speech quality for each time interval. It never sees the words, speaker IDs or confidence from the recognizer.
 A clear recording can still have the wrong words.
+[Turn SenseVoice word timings into subtitles](#from-sensevoice-to-subtitles).
 [Export SRT and WebVTT without weights](#export-srt-and-webvtt-from-asr-json).
 If a whole sentence is missing, [look for speech outside the caption times](speech-regions.md#check-for-missing-captions).
 
@@ -162,6 +163,61 @@ python examples/review_transcript.py --transcript practice/funasr.json --export-
 Check `practice/demo.wav` with `partial/timing.vtt`. Replay **3.000–6.000 s**.
 Switch to `complete/timing.srt`. There should be no gaps at the default
 480 ms minimum. A time match cannot tell you whether the words are correct.
+
+## From SenseVoice to subtitles
+
+Have a short [SenseVoiceSmall](https://huggingface.co/FunAudioLLM/SenseVoiceSmall)
+recording? Save the raw result **before** removing its language and event tags.
+If you already have JSON with `text`, `words` and `timestamp`, skip the ASR step.
+
+In the SenseVoice CPU example, reuse the first model (without VAD) and its
+`audio` path. Run this in the same Python session. The file contains speech
+content, so keep it local.
+
+```python
+import json
+
+result = model.generate(input=audio, language="auto", use_itn=True,
+                        output_timestamp=True, cache={})[0]
+with open("sensevoice.json", "x", encoding="utf-8") as f:
+    json.dump(result, f, ensure_ascii=False)
+```
+
+From the Jev checkout, point `--transcript` at the file you saved. Python
+3.10–3.12 alone can export both tracks. Use a new folder for each run.
+
+```bash
+python examples/review_transcript.py --transcript sensevoice.json --export-captions subs --include-text
+```
+
+Open `subs/captions.srt` or `subs/captions.vtt`. With the English sample,
+one CPU run produced a single cue from 0.870 to 7.170 seconds starting with
+“The tribal chieftain”. Omit `--include-text` for numbered timing tracks.
+
+To find the least clear audio, convert the **same recording** to a 16 kHz
+mono PCM16 WAV without trimming it. After [Tiny CPU setup](environment.md#run-jev-tiny-on-cpu),
+set `JEV_CHECKPOINT` to the original Tiny snapshot. Replace `recording.mp3` with your file path.
+
+```bash
+ffmpeg -n -i recording.mp3 -ac 1 -ar 16000 -c:a pcm_s16le recording.wav
+python examples/review_transcript.py --audio recording.wav --transcript sensevoice.json --validate-only
+python examples/review_transcript.py --audio recording.wav --transcript sensevoice.json \
+  --checkpoint "$JEV_CHECKPOINT" --quality-track --output replay
+```
+
+Open `replay/player.html` and choose `recording.wav`. The player lists the
+lowest rated clip first. A rating measures perceived sound quality. Check the
+transcribed words by ear. Clips shorter than one second stay in the subtitles
+but do not get a score.
+
+- Use one raw result or a list containing only that result. Each word needs
+  one non-overlapping pair of integer milliseconds. A nonempty
+  `sentence_info` takes precedence when available.
+- A pause of 800 ms or more starts a new cue. A word that would take the cue
+  past eight seconds starts another. Tokens are never cut, and trailing
+  punctuation stays with the preceding words. These are approximate boundaries.
+- Keep the original spelling and spaces. If alignment is incomplete or the
+  text was edited, export again with `output_timestamp=True` or supply SRT.
 
 ## Compare six formats on one recording
 
@@ -340,6 +396,8 @@ OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 python examples/review_transcript.py \
 
 ## 中文指南
 
+[从 SenseVoice 逐词时间戳生成字幕](#从-sensevoice-导出字幕并复听)。
+
 [只有录音也可以按秒复听](#没有字幕时按秒复听)。已经有转写稿时，可按时间戳裁出每段录音，让原版 Jev-Tiny 在 CPU 上按听感打分。模型只听音频，转写文字和说话人编号只用于定位。音质高的片段也可能有错字。
 [将转写 JSON 导出为 SRT 和 WebVTT](#将转写结果导出为字幕)。如果漏了整句话，可以[找出有人声却没有字幕的区间](speech-regions.md#检查字幕有没有漏句)。
 
@@ -368,6 +426,22 @@ python examples/review_transcript.py --transcript meeting.json --export-captions
 - 每个文件对应一条录音。Whisper 的 `segments` 和 Transformers 的 `chunks` 用秒，whisper.cpp 的 `offsets` 和 FunASR 的 `sentence_info` 用毫秒。也可输入普通 SRT 或 WebVTT。
 - 起止时间四舍五入到毫秒，按开始时间排列，保留重叠。空白文字和取整后时长为零的条目计入 `skipped`。缺少终点或时间倒序时停止转换。转换时不读取媒体，请自己核对总时长和起点。
 - 用[九秒练习](#try-a-missing-line)里的命令生成示例。将 `practice/demo.wav` 与 `partial/timing.vtt` 一起打开，复听 **3.000–6.000 秒**。换成 `complete/timing.srt` 后，默认应显示零处。时间对齐时仍需核对文字。
+
+### 从 SenseVoice 导出字幕并复听
+
+使用 [SenseVoiceSmall](https://modelscope.cn/models/iic/SenseVoiceSmall) 模型页第一个短录音示例。在同一个 Python 会话里沿用不带 VAD 的 `model` 和原音频路径 `audio`，运行[上方 Python 代码](#from-sensevoice-to-subtitles)。已有含 `text`、`words` 和 `timestamp` 的原始结果时，可直接保存为 `sensevoice.json`。请勿先清洗标签或改写正文。
+
+在 Jev 仓库根目录运行，按需修改文件路径。只需 Python 3.10–3.12，输出目录须为新目录。
+
+```bash
+python examples/review_transcript.py --transcript sensevoice.json --export-captions subs --include-text
+```
+
+会生成 `subs/captions.srt` 和 `subs/captions.vtt`。用模型附带的普通话录音实测，字幕从 0.690 秒到 5.610 秒。省略 `--include-text` 则只导出编号与时间。
+
+输入可为单条对象或仅含该对象的列表。每个词对应一对不重叠的整数毫秒时间戳。停顿达到 800 毫秒，或加上下一个词将超过 8 秒时，另起一条字幕。保留完整词和句尾标点。有非空 `sentence_info` 时优先使用原有分句。
+
+需要按清晰度安排复听时，按[上方示例](#from-sensevoice-to-subtitles)把同一段原音频转成 16 kHz 单声道 PCM16 WAV，验证时间后用原版 Tiny 评分。打开 `replay/player.html`，选取 WAV，从列表第一条开始听。短于一秒的片段保留字幕，跳过评分。转写是否正确仍需听原音判断。
 
 ### 没有字幕时按秒复听
 

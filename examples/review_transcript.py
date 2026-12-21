@@ -11,6 +11,7 @@ import random
 import re
 import struct
 import tempfile
+import unicodedata
 import wave
 
 HERE = Path(__file__).resolve().parent
@@ -69,17 +70,60 @@ def subtitle_rows(content, fmt):
                "text": "\n".join(lines[1:])}
 
 
+def sensevoice_rows(data):
+    """Group aligned SenseVoice tokens into readable cues without guessing spaces."""
+    text, words, times = (data.get(k) for k in ("text", "words", "timestamp"))
+    if (not isinstance(text, str) or not isinstance(words, list) or not words
+            or not isinstance(times, list) or len(words) != len(times)):
+        raise ValueError("SenseVoice needs raw text and matching nonempty words and timestamp lists")
+    # Use the original spelling for each span, including spaces between Korean
+    # words and no separator between the digits of a number.
+    text = re.sub(r"^(?:<\|[^|<>]+\|>)+", "", text).strip()
+    cursor = first = previous_end = 0
+    start = None
+    for i, (word, pair) in enumerate(zip(words, times)):
+        if (not isinstance(pair, list) or len(pair) != 2 or any(type(t) is not int for t in pair)
+                or not previous_end <= pair[0] < pair[1]):
+            raise ValueError(f"timestamp[{i}] needs non-overlapping start and end in integer milliseconds")
+        while cursor < len(text) and text[cursor].isspace():
+            cursor += 1
+        if not isinstance(word, str) or not word.strip() or not text.startswith(word, cursor):
+            raise ValueError(f"words[{i}] does not match the raw SenseVoice text")
+        # CTC can place a final period well after the last spoken word.
+        # Keep that punctuation on the preceding cue even across a pause.
+        punctuation = all(unicodedata.category(c).startswith("P") for c in word)
+        if start is None:
+            start = pair[0]
+        elif not punctuation and (pair[0] - previous_end >= 800 or pair[1] - start > 8000):
+            yield {"start": start, "end": previous_end, "text": text[first:cursor].rstrip()}
+            start, first = pair[0], cursor
+        cursor += len(word)
+        previous_end = pair[1]
+    if cursor != len(text):
+        raise ValueError("SenseVoice words do not cover the full transcript")
+    yield {"start": start, "end": previous_end, "text": text[first:]}
+
+
 def read_transcript(path):
     content = path.read_text(encoding="utf-8-sig")
     fmt = path.suffix.lower().lstrip(".")
     if fmt in ("srt", "vtt"):
         return fmt, subtitle_rows(content, fmt)
     data = json.loads(content, parse_float=Decimal, object_pairs_hook=unique)
-    if isinstance(data, list) and len(data) == 1 and isinstance(data[0], dict) and "sentence_info" in data[0]:
+    if (isinstance(data, list) and len(data) == 1 and isinstance(data[0], dict)
+            and ("sentence_info" in data[0] or {"words", "timestamp"} <= data[0].keys())):
         data = data[0]
     formats = [fmt for fmt, key in JSON_KEYS.items() if isinstance(data, dict) and key in data]
+    if isinstance(data, dict) and {"words", "timestamp"} <= data.keys():
+        if not formats or (formats == ["funasr"] and data["sentence_info"] == []):
+            return "sensevoice", sensevoice_rows(data)
+        if formats != ["funasr"]:
+            raise ValueError("Ambiguous transcript with both SenseVoice and other timing fields")
+    if not formats and isinstance(data, dict) and str(data.get("text", "")).startswith("<|"):
+        raise ValueError("Missing SenseVoice word times. Run with output_timestamp=True and check alignment.")
     if len(formats) != 1:
-        raise ValueError("Expected a single record with exactly one of " + ", ".join(JSON_KEYS.values()))
+        raise ValueError("Expected a single record with exactly one of " + ", ".join(JSON_KEYS.values())
+                         + " or SenseVoice words and timestamp")
     fmt = formats[0]
     key = JSON_KEYS[fmt]
     if not isinstance(data[key], list):
@@ -435,7 +479,7 @@ def main():
     timing = p.add_mutually_exclusive_group()
     timing.add_argument("--window-seconds", type=int, choices=range(1, 31), metavar="N",
                         help="Review a WAV without a transcript in 1–30 second windows")
-    timing.add_argument("--transcript", type=Path, help="SRT, WebVTT or JSON from Whisper, Transformers ASR, whisper.cpp or FunASR")
+    timing.add_argument("--transcript", type=Path, help="SRT, WebVTT or JSON from Whisper, Transformers ASR, whisper.cpp, FunASR or SenseVoice")
     p.add_argument("--demo", action="store_true", help="Use the bundled reading and two noisy copies")
     p.add_argument("--checkpoint", type=Path, help="Local Jev-Tiny directory")
     p.add_argument("--output", type=Path, help="New directory for review.json and review.html")
