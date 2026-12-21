@@ -36,7 +36,7 @@ ffmpeg -loglevel error -i examples/audios/tasks/601158e75e991eeff3dface8.wav \
 ```bash
 python3.12 -m venv .venv-funasr
 .venv-funasr/bin/python -m pip install torch==2.10.0 torchaudio==2.10.0 \
-  funasr==1.4.29 modelscope==1.40.3 'scikit-learn>=1.3' umap-learn
+  funasr modelscope==1.40.3 'scikit-learn>=1.3' umap-learn
 ```
 
 以下 Python 代码用 Paraformer 转写、FSMN-VAD 切语音、CAM++ 做匿名说话人聚类，并加载标点模型。将代码保存为 `transcribe.py`，运行 `.venv-funasr/bin/python transcribe.py`。
