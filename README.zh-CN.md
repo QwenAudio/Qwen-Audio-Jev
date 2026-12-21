@@ -68,7 +68,7 @@ qwen-audio-jev --gpus 0 --checkpoint checkpoints/jev-tiny --batch examples/choic
 
 | 想用录音做什么 | 从哪里开始 |
 | --- | --- |
-| 区分海浪、狗叫等十类环境声音 | [在 CPU 上运行分类器](docs/huggingface.md#classify-environmental-sounds-with-transformers) · [复现 ESC-10 训练](finetune/esc10.ipynb) |
+| 区分海浪、狗叫等十类环境声音 | [在 CPU 上运行分类器](docs/huggingface.md#classify-environmental-sounds-with-transformers) · [魔搭下载与离线推理](docs/modelscope.md#esc-10) · [复现 ESC-10 训练](finetune/esc10.ipynb) |
 | 识别十个英文命令词，区分其他词和背景声 | [上传命令词录音对比模型](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=command-unknown) · [中文训练配方](finetune/speech_commands_zh.md) · [试听微调后由对变错的 25 条命令](https://huggingface.co/datasets/FunAudioLLM/Jev-Tiny-Speech-Commands-v2-Test/viewer/decision_changes/regressed) |
 | 估计只听声音的听众中，有多少人会选“喜悦” | [对比原版与微调版](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=listener-joy) · [查看训练数据与评测](finetune/crema_d.md#中文说明) |
 | 模型给语音质量打的 1–5 分有多接近听众均分？ | [听噪声样例，微调后更接近](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=nisqa-live-score) · [听清晰样例，微调后偏差增大](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=nisqa-live-reference) · [对比五段录音的误差](examples/decision_heads/README.zh-CN.md) · [在 CPU 上给自己的录音评分](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-NISQA-Live#score-a-recording-on-cpu) |
