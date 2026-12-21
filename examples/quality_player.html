@@ -77,6 +77,7 @@ function loadMedia(url, type) {
   function fail(text) {
     if (!media.isConnected) return;
     list.replaceChildren();
+    track.track.oncuechange = null;
     statusLine.textContent = text;
   }
   function ready() {
@@ -103,7 +104,10 @@ function loadMedia(url, type) {
       button.append(label, score);
       button.onclick = () => {
         media.currentTime = cue.startTime;
-        media.play().catch(() => fail("Playback unavailable. Try the matching PCM WAV."));
+        media.play().catch(error => {
+          // A quick pause can cancel a pending play request.
+          if (error.name !== "AbortError") fail("Playback unavailable. Try the matching PCM WAV.");
+        });
       };
       cue.onenter = () => button.setAttribute("aria-current", "true");
       cue.onexit = () => button.removeAttribute("aria-current");

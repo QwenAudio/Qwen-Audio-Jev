@@ -56,6 +56,7 @@ qwen-audio-jev --gpus 0 --checkpoint checkpoints/jev-tiny --batch examples/choic
 
 - **换个问题**。打开 [notebook](examples/first_audio_decision.ipynb) 修改候选项，或[识别另一段录音的语种](examples/TASKS.zh-CN.md#在本地用-cpu-运行)。在当前终端执行 `export JEV_CHECKPOINT="$PWD/checkpoints/jev-tiny"`，其他示例就能复用这份权重。
 - [在同一 Python 进程中用 FunASR 转写，再用 Tiny 判断语种](docs/huggingface.md#transcribe-and-identify-the-language-in-one-process)。示例使用仓库自带的普通话录音，两款模型均可在 CPU 上运行。
+- [从 SenseVoice 转写直接生成字幕](docs/transcript-review.md#从-sensevoice-导出字幕并复听)，只需 Python。还可用 Tiny 找出优先复听的片段。
 - **已有权重**。参考 [CPU 配置和内存用量](docs/environment.md#run-jev-tiny-on-cpu)。也可以[从 ModelScope 下载](docs/modelscope.md)，或使用 [Hugging Face](docs/huggingface.md) 和 [FunASR vLLM](docs/vllm.md) 在 GPU 上推理。[试听流式示例](https://qwenaudio.github.io/qwen-audio-jev/speech-regions/?lang=zh)可查看每 160 毫秒的人声判断。
 
 ## 用自己的录音微调

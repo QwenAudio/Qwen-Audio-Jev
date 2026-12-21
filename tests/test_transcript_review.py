@@ -36,6 +36,81 @@ class TranscriptReviewTest(unittest.TestCase):
         self.transcript.write_text(data, encoding="utf-8-sig")
         return review(self.audio, self.transcript, infer, previews)
 
+    def test_sensevoice_text_spacing_tags_and_pcm(self):
+        record = {"text": "<|en|><|NEUTRAL|><|Speech|><|withitn|>Pay 50元.  괜찮아",
+                  "words": ["Pay", "5", "0", "元", ".", "괜", "찮아"],
+                  "timestamp": [[50, 110], [180, 240], [310, 370], [410, 470],
+                                [1300, 1360], [2160, 2220], [2350, 2410]]}
+
+        def check(requests):
+            request, = requests
+            self.assertNotIn("text", request)
+            with wave.open(request["audio"][0]) as wav:
+                self.assertEqual(wav.readframes(99999), self.pcm[50 * 32:1360 * 32])
+            return [answer(3)]
+
+        for source in (record, [record]):
+            report, _ = self.run_review(source, check)
+            self.assertEqual(report["format"], "sensevoice")
+            a, b = report["segments"]
+            self.assertEqual((a["text"], b["text"]), ("Pay 50元.", "괜찮아"))
+            self.assertEqual((b["start_ms"], b["status"]), (2160, "too_short"))
+
+    def test_sensevoice_empty_sentence_list_and_missing_alignment(self):
+        record = {"text": "<|zh|>你好", "words": ["你", "好"], "timestamp": [[80, 140], [200, 260]]}
+        report, _ = self.run_review([dict(record, sentence_info=[])])
+        self.assertEqual(report["segments"][0]["text"], "你好")
+        with self.assertRaisesRegex(ValueError, "output_timestamp=True"):
+            self.run_review({"text": record["text"]})
+
+    def test_sensevoice_long_cue_and_caption_privacy(self):
+        from examples.review_transcript import export_captions
+        data = {"text": "<|zh|>你好。 下次见", "words": ["你", "好", "。", "下次", "见"],
+                "timestamp": [[0, 4000], [4200, 7960], [7960, 8000], [8000, 8300], [8400, 9200]]}
+        self.transcript.write_text(json.dumps(data), encoding="utf-8")
+        for include in (True, False):
+            out = self.root / str(include)
+            result = export_captions(self.transcript, out, include)
+            self.assertEqual(result["cues"], 2)
+            name = "captions" if include else "timing"
+            for ext in ("vtt", "srt"):
+                text = (out / f"{name}.{ext}").read_text(encoding="utf-8")
+                self.assertNotIn("<|zh|>", text)
+                self.assertIn("你好。" if include else "Cue 1", text)
+                self.assertIn("下次见" if include else "Cue 2", text)
+                self.assertEqual("你" in text, include)
+                self.assertIn("00:00:08", text)
+
+    def test_sensevoice_rejects_bad_alignment_before_inference_or_export(self):
+        from examples.review_transcript import export_captions
+        good = {"words": ["private", "data"], "timestamp": [[0, 200], [810, 1200]],
+                "text": "<|en|>private data"}
+        cases = [dict(good, words=["private"]), dict(good, words=["private", ""]),
+                 dict(good, text="private"), dict(good, text="private data extra"),
+                 dict(good, timestamp=None), dict(good, chunks=[]), [good, good],
+                 {"words": [], "timestamp": [], "text": ""}]
+        for bad in ([1, 5], [800, 800], [900, 800], [None, 999], [False, 1200],
+                    [0.8, 1.2], [810], "bad"):
+            cases.append(dict(good, timestamp=[[0, 200], bad]))
+        for source in cases:
+            with self.subTest(source=source):
+                with self.assertRaises(ValueError):
+                    self.run_review(source, lambda _: self.fail("bad timestamps reached worker"))
+                with self.assertRaises(ValueError) as err:
+                    export_captions(self.transcript, self.root / "unused")
+                self.assertNotIn("private", str(err.exception))
+                self.assertFalse((self.root / "unused").exists())
+        with self.assertRaises(ValueError):
+            self.run_review(dict(good, timestamp=[[0, 200], [810, 3001]]))
+
+    def test_funasr_sentence_info_takes_precedence_over_word_alignment(self):
+        data = {"words": ["x"], "timestamp": [[0, 60]], "text": "x",
+                "sentence_info": [{"text": "x", "start": 0, "end": 1200, "spk": 3}]}
+        report, _ = self.run_review([data])
+        self.assertEqual(report["format"], "funasr")
+        row, = report["segments"]
+        self.assertEqual((row["spk"], row["end_ms"]), (3, 1200))
+
     def test_transformers_pipeline_seconds_and_cpp_offsets_select_same_pcm(self):
         text = " 英文 & English"
         sources = {
