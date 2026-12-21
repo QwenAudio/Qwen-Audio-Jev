@@ -208,7 +208,7 @@ FunASR transcribes the speech. Jev-Tiny scores the same recording against three 
 Start in the repository root with the native SDK and its `hf` dependencies installed. Install FunASR in that environment and point the variables at local model directories. The example uses [Paraformer](https://modelscope.cn/models/iic/speech_seaco_paraformer_large_asr_nat-zh-cn-16k-common-vocab8404-pytorch) and the [original Tiny checkpoint](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny/tree/63057b786f90c0faf5a98ffaa285e05c9bb76a5d).
 
 ```bash
-python -m pip install funasr==1.4.29
+python -m pip install -U funasr
 export ASR_CHECKPOINT=/path/to/paraformer
 export JEV_CHECKPOINT=/path/to/jev-tiny
 ```

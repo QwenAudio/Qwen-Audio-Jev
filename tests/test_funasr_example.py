@@ -17,6 +17,16 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class FunASRExampleTest(unittest.TestCase):
+    def test_install_guides_allow_newer_funasr(self):
+        for name in ("huggingface.md", "funasr-segment-attributes-zh.md"):
+            with self.subTest(guide=name):
+                text = (ROOT / "docs" / name).read_text(encoding="utf-8")
+                commands = text.replace("\\\n", " ").splitlines()
+                installs = [line for line in commands if "pip install" in line and "funasr" in line]
+                self.assertTrue(installs)
+                for line in installs:
+                    self.assertNotRegex(line, r"(?i)\bfunasr\s*==")
+
     def test_calling_example_score_request(self):
         name = "examples/CALLING_EXAMPLES.md"
         section = (ROOT / name).read_text(encoding="utf-8").split(
