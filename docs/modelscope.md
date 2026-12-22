@@ -14,7 +14,7 @@ ModelScope 的 FunAudioLLM 组织提供以下两个原始检查点。表中修�
 在本仓库根目录运行以下命令。权重、模型配置、分词器和 mel 滤波器会保存在同一目录。下载器可以单独安装，也可以使用已有的 Python 环境。
 
 ```bash
-python -m pip install 'modelscope==1.38.1'
+python -m pip install 'modelscope>=1.38.1'
 export JEV_CHECKPOINT="$PWD/checkpoints/jev-tiny-modelscope"
 python - <<'PY'
 import os
@@ -68,7 +68,7 @@ PY
 在新的 Python 3.12 环境中安装依赖，确保命令行可以运行 FFmpeg。
 
 ```bash
-python -m pip install "torch==2.8.0" "transformers==5.3.0" "modelscope-hub==0.7.3"
+python -m pip install "torch>=2.8.0" "transformers>=5.3.0" "modelscope-hub>=0.7.3"
 ffmpeg -version
 ```
 

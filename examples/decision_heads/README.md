@@ -49,7 +49,7 @@ The SDK flag `--decision-head` takes a JSON descriptor. Pass a ZIP to this scrip
 
 Start in the repository root in a Python 3.12 environment. Install matching CPU
 builds of PyTorch and TorchAudio, then run `python -m pip install -e '.[hf]'`
-or [install the SDK 0.6.1 wheel](../../docs/dependencies.md#install-from-a-wheel).
+or [install the SDK wheel](../../docs/dependencies.md#install-from-a-wheel).
 Keep this script from the checkout. If you have a system FFmpeg, check that
 `ffmpeg -version` works in the same shell.
 

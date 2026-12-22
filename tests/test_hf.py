@@ -1,6 +1,5 @@
 """HF release contracts and inference for both model variants."""
 import importlib.util
-from importlib import metadata
 import hashlib
 import json
 from pathlib import Path
@@ -15,10 +14,7 @@ from qwen_audio_jev.variants import normalize_variant
 
 
 def hf_available():
-    try:
-        return importlib.util.find_spec("torch") is not None and metadata.version("transformers") == "5.3.0"
-    except metadata.PackageNotFoundError:
-        return False
+    return all(importlib.util.find_spec(name) is not None for name in ("torch", "transformers"))
 
 
 class HFCheckpointTests(unittest.TestCase):
@@ -140,7 +136,7 @@ class HFCheckpointTests(unittest.TestCase):
         self.assertEqual(result["score_values"], [1, 5])
 
 
-@unittest.skipUnless(hf_available(), "Optional torch and Transformers 5.3.0 HF checks")
+@unittest.skipUnless(hf_available(), "Optional torch and Transformers HF checks")
 class NativeHFTests(unittest.TestCase):
     def test_processor_uses_tiny_frontend_rate_for_public_variant(self):
         from qwen_audio_jev.hf.processing_jev import JevProcessor

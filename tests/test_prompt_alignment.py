@@ -47,7 +47,7 @@ class PromptProtocolTests(unittest.TestCase):
         self.assertEqual(result["chunk_samples"], 2560)
 
 
-@unittest.skipUnless(hf_tests.hf_available(), "Optional torch and Transformers 5.3.0")
+@unittest.skipUnless(hf_tests.hf_available(), "Optional torch and Transformers")
 class PackedPromptTests(unittest.TestCase):
     def test_frontend_prefix_positions_and_exact_length_budget(self):
         import numpy as np

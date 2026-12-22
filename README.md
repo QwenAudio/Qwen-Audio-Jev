@@ -16,13 +16,15 @@ On Linux x86-64 or Apple silicon, [run the CLI without cloning the repository](h
 
 Run the same four-second instrument example locally with the [WAV file](examples/audios/choice.wav) and [request JSON](examples/choice.json). Use Linux x86-64 with Bash, Git and Python 3.10–3.12. The command downloads about 1.73 GiB of model weights in addition to the Python packages.
 
+Already have matching PyTorch and TorchAudio builds? Activate that environment, enter the checkout and start at `python -m pip install '.[hf]'`.
+
 ```bash
 git clone --depth 1 https://github.com/QwenAudio/Qwen-Audio-Jev.git &&
 cd Qwen-Audio-Jev &&
 python3 -m venv .venv &&
 source .venv/bin/activate &&
-python -m pip install torch==2.10.0+cpu torchaudio==2.10.0+cpu \
-  --extra-index-url https://download.pytorch.org/whl/cpu &&
+python -m pip install torch torchaudio \
+  --index-url https://download.pytorch.org/whl/cpu &&
 python -m pip install '.[hf]' &&
 hf download FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny \
   --revision 63057b786f90c0faf5a98ffaa285e05c9bb76a5d \
@@ -295,7 +297,7 @@ For a resident engine that processes multiple requests on one GPU, follow the
 [FunASR vLLM installation](docs/vllm.md#installation) in a separate environment, then continue at step 3.
 
 For the default Hugging Face backend, start on Linux with Python 3.10–3.12 and matching
-CUDA builds of PyTorch and TorchAudio. The setup script installs Transformers 5.3.0
+CUDA builds of PyTorch and TorchAudio. The setup script installs Transformers 5.3.0 or later
 and the audio dependencies, and prepares FFmpeg if needed.
 
 ```bash

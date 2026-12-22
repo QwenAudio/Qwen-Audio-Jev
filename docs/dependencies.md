@@ -1,6 +1,6 @@
 # HF Dependency Installation
 
-This setup installs the default Hugging Face backend with Transformers 5.3.0.
+This setup installs the default Hugging Face backend with Transformers 5.3.0 or later.
 For `--backend vllm`, use the separate [FunASR vLLM installation](vllm.md#installation),
 which pins Transformers 5.5.4.
 
@@ -22,47 +22,55 @@ selected binaries from their original locations. Keep that parent environment
 available. To install directly into the activated environment, use the
 manual commands below. Model loading and worker startup happen when you run inference.
 
-If your image includes Hugging Face `kernels`, the setup command resolves
-`kernels<0.15` inside the Jev environment. Transformers 5.3.0 can fail at
-import with `Either a revision or a version must be specified` when paired
-with kernels 0.15 or 0.16. Inside a vendor environment you manage manually,
-use `python -m pip install -r requirements/hf.txt "kernels<0.15"` when
-`python -m pip show kernels` reports an installed version.
+If Transformers 5.3.x and Hugging Face `kernels` are already installed,
+the installer requests `kernels<0.15`. Transformers 5.3.0 can fail at import
+with `Either a revision or a version must be specified` when paired with
+kernels 0.15 or 0.16. For this specific combination, use an isolated environment
+or install `python -m pip install 'kernels<0.15'` in that environment.
 
-`requirements/hf.txt` pins Transformers 5.3.0, Safetensors 0.7.0,
-Accelerate 1.12.0, and the audio frontend dependencies. FLA and causal-conv1d
+From a checkout with matching PyTorch and TorchAudio builds, run:
+
+```bash
+python -m pip install '.[hf]'
+python -m pip check
+```
+
+The HF extra and `requirements/hf.txt` use minimum versions. To reproduce the
+original direct dependencies in a separate environment, add
+`-c requirements/hf-reference.txt` to the install command. FLA and causal-conv1d
 are optional accelerators. Transformers falls back to PyTorch when they are unavailable.
 
-If you manage your own environment, run:
+To preview the binary constraints or install into an editable checkout, run:
 
 ```bash
 python -m pip install -e .
+python scripts/install_dependencies.py --profile hf
 python scripts/install_dependencies.py --profile hf --install
 ```
 
-If system FFmpeg is unavailable, the setup script installs the static binary
-from imageio-ffmpeg 0.6.0 in the virtual environment.
+If system FFmpeg is unavailable, the setup script uses the binary bundled with
+imageio-ffmpeg.
 
 ## Install from a wheel
 
-Install matching PyTorch and TorchAudio builds. The native audio reader uses
-FFmpeg from your PATH when available. Otherwise the `[hf]` extra supplies it
-through `imageio-ffmpeg` on supported platforms. The `imageio-ffmpeg` 0.6.0 wheels include
-executables for glibc-based Linux (2.17 or newer) on x86-64 and ARM64, macOS Intel and Apple silicon, and
-32- and 64-bit x86 Windows. Other platforms can use a system FFmpeg.
-To install the [published SDK wheel](https://github.com/QwenAudio/Qwen-Audio-Jev/releases/tag/sdk-v0.6.1) with the native Hugging Face runtime, run:
+Download the wheel and `SHA256SUMS` from the [SDK releases](https://github.com/QwenAudio/Qwen-Audio-Jev/releases).
+Verify the checksum of the wheel before installing. With matching PyTorch and TorchAudio builds,
+run the following from the download directory for SDK 0.6.3:
 
 ```bash
-python -m pip install "qwen-audio-jev[hf] @ https://github.com/QwenAudio/Qwen-Audio-Jev/releases/download/sdk-v0.6.1/qwen_audio_jev-0.6.1-py3-none-any.whl#sha256=68d9025948720d0dfd96570200264b3cfc913070750c8d5085ee7a27eb8e16f6"
+python -m pip install './qwen_audio_jev-0.6.3-py3-none-any.whl[hf]'
+python -m pip check
 ```
+
+For the older [SDK 0.6.2](https://github.com/QwenAudio/Qwen-Audio-Jev/releases/tag/sdk-v0.6.2),
+use the command on its release page to avoid replacing existing packages with the
+versions pinned by that wheel's `[hf]` extra. The native audio reader uses system
+FFmpeg when available and otherwise looks for the bundled executable.
 
 [Use FunASR and Jev in one Python process](huggingface.md#transcribe-and-identify-the-language-in-one-process) to transcribe and classify the same recording.
 
 Run the installed CLI on a public recording using the [Speech Commands Choice head](../examples/decision_heads/installed.md#speech-commands) or the [CREMA-D listener-joy Noul head](../examples/decision_heads/installed.md#crema-d-listener-joy). Both examples reuse one original Tiny checkpoint.
 
-To transfer the wheel offline, download it and `SHA256SUMS` from the release assets.
-To build your own wheel from a checkout, run `python -m pip wheel --no-deps . --wheel-dir dist`.
-Install a local copy with `python -m pip install './qwen_audio_jev-0.6.1-py3-none-any.whl[hf]'`.
 With a complete Tiny checkpoint and a local WAV, run:
 
 ```bash

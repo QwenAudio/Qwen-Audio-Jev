@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "qwen-audio-jev"
-version = "0.6.2"
+version = "0.6.3"
 description = "Qwen-Audio-Jev audio decisions: Choice, Noul and Score"
 readme = "README.md"
 license = "MIT"
@@ -34,4 +34,4 @@ packages = [
 "qwen_audio_jev._vendor.funasr" = "third_party/runtime/FunASR/funasr"
 
 [tool.setuptools.dynamic.optional-dependencies]
-hf = {file = ["requirements/interface.txt", "requirements/hf-runtime.txt"]}
+hf = {file = ["requirements/hf-runtime.txt"]}

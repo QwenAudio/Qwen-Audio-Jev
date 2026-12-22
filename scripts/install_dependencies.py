@@ -72,13 +72,15 @@ def install(profile: str, *, execute: bool = False, allow_existing_conflicts=Fal
     if profile == "hf":
         try:
             metadata.version("kernels")
+            transformers = metadata.version("transformers")
         except metadata.PackageNotFoundError:
             pass
         else:
             # Transformers 5.3 constructs LayerRepository without a revision.
             # kernels 0.15+ requires one, even when using native SDPA.
-            optional_requirements.append("kernels<0.15")
-            plan["optional_requirements"] = optional_requirements
+            if transformers.startswith("5.3."):
+                optional_requirements.append("kernels<0.15")
+                plan["optional_requirements"] = optional_requirements
     if not execute:
         return plan
     before = pip_conflicts() if allow_existing_conflicts else []
