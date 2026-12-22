@@ -24,11 +24,11 @@ class AudioDecodeTests(unittest.TestCase):
         cls.decoder = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(cls.decoder)
 
-    def decode(self, status, pcm):
+    def decode(self, status, pcm, duration=-1):
         result = subprocess.CompletedProcess(["ffmpeg"], status, stdout=pcm, stderr=b"")
         with patch.object(shutil, "which", return_value="/local/bin/ffmpeg"), \
              patch.object(self.decoder.subprocess, "run", return_value=result) as run:
-            samples = self.decoder.load_audio("clip.wav", duration=-1)
+            samples = self.decoder.load_audio("clip.wav", duration=duration)
         self.assertEqual(run.call_args.args[0][0], "/local/bin/ffmpeg")
         return samples
 
@@ -46,6 +46,12 @@ class AudioDecodeTests(unittest.TestCase):
 
     def test_success_preserves_decoded_samples(self):
         self.assertEqual(self.decode(0, struct.pack("<ff", 0.25, -0.5)).tolist(), [0.25, -0.5])
+
+    def test_duration_preserves_exact_sample_boundaries(self):
+        # The WAV header duration for 32160 samples converts back to 32159.999999999996.
+        pcm = bytes(32161 * 4)
+        self.assertEqual(len(self.decode(0, pcm, duration=32160 / 16000)), 32160)
+        self.assertEqual(len(self.decode(0, pcm, duration=32159.75 / 16000)), 32159)
 
     @unittest.skipUnless(importlib.util.find_spec("imageio_ffmpeg"), "Optional HF audio dependencies")
     def test_decode_without_ffmpeg_on_path(self):
