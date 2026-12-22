@@ -5,7 +5,7 @@ visible BF16-capable CUDA GPU. The native HF backend also runs Jev-Tiny on CPU.
 
 | Backend | GPU environment | Setup |
 | --- | --- | --- |
-| Hugging Face (CLI default) | Linux, Python 3.10–3.12, matching CUDA builds of PyTorch and TorchAudio, Transformers 5.3.0 | [HF dependency installation](dependencies.md) |
+| Hugging Face (CLI default) | Linux, Python 3.10–3.12, matching CUDA builds of PyTorch and TorchAudio, Transformers 5.3.0 or later | [HF dependency installation](dependencies.md) |
 | FunASR vLLM | Tested on Linux with Python 3.12, PyTorch and TorchAudio 2.10.0, vLLM 0.19.1 and Transformers 5.5.4 | [vLLM installation and cache](vllm.md#installation) |
 
 For Jev-Tiny community runtimes, see [ONNX Runtime on CPU](tiny-onnx.md), [MLX on an Apple GPU](tiny-mlx.md) and [C++ with GGUF on CPU](tiny-cpu-gguf.md). To call Tiny from a local HTTP client, see the [Flide GPU server example](flide.md).
@@ -17,13 +17,14 @@ The HF reference environment used x86_64 Linux and Python 3.12. Transformers
 
 Start in a Qwen-Audio-Jev checkout on Linux x86-64 with Python 3.10–3.12.
 Use the same virtual environment for the CPU builds of
-PyTorch and TorchAudio and the Jev SDK. The worker runs in float32. A
+PyTorch and TorchAudio and the Jev SDK. If your environment already has a matching pair, skip to `python -m pip install '.[hf]'`.
+The worker runs in float32. A
 five-second clip used about 6.4 GiB of process memory in a two-core Linux run.
 
 ```bash
 python -m venv .venv-cpu
 source .venv-cpu/bin/activate
-python -m pip install torch==2.10.0+cpu torchaudio==2.10.0+cpu --extra-index-url https://download.pytorch.org/whl/cpu
+python -m pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
 python -m pip install '.[hf]'
 ```
 

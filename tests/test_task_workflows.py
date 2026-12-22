@@ -1031,7 +1031,7 @@ class BenchmarkDeviceTests(unittest.TestCase):
             self.assertFalse(output.exists())
 
 
-@unittest.skipUnless(hf_fixture.hf_available(),'Optional torch and Transformers 5.3.0 training checks')
+@unittest.skipUnless(hf_fixture.hf_available(),'Optional torch and Transformers training checks')
 class TrainingTests(unittest.TestCase):
     def test_training_states_match_inference_and_heads_update(self):
         import torch

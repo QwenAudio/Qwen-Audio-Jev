@@ -94,10 +94,10 @@ def ensure_ffmpeg(python, destination, env):
     executable = shutil.which("ffmpeg", path=env["PATH"])
     if executable and ffmpeg_works(executable, env):
         return {"status": "PASS", "source": "existing", "executable": executable}
-    subprocess.run([str(python), "-m", "pip", "install", "imageio-ffmpeg==0.6.0"],
+    subprocess.run([str(python), "-m", "pip", "install", "imageio-ffmpeg>=0.6.0"],
                    env=env, check=True)
-    # Select the pinned wheel's bundled binary, rather than an environment
-    # override that could point back at the broken system ffmpeg.
+    # Select the bundled binary directly. An environment override could
+    # point back at the broken system ffmpeg.
     code = ("import importlib.util,json,pathlib; "
             "root=pathlib.Path(importlib.util.find_spec('imageio_ffmpeg').origin).parent; "
             "print(json.dumps([str(p) for p in (root/'binaries').glob('ffmpeg-linux-x86_64-*') "
@@ -113,7 +113,7 @@ def ensure_ffmpeg(python, destination, env):
         link.symlink_to(candidates[0])
     if not ffmpeg_works(link, env):
         raise RuntimeError("FFmpeg failed after installation")
-    return {"status": "PASS", "source": "imageio-ffmpeg==0.6.0", "executable": str(link)}
+    return {"status": "PASS", "source": "imageio-ffmpeg", "executable": str(link)}
 
 
 def main(argv=None):
@@ -139,7 +139,7 @@ def main(argv=None):
     ffmpeg = ensure_ffmpeg(python, destination, env)
     check = ("import sys,torch,torchaudio,transformers,qwen_audio_jev; from pathlib import Path; "
              "from qwen_audio_jev.hf import JevForAudioDecision; "
-             "assert transformers.__version__=='5.3.0'; "
+             "from transformers.utils.versions import require_version; require_version('transformers>=5.3.0'); "
              "assert Path(qwen_audio_jev.__file__).samefile(sys.argv[1]), 'Another Jev checkout was imported'")
     if not args.skip_cuda_check:
         check += "; assert torch.cuda.is_available(), 'CUDA unavailable'"

@@ -46,7 +46,7 @@ class StreamingProtocolTests(unittest.TestCase):
             validate_stream_response(data, bad)
 
 
-@unittest.skipUnless(hf_tests.hf_available(), "Optional torch and Transformers 5.3.0")
+@unittest.skipUnless(hf_tests.hf_available(), "Optional torch and Transformers")
 class NativeStreamingTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

@@ -17,7 +17,7 @@ The official HuggingFace entry point uses Transformers' native Qwen3.5-MoE
 implementation and plain PyTorch audio modules. The audio modules in
 `src/qwen_audio_jev/hf/audio_jev.py` are adapted from Megatron-based
 audio encoder and adaptor sources and retain their NVIDIA notices and applicable terms.
-The HF profile pins Transformers 5.3.0. Current inference dependencies and
+The HF profile requires Transformers 5.3.0 or later. Current inference dependencies and
 installation steps are specified in `requirements/hf.txt` and the dependency guide.
 
 | Component | Included material | License and attribution |

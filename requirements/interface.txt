@@ -1,2 +1,2 @@
 # Small CPU interface dependency; also declared in pyproject.toml.
-PyYAML==6.0.3
+PyYAML>=6.0

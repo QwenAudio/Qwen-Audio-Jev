@@ -16,13 +16,15 @@
 
 用同一段四秒的[乐器录音（WAV）](examples/audios/choice.wav)和[示例请求（JSON）](examples/choice.json)在本地运行。以下命令适用于 Linux x86-64，需要 Bash、Git 和 Python 3.10–3.12。除 Python 依赖外，还会下载约 1.73 GiB 模型权重。
 
+已有配套的 PyTorch 和 TorchAudio 时，进入仓库目录，激活现有环境，从 `python -m pip install '.[hf]'` 开始即可。无需重新安装 PyTorch。
+
 ```bash
 git clone --depth 1 https://github.com/QwenAudio/Qwen-Audio-Jev.git &&
 cd Qwen-Audio-Jev &&
 python3 -m venv .venv &&
 source .venv/bin/activate &&
-python -m pip install torch==2.10.0+cpu torchaudio==2.10.0+cpu \
-  --extra-index-url https://download.pytorch.org/whl/cpu &&
+python -m pip install torch torchaudio \
+  --index-url https://download.pytorch.org/whl/cpu &&
 python -m pip install '.[hf]' &&
 hf download FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny \
   --revision 63057b786f90c0faf5a98ffaa285e05c9bb76a5d \
@@ -176,7 +178,7 @@ cd Qwen-Audio-Jev
 
 如需在单张 GPU 上复用同一引擎处理多个请求，请在独立环境中按 [FunASR vLLM 安装步骤](docs/vllm.md#installation) 配置，然后继续第 3 步。
 
-使用默认 Hugging Face 后端时，请在 Linux 上准备 Python 3.10–3.12 和与 CUDA 匹配的 PyTorch、TorchAudio。以下脚本会安装 Transformers 5.3.0 和音频依赖，并在需要时准备 FFmpeg。
+使用默认 Hugging Face 后端时，请在 Linux 上准备 Python 3.10–3.12 和与 CUDA 匹配的 PyTorch、TorchAudio。以下脚本会安装 Transformers 5.3.0 或更高版本和音频依赖，并在需要时准备 FFmpeg。
 
 ```bash
 python scripts/setup_hf.py --venv .venv

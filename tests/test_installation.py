@@ -77,7 +77,7 @@ class DependencyInstallTests(unittest.TestCase):
     def test_hf_resolves_preinstalled_kernels_with_transformers(self):
         binaries = {"torch": "2.11.0+cu130", "torchaudio": "2.11.0+cu130"}
         with patch.object(DEPENDENCIES, "torch_constraints", return_value=binaries), \
-                patch.object(DEPENDENCIES.metadata, "version", return_value="0.16.1"), \
+                patch.object(DEPENDENCIES.metadata, "version", side_effect={"kernels": "0.16.1", "transformers": "5.3.0"}.__getitem__), \
                 patch.object(DEPENDENCIES.subprocess, "run") as run:
             plan = DEPENDENCIES.install("hf", execute=True)
 
@@ -85,6 +85,13 @@ class DependencyInstallTests(unittest.TestCase):
         self.assertIn("kernels<0.15", command)
         self.assertIn(str(DEPENDENCIES.PROFILES["hf"]), command)
         self.assertEqual(plan["optional_requirements"], ["kernels<0.15"])
+
+    @patch.object(DEPENDENCIES.sys, "version_info", (3, 12, 0))
+    def test_modern_transformers_keeps_existing_kernels(self):
+        versions = {"kernels": "0.16.1", "transformers": "5.27.1"}
+        with patch.object(DEPENDENCIES, "torch_constraints", return_value={}), \
+                patch.object(DEPENDENCIES.metadata, "version", side_effect=versions.__getitem__):
+            self.assertNotIn("optional_requirements", DEPENDENCIES.install("hf"))
 
     def test_existing_triton_is_also_constrained(self):
         versions = {"torch": "2.7.1", "torchaudio": "2.7.1", "triton": "3.3.1"}
@@ -191,7 +198,7 @@ class EnvironmentSetupTests(unittest.TestCase):
                     patch.object(SETUP.subprocess, 'run') as run, \
                     patch.object(SETUP.subprocess, 'check_output', return_value=json.dumps([str(binary)])):
                 result = SETUP.ensure_ffmpeg(root / 'bin/python', root, {'PATH': '/bin'})
-            self.assertIn('imageio-ffmpeg==0.6.0', run.call_args.args[0])
+            self.assertIn('imageio-ffmpeg>=0.6.0', run.call_args.args[0])
             self.assertEqual((root / 'bin/ffmpeg').resolve(), binary.resolve())
             self.assertEqual(result['status'], 'PASS')
 
