@@ -10,6 +10,30 @@ Jev answers a question about one or two recordings in a single forward pass. Pic
 
 [**Try your own audio**](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev) · [**Run in Colab**](https://colab.research.google.com/github/QwenAudio/Qwen-Audio-Jev/blob/main/examples/first_audio_decision.ipynb) · [31 task examples](examples/TASKS.md) · [GPU setup](#quick-start) · [Fine-tuning with FunASR](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/task-guide.md)
 
+<details>
+<summary><strong>Try Tiny from Python without downloading weights</strong></summary>
+
+Install the client with `python -m pip install gradio_client`. This example sends the URL of the public four-second clip to the [Hugging Face Space](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev). The Space runs Tiny on CPU. You can run this outside the repository without signing in.
+
+```python
+from gradio_client import Client, handle_file
+
+client = Client("FunAudioLLM/qwen-audio-jev", token=False, verbose=False)
+clip = "https://raw.githubusercontent.com/QwenAudio/Qwen-Audio-Jev/main/examples/audios/choice.wav"
+result, _ = client.predict(
+    mode="choice",
+    question="Listen to audio_0 and identify the instrument family.",
+    audio_0=handle_file(clip),
+    api_name="/decide_tiny",
+)
+for item in result["confidences"]:
+    print(f"{item['label']}: {item['confidence']:.2%}")
+```
+
+In our run, `bass` scored 99.84% with ten labels. Add `options_text="bass\nguitar\nflute",` inside `client.predict()` and run it again. With just three labels, `bass` scored 99.93%. These probabilities depend on the options you supply. For private recordings, use the local setup below.
+
+</details>
+
 ## Try Tiny on CPU
 
 On Linux x86-64 or Apple silicon, [run the CLI without cloning the repository](https://www.funasr.com/en/deploy/qwen-audio-jev.html). Validate the request and audio path before downloading the weights. Then compare the CLI result with the linked FunASR Python example.
