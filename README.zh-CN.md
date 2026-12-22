@@ -10,6 +10,30 @@
 
 [**上传录音试用**](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev) · [**在 Colab 运行**](https://colab.research.google.com/github/QwenAudio/Qwen-Audio-Jev/blob/main/examples/first_audio_decision.ipynb) · [31 个任务示例](examples/TASKS.zh-CN.md) · [GPU 部署](#快速开始) · [用 FunASR 微调](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/task-guide_zh.md)
 
+<details>
+<summary><strong>直接用 Python 试用 Tiny，无需下载权重</strong></summary>
+
+用 `python -m pip install gradio_client` 安装客户端。下面的代码把四秒公开样例的网址发给 [Hugging Face Space](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev)，由服务端在 CPU 上运行 Tiny。无需登录或克隆仓库。
+
+```python
+from gradio_client import Client, handle_file
+
+client = Client("FunAudioLLM/qwen-audio-jev", token=False, verbose=False)
+clip = "https://raw.githubusercontent.com/QwenAudio/Qwen-Audio-Jev/main/examples/audios/choice.wav"
+result, _ = client.predict(
+    mode="choice",
+    question="Listen to audio_0 and identify the instrument family.",
+    audio_0=handle_file(clip),
+    api_name="/decide_tiny",
+)
+for item in result["confidences"]:
+    print(f"{item['label']}: {item['confidence']:.2%}")
+```
+
+实测十选一时，`bass`（贝斯）的概率是 99.84%。在 `client.predict()` 的参数里加上 `options_text="bass\nguitar\nflute",` 再运行一次。改成三选一后，贝斯的概率变为 99.93%。同一段音频的结果会随候选项变化。处理私密录音时，请使用下方的本地运行方式。
+
+</details>
+
 ## 在 CPU 上试用 Tiny
 
 在 Linux x86-64 或搭载 Apple 芯片的 Mac 上，[无需克隆仓库即可运行 CLI](https://www.funasr.com/deploy/qwen-audio-jev.html)。下载权重前先检查请求和音频路径，运行后可与指南中链接的 FunASR Python 示例对比结果。
