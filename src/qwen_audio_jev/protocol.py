@@ -290,8 +290,8 @@ def response_for(bundle, probabilities):
                         score_values=bundle.get("score_values"))}}
 
 
-def validate_response(bundle, response):
-    """Reject malformed, mismatched or non-finite backend results."""
+def _validated_probabilities(bundle, response):
+    """Validate a backend response and recover its probabilities in request order."""
     qid = bundle["question_id"]
     question = bundle["request"]["questions"][qid]
     if not isinstance(response, dict) or response.get("model") != _response_model(bundle):
@@ -313,6 +313,12 @@ def validate_response(bundle, response):
     expected = response_for(bundle, probabilities)
     if answer != expected["answers"][qid]:
         raise ValueError("Backend response value disagrees with its probabilities/criteria")
+    return probabilities
+
+
+def validate_response(bundle, response):
+    """Reject malformed, mismatched or non-finite backend results."""
+    _validated_probabilities(bundle, response)
     return response
 
 
@@ -349,13 +355,7 @@ def validate_stream_response(bundle, response):
     samples = response.get("audio_samples")
     if type(samples) is not int or samples <= 0:
         raise ValueError("Invalid streaming audio sample count")
-    probabilities = []
-    qid = bundle["question_id"]
-    question = bundle["request"]["questions"][qid]
-    for step in response.get("steps", []):
-        answer = validate_response(bundle, step["response"])["answers"][qid]
-        probabilities.append(answer["noul"] if question["type"] == "noul" else
-                             list(answer["probabilities"].values()))
+    probabilities = [_validated_probabilities(bundle, step["response"]) for step in response.get("steps", [])]
     if response != stream_response_for(bundle, probabilities, samples):
         raise ValueError("Streaming timestamps or chunk metadata are inconsistent")
     return response
