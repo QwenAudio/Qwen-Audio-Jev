@@ -15,6 +15,22 @@ AUDIO = str(Path(__file__).resolve().parents[1] / 'examples/audios/noul-referenc
 
 
 class StreamingProtocolTests(unittest.TestCase):
+    def test_stream_validation_uses_criteria_order_after_json_round_trip(self):
+        for task, criteria in (("choice", ["speech", "music"]), ("score", ["low", "high"])):
+            with self.subTest(task=task):
+                request = normalize_request(dict(task=task, question="Rate this clip", criteria=criteria,
+                                                audio=AUDIO, streaming=True))
+                data = bundle_for(request)
+                response = stream_response_for(data, [[.8, .2], [.3, .7]], 3000)
+                for step in response["steps"]:
+                    answer = step["response"]["answers"]["q1"]
+                    answer["probabilities"] = dict(reversed(answer["probabilities"].items()))
+                decoded = json.loads(json.dumps(response))
+                self.assertEqual(validate_stream_response(data, decoded), response)
+                decoded["steps"][0]["end_sample"] += 1
+                with self.assertRaises(ValueError):
+                    validate_stream_response(data, decoded)
+
     def test_one_stream_and_explicit_padding_are_required(self):
         base = dict(task="noul", question="Speech?", audio=AUDIO, streaming=True)
         for changes in ({"streaming": "true"}, {"audio": [AUDIO, AUDIO]},
