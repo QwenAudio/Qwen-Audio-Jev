@@ -355,7 +355,20 @@ def validate_stream_response(bundle, response):
     samples = response.get("audio_samples")
     if type(samples) is not int or samples <= 0:
         raise ValueError("Invalid streaming audio sample count")
-    probabilities = [_validated_probabilities(bundle, step["response"]) for step in response.get("steps", [])]
+    steps = response.get("steps")
+    if not isinstance(steps, list):
+        raise ValueError("Expected a list of streaming steps")
+    # Dict equality alone treats True as 1 and False as 0.
+    if isinstance(response.get("padded_samples"), bool):
+        raise ValueError("Invalid streaming padding count")
+    probabilities = []
+    for step in steps:
+        if not isinstance(step, dict):
+            raise ValueError("Expected a streaming step object")
+        if any(isinstance(step.get(key), bool) for key in
+               ("step", "end_sample", "time_seconds", "padded_samples", "score_level")):
+            raise ValueError("Streaming step metadata must be numeric")
+        probabilities.append(_validated_probabilities(bundle, step.get("response")))
     if response != stream_response_for(bundle, probabilities, samples):
         raise ValueError("Streaming timestamps or chunk metadata are inconsistent")
     return response

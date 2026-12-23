@@ -15,6 +15,19 @@ AUDIO = str(Path(__file__).resolve().parents[1] / 'examples/audios/noul-referenc
 
 
 class StreamingProtocolTests(unittest.TestCase):
+    def test_reject_malformed_steps_and_boolean_chunk_metadata(self):
+        request = normalize_request(dict(task="score", question="SNR?", criteria=["low", "high"],
+                                        audio=AUDIO, streaming=True))
+        data = bundle_for(request)
+        response = stream_response_for(data, [[.8, .2]], 2559)
+        step = response["steps"][0]
+        for steps in (None, [None], [{}], [{**step, "step": True}],
+                      [{**step, "padded_samples": True}], [{**step, "score_level": False}]):
+            with self.subTest(steps=steps), self.assertRaises(ValueError):
+                validate_stream_response(data, {**response, "steps": steps})
+        with self.assertRaises(ValueError):
+            validate_stream_response(data, {**response, "padded_samples": True})
+
     def test_stream_validation_uses_criteria_order_after_json_round_trip(self):
         for task, criteria in (("choice", ["speech", "music"]), ("score", ["low", "high"])):
             with self.subTest(task=task):
