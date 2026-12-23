@@ -24,9 +24,11 @@ scalar CSV cannot represent frame-aligned supervision. See the
 
 ## Infer and evaluate
 
+Inference defaults to [one visible GPU](../../../docs/environment.md#select-one-gpu). For Tiny on CPU, add `--gpus 0` to `benchmark/run.py`.
+
 ```bash
 python benchmark/run.py --data data/speech_activity/eval.jsonl --validate-only
-CUDA_VISIBLE_DEVICES=0 python benchmark/run.py --data data/speech_activity/eval.jsonl \
+python benchmark/run.py --data data/speech_activity/eval.jsonl \
   --checkpoint "$JEV_CHECKPOINT" --output runs/speech_activity/predictions.jsonl
 python benchmark/evaluate.py --data data/speech_activity/eval.jsonl \
   --predictions runs/speech_activity/predictions.jsonl --output runs/speech_activity/metrics.json

@@ -167,9 +167,11 @@ tutorial examples use `split=demo`. The trainer rejects demo records by default.
 Use independent training data for real adaptation. Five examples demonstrate
 formats and cannot establish benchmark or training quality.
 
+Training uses [one visible GPU](../docs/environment.md#select-one-gpu). Validation runs without a GPU.
+
 ```bash
 python finetune/train.py --data my-data/train.jsonl --validate-only
-CUDA_VISIBLE_DEVICES=0 python finetune/train.py --data my-data/train.jsonl \
+python finetune/train.py --data my-data/train.jsonl \
   --checkpoint "$JEV_CHECKPOINT" --output runs/my-task-sft --trainable heads
 ```
 

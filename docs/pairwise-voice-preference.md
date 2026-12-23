@@ -22,8 +22,10 @@ Create a UTF-8 JSONL file with one unique ID per pair. List recording A first an
 
 From the repository root, run the [pairwise example](../examples/pairwise_voice_preference.py) with a local checkpoint. Each pair adds four decisions to one resident model session. Use a separate manifest per language or voice combination for group-specific summaries.
 
+Use [one visible GPU](environment.md#select-one-gpu) and keep the allocation from your scheduler.
+
 ```sh
-CUDA_VISIBLE_DEVICES=0 python examples/pairwise_voice_preference.py \
+python examples/pairwise_voice_preference.py \
   --checkpoint "$JEV_CHECKPOINT" --pairs pairs.jsonl > preferences.json
 ```
 

@@ -45,9 +45,11 @@ Read the [data format guide](../../../finetune/README.md). Choice targets are
 exact candidate keys, Noul targets are probabilities in 0–1, and Score targets
 are continuous native levels in 0..K−1. Streaming targets/masks align to 160 ms steps.
 
+Training uses [one visible GPU](../../../docs/environment.md#select-one-gpu). Validation runs without a GPU.
+
 ```bash
 python finetune/train.py --data examples/tasks/prosody/samples.jsonl --allow-eval-examples --validate-only
-CUDA_VISIBLE_DEVICES=0 python finetune/train.py \
+python finetune/train.py \
   --data examples/tasks/prosody/samples.jsonl --allow-eval-examples \
   --checkpoint "$JEV_CHECKPOINT" --output runs/prosody-sft --trainable heads
 ```

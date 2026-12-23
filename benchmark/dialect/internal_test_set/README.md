@@ -30,8 +30,10 @@ PYTHONPATH=src python benchmark/dialect/internal_test_set/demo.py --dialect 客�
 For a fresh model prediction, install the [HF environment](../../../docs/huggingface.md#dependencies),
 set `JEV_CHECKPOINT` to the complete **Tiny** checkpoint, and omit `--recorded`:
 
+For GPU inference, use [one visible GPU](../../../docs/environment.md#select-one-gpu) and keep the allocation from your scheduler.
+
 ```bash
-CUDA_VISIBLE_DEVICES=0 PYTHONPATH=src python benchmark/dialect/internal_test_set/demo.py \
+PYTHONPATH=src python benchmark/dialect/internal_test_set/demo.py \
   --dialect 粤语 --checkpoint "$JEV_CHECKPOINT"
 ```
 
@@ -64,7 +66,7 @@ assumes dialect audio; it does not itself test whether the input is Mandarin.
 ```bash
 PYTHONPATH=src python benchmark/run.py \
   --data benchmark/dialect/internal_test_set/samples.jsonl --validate-only
-CUDA_VISIBLE_DEVICES=0 PYTHONPATH=src python benchmark/run.py \
+PYTHONPATH=src python benchmark/run.py \
   --data benchmark/dialect/internal_test_set/samples.jsonl \
   --checkpoint "$JEV_CHECKPOINT" --output runs/internal-dialect/predictions.jsonl
 PYTHONPATH=src python benchmark/evaluate.py \

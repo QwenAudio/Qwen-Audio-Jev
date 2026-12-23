@@ -4,6 +4,7 @@ import importlib.util
 import io
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -24,6 +25,24 @@ def load_script(name):
 
 DEPENDENCIES = load_script("install_dependencies")
 SETUP = load_script("setup_hf")
+
+
+class GpuAllocationExamples(unittest.TestCase):
+    def test_commands_preserve_gpu_visibility(self):
+        root = SCRIPTS.parent
+        for folder in ("benchmark", "docs", "examples", "finetune"):
+            for path in (root / folder).rglob("*.md"):
+                with self.subTest(path=str(path.relative_to(root))):
+                    text = path.read_text(encoding="utf-8")
+                    for block in re.findall(r"^```(?:bash|sh)\n(.*?)^```", text, re.M | re.S):
+                        self.assertNotRegex(block, r"(?m)^\s*(?:export\s+)?CUDA_VISIBLE_DEVICES=")
+
+    def test_esc10_checks_visible_devices_without_selecting_one(self):
+        path = SCRIPTS.parent / "finetune" / "esc10.ipynb"
+        cells = json.loads(path.read_text(encoding="utf-8"))["cells"]
+        code = "\n".join("".join(cell["source"]) for cell in cells if cell["cell_type"] == "code")
+        self.assertNotIn('os.environ.setdefault("CUDA_VISIBLE_DEVICES"', code)
+        self.assertIn("torch.cuda.device_count() != 1", code)
 
 
 class DependencyInstallTests(unittest.TestCase):
