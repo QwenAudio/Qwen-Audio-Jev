@@ -1,5 +1,6 @@
 # Modified for Qwen-Audio-Jev; see portability_changes.json.
 # Local audio decoding adapted from FunASR.
+import math
 import shutil
 import subprocess
 
@@ -32,7 +33,8 @@ def load_audio(path, *, duration):
                          "runs in this environment and the input audio is readable")
     samples = np.frombuffer(result.stdout, dtype=np.float32)
     if duration >= 0:
-        samples = samples[:int(duration * rate)]
+        # A WAV duration can round-trip to one float below the exact sample count.
+        samples = samples[:int(math.nextafter(duration * rate, math.inf))]
     if samples.size == 0:
         raise ValueError("FFmpeg did not decode any audio samples")
     return torch.from_numpy(samples.copy())

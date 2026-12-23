@@ -39,7 +39,7 @@
       "published_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     "Runtime/FunASR/funasr/utils/load_utils.py": {
-      "published_sha256": "0e045a2fe3f6d758ac2f5f57b92dd097a7c066494d25bf57c13dea73099cff07",
+      "published_sha256": "1514cdab5be230c7359f598a2d09ac1282b2afbaaf23732a64ab8ee18fdb31ab",
       "source_sha256": "7d4db64f0745564ed51a537aaccc2d51557184a3fdd51d41abf6c59d1c7b3234"
     }
   }
