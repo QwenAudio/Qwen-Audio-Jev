@@ -35,9 +35,11 @@ clip label cannot substitute for aligned streaming supervision.
 
 ## Infer and evaluate
 
+Inference defaults to [one visible GPU](../../../docs/environment.md#select-one-gpu). For Tiny on CPU, add `--gpus 0` to `benchmark/run.py`.
+
 ```bash
 python benchmark/run.py --data data/streaming_snr/eval.jsonl --validate-only
-CUDA_VISIBLE_DEVICES=0 python benchmark/run.py --data data/streaming_snr/eval.jsonl \
+python benchmark/run.py --data data/streaming_snr/eval.jsonl \
   --checkpoint "$JEV_CHECKPOINT" --output runs/streaming_snr/predictions.jsonl
 python benchmark/evaluate.py --data data/streaming_snr/eval.jsonl \
   --predictions runs/streaming_snr/predictions.jsonl --output runs/streaming_snr/metrics.json

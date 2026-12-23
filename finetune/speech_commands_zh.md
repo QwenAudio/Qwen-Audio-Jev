@@ -32,6 +32,8 @@ python benchmark/prepare_speech_commands.py \
 
 使用 Linux、一张支持原生 BF16 的 GPU、FFmpeg 以及 CUDA 版本相匹配的 PyTorch 和 TorchAudio。保持在前一步的同一个 Bash 中。以下命令会下载指定版本的 FunASR 和原版模型，先在 CPU 上逐条检查清单，再开始训练。[FunASR 训练环境](https://github.com/modelscope/FunASR/blob/02926a2e583ceecc75a049c6f75085b64be87da9/examples/qwen_audio_jev/finetune/README_zh.md)
 
+训练前请检查[单卡环境](../docs/environment.md#select-one-gpu)。使用调度器或容器时，保留已分配的 GPU 编号或 UUID。
+
 ```bash
 git clone https://github.com/modelscope/FunASR.git "$WORK/FunASR"
 git -C "$WORK/FunASR" checkout --detach 02926a2e583ceecc75a049c6f75085b64be87da9
@@ -39,7 +41,6 @@ export RECIPE="$WORK/FunASR/examples/qwen_audio_jev/finetune"
 python -m pip install -e "$WORK/FunASR[train]" -r "$JEV_SOURCE/requirements/hf.txt" openai-whisper
 hf download FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny \
   --revision 63057b786f90c0faf5a98ffaa285e05c9bb76a5d --local-dir "$WORK/original"
-export CUDA_VISIBLE_DEVICES=0
 export PYTHONPATH="$JEV_SOURCE/src${PYTHONPATH:+:$PYTHONPATH}"
 inputs=(--jev-source "$JEV_SOURCE" --checkpoint "$WORK/original" --seq-length 2048
         --train "$WORK/subset/train.jsonl" --validation "$WORK/subset/validation.jsonl")

@@ -54,6 +54,8 @@ with native BF16 support. Keep the variables from the previous block in the
 same shell. Clone FunASR into a new directory under `WORK` and install the
 training dependencies. [FunASR setup](https://github.com/modelscope/FunASR/blob/02926a2e583ceecc75a049c6f75085b64be87da9/examples/qwen_audio_jev/finetune/README.md)
 
+For training, use [one visible GPU](../docs/environment.md#select-one-gpu) and keep the allocation from your scheduler.
+
 ```bash
 git clone https://github.com/modelscope/FunASR.git "$WORK/FunASR"
 git -C "$WORK/FunASR" checkout --detach 02926a2e583ceecc75a049c6f75085b64be87da9
@@ -61,7 +63,6 @@ export RECIPE="$WORK/FunASR/examples/qwen_audio_jev/finetune"
 python -m pip install -e "$WORK/FunASR[train]" -r "$JEV_SOURCE/requirements/hf.txt" openai-whisper
 hf download FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny \
   --revision 63057b786f90c0faf5a98ffaa285e05c9bb76a5d --local-dir "$WORK/original"
-export CUDA_VISIBLE_DEVICES=0
 export PYTHONPATH="$JEV_SOURCE/src${PYTHONPATH:+:$PYTHONPATH}"
 inputs=(--jev-source "$JEV_SOURCE" --checkpoint "$WORK/original" --seq-length 2048
         --train "$WORK/subset/train.jsonl" --validation "$WORK/subset/validation.jsonl")

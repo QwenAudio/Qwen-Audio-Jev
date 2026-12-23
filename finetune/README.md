@@ -410,11 +410,13 @@ The following GPU example uses the language data from your own recordings.
 For the six command recordings, continue with the FunASR trainer using the
 training and validation paths in `$DATA`.
 
+For GPU runs, use [one visible GPU](../docs/environment.md#select-one-gpu) and keep the allocation from your scheduler.
+
 ```bash
 # Validate labels, paths and streaming alignment without weights or a GPU.
 python finetune/train.py --data data/my-language/train.jsonl --validate-only
 
-CUDA_VISIBLE_DEVICES=0 python finetune/train.py \
+python finetune/train.py \
   --data data/my-language/train.jsonl --checkpoint "$JEV_CHECKPOINT" \
   --output runs/my-language-sft --trainable heads --epochs 3 --learning-rate 0.0001
 

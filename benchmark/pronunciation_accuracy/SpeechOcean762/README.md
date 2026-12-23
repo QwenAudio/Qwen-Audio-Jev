@@ -22,9 +22,11 @@ Use `--revision` with the recorded conversion commit for a repeated download.
 
 ## Infer and evaluate
 
+Inference defaults to [one visible GPU](../../../docs/environment.md#select-one-gpu). For Tiny on CPU, add `--gpus 0` to `benchmark/run.py`.
+
 ```bash
 python benchmark/run.py --data data/pronunciation_accuracy/eval.jsonl --validate-only
-CUDA_VISIBLE_DEVICES=0 python benchmark/run.py --data data/pronunciation_accuracy/eval.jsonl \
+python benchmark/run.py --data data/pronunciation_accuracy/eval.jsonl \
   --checkpoint "$JEV_CHECKPOINT" --output runs/pronunciation_accuracy/predictions.jsonl
 python benchmark/evaluate.py --data data/pronunciation_accuracy/eval.jsonl \
   --predictions runs/pronunciation_accuracy/predictions.jsonl --output runs/pronunciation_accuracy/metrics.json

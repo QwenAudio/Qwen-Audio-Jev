@@ -33,6 +33,8 @@ Install the HF environment described in the root README and set
 `pip install -r requirements/benchmark.txt`. Validation and scoring of prepared
 JSONL use the Python standard library; real inference requires the HF environment.
 
+Inference defaults to [one visible GPU](../docs/environment.md#select-one-gpu). For Tiny on CPU, add `--gpus 0` to `benchmark/run.py`.
+
 ```bash
 # Download five records from one language to check acquisition and conversion.
 python benchmark/prepare.py --task language --hf --split test \
@@ -43,7 +45,7 @@ python benchmark/run.py --data data/fleurs-smoke/eval.jsonl --validate-only
 # Each record stores the resolved source revision.
 python benchmark/prepare.py --task language --hf --split test \
   --output data/fleurs20/eval.jsonl
-CUDA_VISIBLE_DEVICES=0 python benchmark/run.py \
+python benchmark/run.py \
   --data data/fleurs20/eval.jsonl --checkpoint "$JEV_CHECKPOINT" \
   --output runs/fleurs20/predictions.jsonl
 python benchmark/evaluate.py --data data/fleurs20/eval.jsonl \
