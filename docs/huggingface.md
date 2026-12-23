@@ -1,7 +1,7 @@
 # HF Models and Loading
 
 `JevForAudioDecision` extends Hugging Face `PreTrainedModel`. It includes an
-audio encoder, an adaptor, a native Qwen3.5 backbone from Transformers 5.3.0,
+audio encoder, an adaptor, a native Qwen3.5 backbone from Transformers,
 and the Choice, Noul, and Score decision heads. Qwen-Audio-3.1-Jev uses a mixture-of-experts
 (MoE) language model, while Qwen-Audio-3.1-Jev-Tiny uses a dense language model.
 `JevProcessor` prepares the audio and question, and the model returns logits
@@ -104,10 +104,11 @@ See [Inference Environments and Model Weights](environment.md) for BF16 weight s
 
 ## Ask your own questions with the Transformers decision pipeline
 
-The original Tiny checkpoint accepts Choice, Noul and Score questions in Transformers 5.26.0. In a fresh Python 3.12 environment, install the CPU dependencies below and put FFmpeg on your PATH. The native SDK uses a separate environment with Transformers 5.3.0.
+The original Tiny checkpoint accepts Choice, Noul and Score questions through its custom decision pipeline. This example was tested with Python 3.12, PyTorch 2.10.0 and Transformers 5.26.0. Keep compatible packages already installed and put FFmpeg on your PATH. Review the code at the specified model revision before enabling `trust_remote_code`.
 
 ```bash
-python -m pip install "torch==2.10.0" "transformers==5.26.0"
+python -m pip install torch "transformers>=5.3.0"
+python -m pip check
 ```
 
 The example fetches a five-second ESC-50 recording of sea waves by ikbenraar (CC BY). Transformers downloads and caches the pinned Tiny checkpoint on the first run. [Recording credit and license](https://github.com/karolpiczak/ESC-50/blob/33c8ce9eb2cf0b1c2f8bcf322eb349b6be34dbb6/LICENSE#L510)
@@ -157,8 +158,8 @@ For your own recording, replace `audio` in `assets` with a local WAV path and ed
 
 The fine-tuned ESC-10 checkpoint accepts a recording directly through the
 Transformers audio classification pipeline. Its training question and ten sound
-labels are fixed. On a CPU, install PyTorch, Transformers 5.3.0 and FFmpeg,
-then point the pipeline at a local recording.
+labels are fixed. Use the CPU dependencies above and point the pipeline at a local
+recording. The ESC-10 example was also tested with Transformers 5.3.0.
 
 ```python
 from transformers import pipeline
@@ -203,12 +204,13 @@ and score mappings, use `JevModel.predict()` as shown in the
 
 ## Transcribe and identify the language in one process
 
-FunASR transcribes the speech. Jev-Tiny scores the same recording against three candidate languages. Both models run on CPU in one Python process with [SDK 0.6.1](dependencies.md#install-from-a-wheel) or a checkout containing [#138](https://github.com/QwenAudio/Qwen-Audio-Jev/pull/138). If SDK 0.6.0 has already loaded the audio frontend, upgrade and restart the Python process or notebook kernel.
+FunASR transcribes the speech. Jev-Tiny scores the same recording against three candidate languages. Both models run on CPU in one Python process with [SDK 0.6.1 or later](dependencies.md#install-from-a-wheel) or a checkout containing [#138](https://github.com/QwenAudio/Qwen-Audio-Jev/pull/138). If SDK 0.6.0 has already loaded the audio frontend, upgrade and restart the Python process or notebook kernel.
 
 Start in the repository root with the native SDK and its `hf` dependencies installed. Install FunASR in that environment and point the variables at local model directories. The example uses [Paraformer](https://modelscope.cn/models/iic/speech_seaco_paraformer_large_asr_nat-zh-cn-16k-common-vocab8404-pytorch) and the [original Tiny checkpoint](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny/tree/63057b786f90c0faf5a98ffaa285e05c9bb76a5d).
 
 ```bash
-python -m pip install -U funasr
+python -m pip install funasr
+python -m pip check
 export ASR_CHECKPOINT=/path/to/paraformer
 export JEV_CHECKPOINT=/path/to/jev-tiny
 ```

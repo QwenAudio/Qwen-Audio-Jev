@@ -1,6 +1,6 @@
 # Run Jev-Tiny on Apple silicon with MLX
 
-The community MLX-VLM runtime runs the original Jev-Tiny checkpoint on the Apple GPU. It supports one- and two-recording decisions and a streaming session for 16 kHz mono waveform packets. This walkthrough was tested on an Apple M4 with 16 GB of unified memory, macOS 26.5.1 and Python 3.12. [Upstream Jev implementation](https://github.com/Neywa-Labs/mlx-vlm/tree/v0.8.3/mlx_vlm/models/qwen_audio_jev) · [Original Tiny weights and license](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny/tree/63057b786f90c0faf5a98ffaa285e05c9bb76a5d)
+The community MLX-VLM runtime runs the original Jev-Tiny checkpoint on the Apple GPU. It supports one- and two-recording decisions and a streaming session for 16 kHz mono waveform packets. This walkthrough was tested on an Apple M4 with MLX-VLM 0.8.3, 16 GB of unified memory, macOS 26.5.1 and Python 3.12. [Upstream Jev implementation](https://github.com/Neywa-Labs/mlx-vlm/tree/v0.8.3/mlx_vlm/models/qwen_audio_jev) · [Original Tiny weights and license](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny/tree/63057b786f90c0faf5a98ffaa285e05c9bb76a5d)
 
 ## Install and download
 
@@ -9,7 +9,8 @@ From the root of the Jev repository, create an environment for MLX-VLM and downl
 ```bash
 python3.12 -m venv .venv-mlx
 source .venv-mlx/bin/activate
-python -m pip install "mlx-vlm==0.8.3"
+python -m pip install mlx-vlm huggingface-hub
+python -m pip check
 export JEV_CHECKPOINT="$(hf download --quiet FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny --revision 63057b786f90c0faf5a98ffaa285e05c9bb76a5d)"
 ```
 

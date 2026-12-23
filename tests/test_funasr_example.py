@@ -27,6 +27,24 @@ class FunASRExampleTest(unittest.TestCase):
                 for line in installs:
                     self.assertNotRegex(line, r"(?i)\bfunasr\s*==")
 
+    def test_default_install_examples_allow_compatible_packages(self):
+        guides = [
+            "docs/canton-bite.md", "docs/flide.md", "docs/funasr-segment-attributes-zh.md",
+            "docs/huggingface.md", "docs/oida-audio-routing.md", "docs/speech-regions.md",
+            "docs/tiny-mlx.md", "docs/tiny-onnx.md", "docs/vllm.md", "docs/voice-turns.md",
+            "finetune/ms_swift/README.md",
+        ]
+        for name in guides:
+            with self.subTest(guide=name):
+                text = (ROOT / name).read_text(encoding="utf-8")
+                commands = text.replace("\\\n", " ").splitlines()
+                installs = [line for line in commands if "pip install" in line]
+                self.assertTrue(installs)
+                for line in installs:
+                    self.assertNotIn("==", line)
+                    self.assertNotIn("jev/Qwen-Audio-Jev/requirements/hf.txt", line)
+                    self.assertNotIn("sdk-v0.4.1/", line)
+
     def test_calling_example_score_request(self):
         name = "examples/CALLING_EXAMPLES.md"
         section = (ROOT / name).read_text(encoding="utf-8").split(

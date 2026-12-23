@@ -12,8 +12,8 @@ From a Qwen-Audio-Jev checkout, use Python 3.11 in a POSIX shell. The model and 
 work=$(mktemp -d)
 python3.11 -m venv "$work/venv"
 . "$work/venv/bin/activate"
-python -m pip install numpy==2.4.6 onnxruntime==1.32.0 tokenizers==0.23.3 huggingface-hub==2.6.0 \
-  'qwen-audio-jev @ https://github.com/QwenAudio/Qwen-Audio-Jev/releases/download/sdk-v0.4.1/qwen_audio_jev-0.4.1-py3-none-any.whl#sha256=a25034920b5d83550f7ea8cbc746b10721d6557afe1bb0d897e536bf54733c78'
+python -m pip install . numpy onnxruntime tokenizers huggingface-hub
+python -m pip check
 git clone -q https://github.com/kkrishnan90/gemini-3-8-live-chro-avatar-demo.git "$work/avatar"
 git -C "$work/avatar" checkout -q --detach 107c61eeb82efa0b081c574587c014be3ebf09c2
 export PYTHONPATH="$work/avatar"
@@ -24,6 +24,8 @@ hf download FunAudioLLM/Jev-Tiny-Voice-Turn-Replay --repo-type dataset \
   --revision 5d22253b2eba2401032031ec5cc35c0655d59ffa --local-dir "$work/clips"
 python examples/voice_turn_replay.py --model-dir "$work/model" "$work/clips/audio/"*.wav
 ```
+
+The original replay used SDK 0.4.1, NumPy 2.4.6, ONNX Runtime 1.32.0, Tokenizers 0.23.3 and huggingface-hub 2.6.0. The command above installs the SDK from your checkout.
 
 Replace the WAV arguments in the last command with your own mono, 16 kHz, signed 16-bit PCM WAVs. Each output line contains the recording hash and two runs with fresh session state. The script adds 320 ms of initial silence, pads the final 160 ms window and appends 2.56 seconds of silence so the engine can finish the turn. The avatar's speaking flag stays fixed for each run. The recording contains only the input channel.
 

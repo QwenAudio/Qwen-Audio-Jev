@@ -31,12 +31,13 @@ ffmpeg -loglevel error -i examples/audios/tasks/601158e75e991eeff3dface8.wav \
   -c:a pcm_s16le conversation.wav
 ```
 
-在单独的 Python 3.12 环境中准备 FunASR。与 Jev 分开运行，使每个进程加载自己版本的音频前端。首次获取四个上游模型需要约 2.3 GB。
+在单独的 Python 3.12 环境中准备 FunASR。已有可用的 FunASR 环境时，直接使用该环境的 Python，保留相互兼容的 PyTorch 和 TorchAudio。与 Jev 分开运行，使每个进程加载自己版本的音频前端。首次获取四个上游模型需要约 2.3 GB。
 
 ```bash
 python3.12 -m venv .venv-funasr
-.venv-funasr/bin/python -m pip install torch==2.10.0 torchaudio==2.10.0 \
-  funasr modelscope==1.40.3 'scikit-learn>=1.3' umap-learn
+.venv-funasr/bin/python -m pip install torch torchaudio \
+  funasr modelscope 'scikit-learn>=1.3' umap-learn
+.venv-funasr/bin/python -m pip check
 ```
 
 以下 Python 代码用 Paraformer 转写、FSMN-VAD 切语音、CAM++ 做匿名说话人聚类，并加载标点模型。将代码保存为 `transcribe.py`，运行 `.venv-funasr/bin/python transcribe.py`。

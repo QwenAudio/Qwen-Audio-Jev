@@ -191,12 +191,12 @@ For local CPU transcription, use Python 3.12 in a separate environment.
 Set `FW_MODEL` to a trusted, already downloaded CTranslate2 Whisper directory
 containing `model.bin`, `config.json`, `tokenizer.json` and any other files
 shipped with the model. Keep the tokenizer local. Choose a model that
-supports the language you pass. Run from the repository root.
+supports the language you pass. Run from the repository root. The reference run used faster-whisper 1.2.1.
 
 ```bash
 python3.12 -m venv .venv-transcribe
 . .venv-transcribe/bin/activate
-python -m pip install faster-whisper==1.2.1
+python -m pip install faster-whisper
 export FW_MODEL=/absolute/path/to/local/faster-whisper-model
 PYTHONPATH=src python examples/speech_regions.py --demo \
   --captions examples/speech_regions_partial.srt \

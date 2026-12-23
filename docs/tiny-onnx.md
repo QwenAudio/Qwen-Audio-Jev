@@ -10,7 +10,8 @@ Start in the root of this repository with Python 3.12, Git and FFmpeg on your PA
 jev_onnx_work=$(mktemp -d)
 python3.12 -m venv "$jev_onnx_work/env"
 . "$jev_onnx_work/env/bin/activate"
-python -m pip install . onnxruntime==1.32.0 tokenizers==0.23.3 numpy==2.5.5 huggingface-hub==2.6.0
+python -m pip install . onnxruntime tokenizers numpy huggingface-hub
+python -m pip check
 git clone https://huggingface.co/spaces/ahmadw/Qwen-Audio-Jev-Tiny-ONNX "$jev_onnx_work/runtime"
 git -C "$jev_onnx_work/runtime" checkout --detach fbee0b143da67aad8238cfe509b9d156460b8bb4
 export PYTHONPATH="$jev_onnx_work/runtime${PYTHONPATH:+:$PYTHONPATH}"
@@ -18,6 +19,8 @@ export JEV_ONNX_MODEL="$jev_onnx_work/model"
 hf download ahmadw/Qwen-Audio-3.1-Jev-Tiny-ONNX-INT8 \
   --revision cd8c9050f7287a2e173518183be47252e2ea4bd3 --local-dir "$JEV_ONNX_MODEL"
 ```
+
+The reference run used ONNX Runtime 1.32.0, Tokenizers 0.23.3, NumPy 2.5.5 and huggingface-hub 2.6.0. The optional specialist heads used safetensors 0.8.0.
 
 ## Make a decision
 
@@ -54,7 +57,7 @@ Use a [compact export from FunASR](../finetune/README.md) with the original Tiny
 Use the setup environment above to try the MInDS-14 banking head on a caller asking to change an address.
 
 ```sh
-python -m pip install safetensors==0.8.0
+python -m pip install safetensors
 jev_head="$jev_onnx_work/minds14"
 hf download FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-MInDS14-en-US \
   decision-head.json choice.safetensors request.json example.wav \
@@ -80,7 +83,7 @@ Read the label and all 14 probabilities under `answers.banking_intent`. Omit `--
 The Speech Commands fine-tune distinguishes ten English commands, other words and recordings with no speech. With the setup above, add the 128 KiB Choice head to the existing INT8 graphs at startup. The graph files stay in place. The runner uses CPU ONNX Runtime, NumPy and the fixed training question and label order.
 
 ```sh
-python -m pip install safetensors==0.8.0
+python -m pip install safetensors
 hf download FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-Speech-Commands adapters/choice.safetensors \
   --revision 9afcace609c64bcd7645d468a9a5494e0ff7ccbb --local-dir "$jev_onnx_work/specialist"
 hf download FunAudioLLM/Jev-Tiny-Speech-Commands-v2-Test examples/unknown.wav --repo-type dataset \

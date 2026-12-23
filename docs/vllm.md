@@ -10,16 +10,29 @@ For incoming waveforms, use a [native live session](streaming.md#receive-wavefor
 
 Use Linux with one BF16-capable NVIDIA GPU, a compatible CUDA driver and FFmpeg
 on `PATH`. From the root of the Qwen-Audio-Jev checkout, create a separate
-Python 3.12 environment for the tested vLLM and Transformers versions. The
-FunASR pin below contains the Jev engine on `main`.
+Python 3.12 environment. vLLM selects specific PyTorch wheels and constrains
+Transformers, so install these packages together. Keep your existing HF
+environment separate.
 
 ```sh
 python3.12 -m venv .venv-vllm
 . .venv-vllm/bin/activate
-python -m pip install "vllm==0.19.1" "torch==2.10.0" "torchaudio==2.10.0" \
-  "transformers==5.5.4" openai-whisper \
-  "funasr @ git+https://github.com/modelscope/FunASR.git@9d3e62bc052fbcb4121caf80394806eef35622ca" -e .
+python -m pip install vllm torch torchaudio transformers openai-whisper funasr -e .
+python -m pip check
+python -c "from funasr.auto.auto_model_vllm import AutoModelVLLM; print(AutoModelVLLM)"
 ```
+
+The import checks the FunASR entry point. Verify GPU execution with the
+[Tiny example](#command-line) below. For the original GPU setup, use a
+fresh environment and run the following command instead of the install line above.
+
+```sh
+python -m pip install -c requirements/vllm-reference.txt vllm torch torchaudio transformers openai-whisper funasr -e .
+```
+
+The [reference constraints](../requirements/vllm-reference.txt)
+record the tested vLLM, PyTorch, TorchAudio, Transformers and FunASR versions.
+Other combinations depend on driver and engine compatibility.
 
 Download a complete [Tiny or base checkpoint](huggingface.md#weight-downloads).
 The first run prepares a reusable text-backbone cache. Allow about 1.4 GiB of

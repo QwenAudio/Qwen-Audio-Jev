@@ -1,0 +1,6 @@
+# Optional Linux GPU reference for docs/vllm.md. Use with pip install -c.
+vllm==0.19.1
+torch==2.10.0
+torchaudio==2.10.0
+transformers==5.5.4
+funasr @ git+https://github.com/modelscope/FunASR.git@9d3e62bc052fbcb4121caf80394806eef35622ca

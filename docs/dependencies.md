@@ -2,7 +2,7 @@
 
 This setup installs the default Hugging Face backend with Transformers 5.3.0 or later.
 For `--backend vllm`, use the separate [FunASR vLLM installation](vllm.md#installation),
-which pins Transformers 5.5.4.
+which includes optional constraints for reproducing the GPU example.
 
 Follow the [official PyTorch installation instructions](https://pytorch.org/get-started/locally/)
 to install matching PyTorch and TorchAudio builds for your CUDA driver. For Tiny CPU inference, follow the [CPU setup](environment.md#run-jev-tiny-on-cpu). For GPU inference run:

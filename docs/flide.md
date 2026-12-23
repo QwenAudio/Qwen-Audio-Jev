@@ -9,8 +9,11 @@ From a Jev checkout on Linux, set `JEV_CHECKPOINT` to the absolute path of the c
 ```bash
 uv venv --python 3.12 .venv-flide
 source .venv-flide/bin/activate
-uv pip install 'flide==0.2.4' 'torch==2.14.0' 'torchvision==0.29.0' 'transformers==5.26.0'
+uv pip install flide torch torchvision transformers
+uv pip check
 ```
+
+The reference server used Flide 0.2.4, PyTorch 2.14.0, TorchVision 0.29.0 and Transformers 5.26.0. Install the packages together so the resolver can match the binary wheels.
 
 The NVIDIA wheel directories below let cuDNN find its libraries during encoder graph capture. If startup reports `CUDNN_STATUS_SUBLIBRARY_LOADING_FAILED`, check that you set the library path inside the activated environment before starting Flide. Leave the server running in this terminal.
 
