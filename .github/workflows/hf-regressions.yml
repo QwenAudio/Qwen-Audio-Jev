@@ -122,9 +122,12 @@ jobs:
       - name: Prepare FFmpeg for the real WAV processor test
         if: runner.os == 'Linux' && github.event_name != 'workflow_dispatch'
         run: |
+          set -eu
           if ! command -v ffmpeg >/dev/null; then
-            sudo apt-get update
-            sudo apt-get install -y --no-install-recommends ffmpeg
+            mkdir -p "$RUNNER_TEMP/jev-ffmpeg"
+            ln -s "$(python -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())')" "$RUNNER_TEMP/jev-ffmpeg/ffmpeg"
+            echo "$RUNNER_TEMP/jev-ffmpeg" >> "$GITHUB_PATH"
+            export PATH="$RUNNER_TEMP/jev-ffmpeg:$PATH"
           fi
           ffmpeg -version
       - name: Evaluation workflows
