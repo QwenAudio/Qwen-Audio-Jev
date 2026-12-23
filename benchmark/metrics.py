@@ -3,6 +3,7 @@ from bisect import bisect_right
 from collections import Counter
 import math
 from statistics import mean
+import wave
 
 
 def ranks(values):
@@ -112,6 +113,24 @@ def vote_fraction_metrics(rows, probabilities, training):
             'training_target_mean': train_mean, 'baseline_train_records': len(training)}
 
 
+def _check_stream_length(row, response):
+    """A matching step count can still hide a different final audio boundary."""
+    request = row['request']
+    if not request.get('pad_final_chunk'):
+        if response['padded_samples']:
+            raise ValueError(f"{row['id']}: unexpected padding in streaming prediction")
+        return
+    try:
+        with wave.open(request['audio'][0]) as audio:
+            samples = audio.getnframes()
+    except wave.Error:
+        # As in load_examples, leave non-WAV duration checks to the frontend.
+        return
+    if response['audio_samples'] != samples:
+        raise ValueError(f"{row['id']}: streaming prediction has {response['audio_samples']} "
+                         f"samples but the WAV has {samples}")
+
+
 def evaluate(rows, predictions, *, threshold=0.5, choice_calibration=False, noul_vote_baseline=None):
     if not math.isfinite(threshold) or not 0 <= threshold <= 1:
         raise ValueError('threshold must be in [0,1]')
@@ -138,6 +157,7 @@ def evaluate(rows, predictions, *, threshold=0.5, choice_calibration=False, noul
             steps = response['steps']
             if len(steps) != len(row['target']):
                 raise ValueError('Streaming prediction and target counts differ')
+            _check_stream_length(row, response)
             selected = []
             for index, step in enumerate(steps):
                 selected.append((row['target'][index], step['response'], row['supervision_mask'][index]))
