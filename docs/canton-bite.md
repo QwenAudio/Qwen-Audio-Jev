@@ -13,11 +13,15 @@ git sparse-checkout set scripts jev/Qwen-Audio-Jev site/play/game-assets/audio/v
 git checkout --detach a753fcedc0d079618d83699e2ea1de3b05526931
 python3.12 -m venv .venv
 . .venv/bin/activate
-python -m pip install -r jev/Qwen-Audio-Jev/requirements/hf.txt onnxruntime==1.32.0
+python -m pip install torch torchaudio onnxruntime numpy soundfile huggingface-hub \
+  "transformers>=5.3.0" safetensors accelerate regex tqdm einops packaging psutil pyyaml
+python -m pip check
 model_dir=$(python -c "from huggingface_hub import snapshot_download; print(snapshot_download('ViolaStuart/canton-bite-jev-finetuned-onnx', revision='29202f67ff16e6d3c8af05e313a451d9cc9d372e', token=False))")
 PYTHONPATH=jev/Qwen-Audio-Jev/src python scripts/jev_onnx_server.py \
   --onnx-dir "$model_dir" --provider cpu --host 127.0.0.1 --port 3005
 ```
+
+The game includes its own Jev processor. Its bundled HF requirements file fixes the original environment, including Transformers 5.3.0. To reproduce that run in a separate environment, use the bundled file with ONNX Runtime 1.32.0.
 
 Once the server is listening, open a second terminal in the same `game` directory. This sends each of the author's two `npc_mama` voicebank recordings twice. Only the target card changes.
 

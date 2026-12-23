@@ -7,17 +7,19 @@
 This example uses an Apple Silicon Mac with MPS, Python 3.12 and FFmpeg on `PATH`. Start in an empty directory. The first run downloads the original [Tiny checkpoint](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny/tree/452b74754c584ac10f33888e222b9a6a21f729d9), whose weights are licensed CC BY-NC-SA 4.0.
 
 ```bash
-git clone --filter=blob:none --no-checkout https://github.com/QwenAudio/Qwen-Audio-Jev.git jev
-git -C jev switch --detach 470b12b048efefe750c6a8d18a5b5909d976c3ef
+git clone --depth 1 https://github.com/QwenAudio/Qwen-Audio-Jev.git jev
 git clone --filter=blob:none --no-checkout https://github.com/sonicfieldlabs/oida.git oida
 git -C oida switch --detach 1833dc88b818695bc9017edc84624ceac7b8451f
 python3.12 -m venv .venv
-.venv/bin/python -m pip install torch==2.15.0 -r jev/requirements/hf.txt ./jev
+.venv/bin/python -m pip install torch torchaudio './jev[hf]'
+.venv/bin/python -m pip check
 .venv/bin/hf download FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny \
   --revision 452b74754c584ac10f33888e222b9a6a21f729d9 --local-dir tiny
 .venv/bin/python oida/scripts/jev_worker.py --checkpoint "$PWD/tiny" \
   --port 5196 --allow-root "$PWD/jev/examples/audios"
 ```
+
+The original example used [Jev at 470b12b](https://github.com/QwenAudio/Qwen-Audio-Jev/tree/470b12b048efefe750c6a8d18a5b5909d976c3ef) and PyTorch 2.15.0. The commands above use the current SDK and keep the worker and weights fixed.
 
 The worker listens on loopback and accepts absolute file paths under the allowed root. Leave it running. In a second terminal, use the same working directory and check that the worker reports `"ready": true` and `"device": "mps"`.
 

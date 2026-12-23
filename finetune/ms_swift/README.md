@@ -11,14 +11,17 @@ The external plugin uses the ms-swift decision trainer through `swift sft`. It a
 Run the Bash blocks in the same shell from the root of the [Jev repository](https://github.com/QwenAudio/Qwen-Audio-Jev). Use a fresh Python 3.12 environment with FFmpeg on `PATH`. On Linux without a GPU, add `--index-url https://download.pytorch.org/whl/cpu` to the first install command. Allow about 1.9 GB for Tiny and 3.8 GB per full checkpoint. The example saves two checkpoints and the optional resume check saves a third. Only the decision heads are trainable.
 
 ```bash
-python -m pip install 'torch==2.10.0' 'torchaudio==2.10.0'
-python -m pip install -e '.[hf]' 'pyarrow==21.0.0' \
+python -m pip install torch torchaudio
+python -m pip install -e '.[hf]' pyarrow \
   'ms-swift @ https://github.com/modelscope/ms-swift/archive/36aa1d348f907508026deb510a954cc3325159fa.tar.gz'
+python -m pip check
 hf download FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny \
   --revision 63057b786f90c0faf5a98ffaa285e05c9bb76a5d --local-dir jev-tiny
 ```
 
 ## Prepare train and validation data
+
+The plugin uses the decision trainer from the linked ms-swift commit. The CI reference environment pairs PyTorch and TorchAudio 2.10.0 with PyArrow 21.0.0.
 
 The two manifests each contain three examples from different speakers. The converter resolves audio paths relative to the manifest and preserves the order of Choice options. Keep the recordings in place after conversion.
 
