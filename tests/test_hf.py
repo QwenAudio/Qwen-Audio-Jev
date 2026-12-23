@@ -150,6 +150,24 @@ class NativeHFTests(unittest.TestCase):
                         "qwen_audio_jev.hf.processing_jev.AutoTokenizer.from_pretrained", return_value=aligned_tokenizer()):
                     self.assertEqual(JevProcessor.from_pretrained(root).audio_downsample, rate)
 
+    def test_processor_rejects_duplicate_keys_in_request_files(self):
+        from qwen_audio_jev import JevProcessor
+        from streaming_fixtures import aligned_tokenizer
+
+        processor = JevProcessor(aligned_tokenizer(), __file__)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "request.json"
+            (path.parent / "clip.wav").write_bytes(b"unused")
+            for key, fields in (
+                ("question", '"question":"First?", "question":"Second?", "criteria":["x","y"]'),
+                ("music", '"question":"Which?", "criteria":{"music":"a","speech":"b","music":"c"}'),
+            ):
+                path.write_text('{"task":"choice","audio":"clip.wav",' + fields + '}', encoding="utf-8")
+                with self.subTest(key=key), patch.object(processor, "_prepare_frontend",
+                                                         side_effect=AssertionError("unexpected decoding")):
+                    with self.assertRaisesRegex(ValueError, f"Duplicate JSON key '{key}'"):
+                        processor(path)
+
     def test_bundled_frontend_does_not_shadow_funasr(self):
         import pickle
         import sys

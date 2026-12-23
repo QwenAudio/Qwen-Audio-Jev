@@ -8,6 +8,7 @@ import torch
 from transformers import AutoTokenizer
 from transformers.feature_extraction_utils import BatchFeature
 
+from qwen_audio_jev.data import unique_json_object
 from qwen_audio_jev.protocol import bundle_for, normalize_request
 from .tokenization_jev import decision_token_id
 
@@ -55,7 +56,8 @@ class JevProcessor:
             raise ValueError("JevProcessor returns PyTorch tensors")
         if isinstance(request, (str, Path)):
             path = Path(request).expanduser().resolve()
-            request, base_dir = json.loads(path.read_bytes()), path.parent
+            request = json.loads(path.read_bytes(), object_pairs_hook=unique_json_object)
+            base_dir = path.parent
         normalized = normalize_request(request, base_dir)
         if normalized.get("streaming"):
             raise ValueError("Use JevStreamingSession or streaming_inputs for a streaming request")
