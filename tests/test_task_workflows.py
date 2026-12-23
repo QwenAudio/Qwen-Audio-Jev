@@ -560,9 +560,9 @@ class TaskDataTests(unittest.TestCase):
 
     def test_task_demo_previews_ordered_choices_from_checkout(self):
         result = subprocess.run(
-            [sys.executable, '-I', '-S', str(ROOT / 'examples/task_demo.py'), '--task', 'language',
+            [sys.executable, '-I', '-S', '-X', 'utf8', str(ROOT / 'examples/task_demo.py'), '--task', 'language',
              '--criteria', '{"日本語":null,"English":"English"}', '--print-request'],
-            text=True, capture_output=True, timeout=20,
+            encoding='utf-8', capture_output=True, timeout=20,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(list(json.loads(result.stdout)['criteria'].items()),
