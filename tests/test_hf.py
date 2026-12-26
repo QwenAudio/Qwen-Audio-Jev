@@ -333,6 +333,8 @@ class NativeHFTests(unittest.TestCase):
                     renamed_output = renamed(**inputs)
                 for name in ("choice_logits", "noul_logits", "score_logits", "decision_state"):
                     torch.testing.assert_close(getattr(before, name), getattr(renamed_output, name), rtol=0, atol=0)
+                # Release memory-mapped weights before the temporary directory is removed on NFS.
+                del clone, renamed
 
     def test_decision_only_base_roundtrip_without_ar_output_head(self):
         import torch
@@ -353,6 +355,7 @@ class NativeHFTests(unittest.TestCase):
                 after = clone(**inputs)
             for name in ("choice_logits", "noul_logits", "score_logits"):
                 torch.testing.assert_close(getattr(before, name), getattr(after, name), rtol=0, atol=0)
+            del clone
 
     def test_ar_output_weights_are_rejected_for_both_variants(self):
         import torch
