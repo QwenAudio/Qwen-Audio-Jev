@@ -65,6 +65,7 @@ def main(argv=None):
             output = model(**inputs.to(device))
             probability = probabilities_for(output,request['task'],len(request['criteria']),streaming=streaming)
             bundle = bundle_for(request)
+            bundle['checkpoint'] = {'variant': inspected['variant']}
             response = stream_response_for(bundle,probability,samples) if streaming else response_for(bundle,probability)
             out.write(json.dumps({'id':row['id'],'response':response},ensure_ascii=False,allow_nan=False)+'\n')
             out.flush()
