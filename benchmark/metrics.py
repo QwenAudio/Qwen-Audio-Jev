@@ -164,15 +164,21 @@ def evaluate(rows, predictions, *, threshold=0.5, choice_calibration=False, noul
                 guesses.append((answer['score'],target,max(range(len(levels)),key=lambda i: levels[str(i)])))
     if task == 'choice':
         classes = sorted({label for row in rows for label in row['request']['criteria']})
-        scores = []
-        for label in classes:
-            tp = sum(y == p == label for y,p in zip(gold,guesses))
-            fp = sum(y != label and p == label for y,p in zip(gold,guesses))
-            fn = sum(y == label and p != label for y,p in zip(gold,guesses))
-            scores.append(2*tp/(2*tp+fp+fn) if 2*tp+fp+fn else 0.0)
-        fixed_classes = all(set(r['request']['criteria']) == set(rows[0]['request']['criteria']) for r in rows)
-        result = {'accuracy':mean(y==p for y,p in zip(gold,guesses)), 'macro_f1':mean(scores) if fixed_classes else None,
-                  'macro_f1_classes':classes, 'gold_class_counts':dict(Counter(gold))}
+        gold_counts = Counter(gold)
+        first_classes = set(rows[0]['request']['criteria'])
+        fixed_classes = all(set(r['request']['criteria']) == first_classes for r in rows)
+        macro_f1 = None
+        if fixed_classes:
+            predicted_counts = Counter(guesses)
+            correct = Counter(y for y, p in zip(gold, guesses) if y == p)
+            scores = []
+            for label in classes:
+                # 2 TP + FP + FN is the sum of predicted and gold counts.
+                total = predicted_counts[label] + gold_counts[label]
+                scores.append(2 * correct[label] / total if total else 0.0)
+            macro_f1 = mean(scores)
+        result = {'accuracy':mean(y==p for y,p in zip(gold,guesses)), 'macro_f1':macro_f1,
+                  'macro_f1_classes':classes, 'gold_class_counts':dict(gold_counts)}
         if choice_calibration:
             result['choice_calibration'] = choice_reliability(gold, guesses, values)
     elif noul_vote_baseline is not None:
