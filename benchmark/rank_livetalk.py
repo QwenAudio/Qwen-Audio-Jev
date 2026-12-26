@@ -1,4 +1,4 @@
-"""Compare the original 1–5 MOS scale and the lowest-scoring LIVETALK recordings."""
+"""Compare the original MOS scale (1 to 5) and the lowest-scoring LIVETALK recordings."""
 import argparse
 from collections import defaultdict
 import csv
@@ -29,6 +29,8 @@ def bottom_tenth(records, column):
 
 
 def rank_livetalk(rows, predictions):
+    # Validation consumes a prediction reader. Keep the same records for ranking.
+    predictions = list(predictions)
     evaluate(rows, predictions)  # Check exact IDs and the full protocol response before scoring.
     answers = {p["id"]: p["response"]["answers"] for p in predictions}
     records = []
@@ -79,8 +81,7 @@ def main():
     parser.add_argument("--csv", type=Path, required=True, help="New file, sorted by predicted MOS")
     args = parser.parse_args()
     rows = load_examples(args.data)
-    predictions = list(read_predictions(args.predictions))
-    records, result = rank_livetalk(rows, predictions)
+    records, result = rank_livetalk(rows, read_predictions(args.predictions))
     with args.csv.open("x", encoding="utf-8", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=["id", "human_mos", "tiny_mos", "human_rank", "tiny_rank",
                                                "p1", "p2", "p3", "p4", "p5"], lineterminator="\n")
