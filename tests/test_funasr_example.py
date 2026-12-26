@@ -101,3 +101,13 @@ class FunASRExampleTest(unittest.TestCase):
                     self.assertEqual(base64.b64decode(encoded, validate=True), (path.parent / name).read_bytes())
         with self.assertRaisesRegex(ValueError, "complete recordings"):
             client["payload_for"](ROOT / "examples/streaming_vad.json")
+
+    def test_upstream_client_defaults_to_bundled_clip(self):
+        response = io.BytesIO(b'{"answers":{"instrument_family":{"choice":"bass"}}}')
+        with patch.object(sys, "argv", ["vllm_systemone.py"]), patch.object(sys, "path", sys.path.copy()), \
+                patch("urllib.request.urlopen", return_value=response) as post, redirect_stdout(io.StringIO()) as out:
+            runpy.run_path(str(ROOT / "examples/vllm_systemone.py"), run_name="__main__")
+        request = post.call_args.args[0]
+        self.assertEqual(request.full_url, "http://127.0.0.1:8000/v1/systemone")
+        self.assertEqual(list(json.loads(request.data)["questions"]), ["instrument_family"])
+        self.assertEqual(json.loads(out.getvalue())["instrument_family"]["choice"], "bass")

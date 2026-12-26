@@ -4,8 +4,14 @@ import argparse
 import base64
 import json
 from pathlib import Path
+import sys
+from urllib.error import URLError
 from urllib.request import Request, urlopen
 import wave
+
+EXAMPLES = Path(__file__).resolve().parent
+if __name__ == "__main__":
+    sys.path.insert(0, str(EXAMPLES.parent / "src"))
 
 from qwen_audio_jev.protocol import normalize_request
 
@@ -35,7 +41,8 @@ def payload_for(path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("request", type=Path, help="Local SDK JSON request with one or two PCM WAVs")
+    parser.add_argument("request", type=Path, nargs="?", default=EXAMPLES / "choice.json",
+                        help="Jev WAV request (default: bundled instrument example)")
     parser.add_argument("--port", type=int, default=8000)
     args = parser.parse_args()
     payload = payload_for(args.request)
@@ -44,8 +51,13 @@ def main():
         data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
         headers={"Content-Type": "application/json"},
     )
-    with urlopen(request, timeout=120) as response:
-        result = json.load(response)
+    try:
+        with urlopen(request, timeout=120) as response:
+            result = json.load(response)
+    except URLError as error:
+        raise SystemExit(
+            f"{request.full_url}: {error}. Check that the Jev server is ready and the port matches."
+        ) from error
     if result["answers"].keys() != payload["questions"].keys():
         raise ValueError("Unexpected question IDs in vLLM response")
     print(json.dumps(result["answers"], ensure_ascii=False, indent=2))
