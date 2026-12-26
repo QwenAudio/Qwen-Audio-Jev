@@ -948,6 +948,30 @@ class MetricTests(unittest.TestCase):
             with self.subTest(task=task):
                 self.assertEqual(evaluate(rows,predictions)['accuracy'],1)
 
+    def test_streaming_score_checks_audio_length_within_the_last_step(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'clip.wav'
+            with wave.open(str(path), 'wb') as audio:
+                audio.setparams((1, 2, 16000, 0, 'NONE', ''))
+                audio.writeframes(bytes(3000 * 2))
+            request = normalize_request(dict(task='noul', question='Speech?', audio=[str(path)],
+                                             streaming=True, pad_final_chunk=True))
+            row = dict(id='clip', request=request, target=[0, 1], supervision_mask=[1, 1])
+            for samples in (2561, 2999, 3001, 5120):
+                # All of these responses have two valid steps, just like the reference.
+                response = stream_response_for(bundle_for(request), [0.1, 0.9], samples)
+                with self.subTest(samples=samples), self.assertRaisesRegex(ValueError, 'clip'):
+                    evaluate([row], [dict(id='clip', response=response)])
+            with wave.open(str(path), 'wb') as audio:
+                audio.setparams((1, 2, 16000, 0, 'NONE', ''))
+                audio.writeframes(bytes(5120 * 2))
+            request.pop('pad_final_chunk')
+            partial = stream_response_for(bundle_for(request), [0.1, 0.9], 5119)
+            with self.assertRaisesRegex(ValueError, 'padding'):
+                evaluate([row], [dict(id='clip', response=partial)])
+            full = stream_response_for(bundle_for(request), [0.1, 0.9], 5120)
+            self.assertEqual(evaluate([row], [dict(id='clip', response=full)])['accuracy'], 1)
+
     def test_score_normalization_ids_and_streaming_mask(self):
         source=load_examples(ROOT/'examples/tasks/quality/samples.jsonl')[:1]
         row=copy.deepcopy(source[0]);row['target']=1.0
