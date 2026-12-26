@@ -933,6 +933,42 @@ class SplitCheckTests(unittest.TestCase):
 
 
 class MetricTests(unittest.TestCase):
+    def test_predictions_keep_one_model_across_the_run(self):
+        from qwen_audio_jev.variants import JEV, JEV_TINY
+
+        rows = load_examples(ROOT / 'examples/tasks/turn_completion/samples.jsonl')[:2]
+        predictions = [{'id': row['id'], 'response': response_for(bundle_for(row['request']), 0.8)}
+                       for row in rows]
+        legacy = evaluate(rows, predictions)
+        for name in (JEV, JEV_TINY):
+            for prediction in predictions:
+                prediction['response']['model'] = name
+            self.assertEqual(evaluate(rows, predictions), legacy)
+        predictions[1]['response']['model'] = JEV
+        with self.assertRaisesRegex(ValueError, 'model'):
+            evaluate(rows, predictions)
+        for prediction in predictions:
+            prediction['response']['model'] = 'unknown'
+        with self.assertRaisesRegex(ValueError, 'model'):
+            evaluate(rows, predictions)
+
+    def test_stream_model_must_match_on_every_step(self):
+        from qwen_audio_jev.variants import JEV, JEV_TINY
+
+        row = load_examples(ROOT / 'examples/tasks/streaming_vad/samples.jsonl')[0]
+        with wave.open(row['request']['audio'][0]) as wav:
+            samples = wav.getnframes()
+        bundle = bundle_for(row['request'])
+        response = stream_response_for(bundle, [0.5] * len(row['target']), samples)
+        predictions = [{'id': row['id'], 'response': response}]
+        legacy = evaluate([row], predictions)
+        for step in response['steps']:
+            step['response']['model'] = JEV_TINY
+        self.assertEqual(evaluate([row], predictions), legacy)
+        response['steps'][-1]['response']['model'] = JEV
+        with self.assertRaisesRegex(ValueError, 'model'):
+            evaluate([row], predictions)
+
     def test_binary_ties_perfect_and_single_class(self):
         tied=binary_metrics([0,1],[0.5,0.5])
         self.assertEqual(tied['roc_auc'],0.5);self.assertEqual(tied['eer'],0.5)
@@ -1052,6 +1088,9 @@ class BenchmarkDeviceTests(unittest.TestCase):
             rows = load_examples(data)
             answers = [json.loads(line) for line in predictions.read_text().splitlines()]
             self.assertEqual([v['id'] for v in answers], ['clip', 'windows'])
+            self.assertEqual(answers[0]['response']['model'], 'qwen-audio-3.1-jev-tiny')
+            for step in answers[1]['response']['steps']:
+                self.assertEqual(step['response']['model'], 'qwen-audio-3.1-jev-tiny')
             for row, answer in zip(rows, answers):
                 self.assertEqual(evaluate([row], [answer])['decisions'], 1)
             self.assertEqual(answers[-1]['response']['padded_samples'], 2120)

@@ -153,9 +153,22 @@ def evaluate(rows, predictions, *, threshold=0.5, choice_calibration=False, noul
         raise ValueError('Vote fractions require non-streaming Noul requests')
     gold, values, guesses = [], [], []
     from qwen_audio_jev.protocol import bundle_for, validate_response, validate_stream_response
+    from qwen_audio_jev.variants import JEV_TINY, VARIANTS
+    # Validate the whole run against one model. Legacy predictions use the generic
+    # protocol name, and streaming predictions carry the name on each step.
+    first = next(iter(by_id.values()))
+    if True in streaming:
+        try:
+            first = first['steps'][0]['response']
+        except (KeyError, IndexError, TypeError) as exc:
+            raise ValueError('Expected a streaming response with at least one step') from exc
+    model = first.get('model') if isinstance(first, dict) else None
+    supported = (JEV_TINY,) if True in streaming else VARIANTS
     for row in rows:
         request = row['request']; qid = request['question_id']; response = by_id[row['id']]
         bundle = bundle_for(request)
+        if model in supported:
+            bundle['checkpoint'] = {'variant': model}
         if request.get('streaming'):
             validate_stream_response(bundle, response)
             steps = response['steps']
