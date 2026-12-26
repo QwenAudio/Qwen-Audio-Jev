@@ -8,6 +8,8 @@ Jev answers a question about one or two recordings in a single forward pass. Pic
 - [Do both clips feature the same speaker?](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=tiny-speakers) See the probability that the speakers match (Noul).
 - [How clear is the speech?](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=tiny-score) See how Tiny rates the recording on a five-point scale (Score).
 
+**Reply or wait?** [Listen to two speakers](https://qwenaudio.github.io/qwen-audio-jev/turn-completion/?lang=en) with the same 512 ms of silence added at the end. [Try it online](https://funaudiollm-qwen-audio-jev.hf.space/?demo=turn-completion) with **Load A** or **Load B**, then select **Check turn**.
+
 [**Try your own audio**](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev) · [**Run in Colab**](https://colab.research.google.com/github/QwenAudio/Qwen-Audio-Jev/blob/main/examples/first_audio_decision.ipynb) · [31 task examples](examples/TASKS.md) · [GPU setup](#quick-start) · [Fine-tuning with FunASR](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/task-guide.md)
 
 <details>
