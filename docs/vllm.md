@@ -193,7 +193,33 @@ python examples/vllm_systemone.py examples/noul.json
 python examples/vllm_systemone.py examples/score.json
 ```
 
-The first command uses the bundled instrument clip. Look for `instrument_family`, `same_speaker` and `speech_quality` respectively.
+The first command uses the four-second clip. Look for `"choice": "bass"` in
+`instrument_family`. On one NVIDIA L20Z with Tiny and the development build
+above, all three requests returned HTTP 200. Here is how to read the results.
+
+| Answer | Example result | Meaning |
+| --- | --- | --- |
+| `instrument_family.choice` | `bass` | Most likely instrument family |
+| `same_speaker.noul` | 0.997 | Probability that both clips feature the same speaker |
+| `speech_quality.score` | 3.13 | Probability-weighted index on the 0–4 scale in `legend` |
+
+Small numerical differences are expected. The example labels run from 1 to 5.
+For this example the SDK's mapped score would be 4.13. For other scales use
+the SDK with your own `score_values`.
+
+<details>
+<summary>GPU test settings and startup troubleshooting</summary>
+
+The test used local Tiny weights and added
+`--enforce-eager --gdn-prefill-backend triton --max-num-seqs 8 --gpu-memory-utilization 0.40`
+to the server command. These settings are optional. If audio warmup fails with
+`CUDNN_STATUS_SUBLIBRARY_LOADING_FAILED`, check whether `LD_LIBRARY_PATH`
+loads another CUDA environment's libraries first. On the test host, giving the
+server environment's cuDNN and CUDA libraries priority for that process fixed
+the error.
+
+</details>
+
 The client sends the WAV bytes inline. Only use trusted request files, since
 they select local files to send. No server-side file access is required.
 
