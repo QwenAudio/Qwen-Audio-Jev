@@ -67,7 +67,33 @@ one request per file with `--input` (see [demo.json](demo.json)) or one request 
 `samples.jsonl` 带有标注，脚本只把每条记录中的 `request` 交给模型。
 命令行单条请求可用 `demo.json`，批量推理的 `--batch` 文件则每行只放一个请求。
 
+## Try your own WAV on CPU
+
+After [CPU setup](../../../README.md#try-tiny-on-cpu), try sample 4. Replace
+`my-turn.wav` with a short clip ending where you want the assistant to decide.
+Neither command adds silence.
+
+完成 [CPU 环境准备](../../../README.zh-CN.md#在-cpu-上试用-tiny) 后，先试样例 4，
+再把 `my-turn.wav` 换成自己的短录音。请将录音截到希望助手做判断的位置。
+两条命令都不额外补静音。
+
+```bash
+python examples/task_demo.py --task turn_completion --gpus 0 --checkpoint checkpoints/jev-tiny --sample 4
+python examples/task_demo.py --task turn_completion --gpus 0 --checkpoint checkpoints/jev-tiny --audio "my-turn.wav"
+```
+
+Read `answers.turn_completion.noul`. On the original sample 4, Tiny returned
+0.018 in the run above. A higher value means the speaker sounds more likely
+to have finished.
+
+查看 `answers.turn_completion.noul`。上面实测的样例 4 原音得分为 0.018。
+数值越高，表示说话人越可能已经说完。
+
 ## Run a demo
+
+Preview and validate without weights. The last command uses one GPU.
+
+前两条命令无需权重，最后一条使用一张 GPU。
 
 ```bash
 python examples/task_demo.py --task turn_completion --sample 1 --print-request
@@ -75,10 +101,8 @@ python examples/task_demo.py --task turn_completion --sample 1 --validate-only
 python examples/task_demo.py --task turn_completion --sample 1 --checkpoint "$JEV_CHECKPOINT"
 ```
 
-Select `--sample 2`, `3`, `4` or `5` for another record. Use `--audio`,
-`--question` and `--criteria` to supply your own inputs. Streaming requires a
-streaming-trained Tiny checkpoint with its matching tokenizer. Validation checks
-the request and local paths; it does not run model inference.
+Select any of the five samples with `--sample 1` through `--sample 5`. Use
+`--question` and `--criteria` to change the prompt.
 
 ## Evaluate
 
