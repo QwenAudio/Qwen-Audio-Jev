@@ -371,6 +371,22 @@ class ChoiceRecordExportTests(unittest.TestCase):
 
 
 class TaskDataTests(unittest.TestCase):
+    def test_recorded_dialect_uses_explicit_encoding(self):
+        script = ROOT / 'benchmark/dialect/internal_test_set/demo.py'
+        for task in ('choice', 'noul'):
+            with self.subTest(task=task):
+                result = subprocess.run(
+                    [sys.executable, '-X', 'warn_default_encoding', '-W', 'error::EncodingWarning',
+                     str(script), '--task', task, '--dialect', '东北官话', '--recorded'],
+                    env=dict(os.environ, PYTHONPATH=str(ROOT / 'src'), PYTHONIOENCODING='utf-8'),
+                    capture_output=True, encoding='utf-8',
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                output = json.loads(result.stdout)
+                self.assertEqual(output['id'], 'northeastern')
+                self.assertEqual(output['status'], 'RECORDED_OUTPUT_NO_INFERENCE')
+                self.assertIn('answers', output['response'])
+
     def test_duplicate_fields_in_labelled_jsonl_fail_before_training_or_scoring(self):
         # Raw JSON keeps the conflicting fields that a Python dict would collapse.
         with tempfile.TemporaryDirectory() as directory:
