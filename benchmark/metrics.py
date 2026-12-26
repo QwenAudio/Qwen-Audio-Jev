@@ -134,10 +134,14 @@ def _check_stream_length(row, response):
 def evaluate(rows, predictions, *, threshold=0.5, choice_calibration=False, noul_vote_baseline=None):
     if not math.isfinite(threshold) or not 0 <= threshold <= 1:
         raise ValueError('threshold must be in [0,1]')
-    ids = [p['id'] for p in predictions]
-    if len(set(ids)) != len(ids) or set(ids) != {r['id'] for r in rows}:
+    by_id = {}
+    for prediction in predictions:
+        key = prediction['id']
+        if key in by_id:
+            raise ValueError('Prediction IDs must match gold exactly: no missing, duplicate or extra IDs')
+        by_id[key] = prediction['response']
+    if len(by_id) != len(rows) or by_id.keys() != {r['id'] for r in rows}:
         raise ValueError('Prediction IDs must match gold exactly: no missing, duplicate or extra IDs')
-    by_id = {p['id']:p['response'] for p in predictions}
     tasks = {r['request']['task'] for r in rows}
     streaming = {r['request'].get('streaming', False) for r in rows}
     if len(tasks) != 1 or len(streaming) != 1:
