@@ -28,8 +28,9 @@ def main():
         result['status'] = 'DATA_VALID'
     elif args.recorded:
         filename = 'recorded_predictions.jsonl' if args.task == 'choice' else 'recorded_noul_predictions.jsonl'
-        predictions = [json.loads(line) for line in (ROOT / filename).read_text().splitlines() if line.strip()]
-        result['response'] = next(item['response'] for item in predictions if item['id'] == row['id'])
+        with (ROOT / filename).open(encoding='utf-8') as stream:
+            predictions = (json.loads(line) for line in stream if line.strip())
+            result['response'] = next(item['response'] for item in predictions if item['id'] == row['id'])
         result['status'] = 'RECORDED_OUTPUT_NO_INFERENCE'
         result['model'] = 'Qwen-Audio-3.1-Jev-Tiny'
     else:
