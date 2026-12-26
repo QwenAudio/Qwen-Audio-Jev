@@ -8,6 +8,7 @@ from pathlib import Path
 
 from benchmark.evaluate import read_predictions
 from benchmark.metrics import evaluate
+from benchmark.rank_livetalk import rank_livetalk
 from qwen_audio_jev.protocol import bundle_for, response_for
 
 
@@ -40,6 +41,28 @@ class PredictionIDsTest(unittest.TestCase):
             result = evaluate(self.rows, read_predictions(path))
         self.assertEqual(result['accuracy'], 1.0)
         self.assertEqual(result['decisions'], 2)
+
+    def test_livetalk_ranking_accepts_the_prediction_reader(self):
+        request = dict(self.rows[0]['request'], task='score', question='Rate the audio.',
+                       criteria=['bad', 'poor', 'fair', 'good', 'excellent'],
+                       score_values=[1, 2, 3, 4, 5])
+        bundle = bundle_for(request)
+        rows, predictions = [], []
+        for i in range(58 * 4):
+            name = f'c{i // 4}_m{i % 4}'
+            rows.append({'id': name, 'request': request, 'target': i % 5})
+            probabilities = [float(j == i % 5) for j in range(5)]
+            predictions.append({'id': name, 'response': response_for(bundle, probabilities)})
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'predictions.jsonl'
+            path.write_text(''.join(json.dumps(p) + '\n' for p in reversed(predictions)), encoding='utf-8')
+            records, report = rank_livetalk(rows, read_predictions(path))
+
+        self.assertEqual(len(records), 232)
+        self.assertEqual(report['conditions'], 58)
+        self.assertEqual(report['mae_mos'], 0.0)
+        self.assertEqual([row['tiny_mos'] for row in records], sorted(row['human_mos'] for row in records))
 
     def test_duplicate_ids_on_either_side_are_rejected(self):
         with self.assertRaisesRegex(ValueError, 'duplicate'):
