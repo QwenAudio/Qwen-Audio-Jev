@@ -53,7 +53,7 @@ def main():
                    help='Score non-streaming Noul vote fractions with clip-equal MSE and a training-mean baseline.')
     args = p.parse_args()
     rows = load_examples(args.data)
-    predictions = list(read_predictions(args.predictions))
+    predictions = read_predictions(args.predictions)
     training = load_examples(args.noul_vote_baseline, training=True) if args.noul_vote_baseline else None
     result = evaluate(rows, predictions, threshold=args.threshold, choice_calibration=args.choice_calibration,
                       noul_vote_baseline=training)
