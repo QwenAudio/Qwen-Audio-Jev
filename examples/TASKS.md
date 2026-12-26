@@ -59,6 +59,12 @@ If decoding fails, check that `ffmpeg -version` runs in the same shell.
 If the checkpoint is incomplete, correct the local path or finish an
 authorized download before retrying.
 
+To try your own WAV on CPU, follow [turn completion](tasks/turn_completion/README.md#try-your-own-wav-on-cpu)
+or [speech quality](tasks/quality/README.md#try-your-own-wav-on-cpu).
+For other tasks, pass a task ID from the tables below to `examples/task_demo.py --task`
+and add `--gpus 0` to run Tiny on CPU.
+The `qwen-audio-jev` CLI takes `choice`, `noul` or `score` for `--task`.
+
 ### Run on GPU
 
 Complete the [Quick Start](../README.md#quick-start) to set up the GPU backend

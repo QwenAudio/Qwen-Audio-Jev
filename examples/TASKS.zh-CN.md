@@ -49,7 +49,9 @@ print(answer["choice"], answer["probabilities"])
 PY
 ```
 
-将 `--audio` 后的文件路径换成自己的 WAV，即可对自己的录音提问。下列任务可以把任务 ID 传给 `--task`。30 个任务已附录音，第 31 个任务“言语可懂度”需要按发布方流程在本地导入音频。[导入说明](tasks/intelligibility/README.md#audio-setup)
+将 `--audio` 后的文件路径换成自己的 WAV，即可对自己的录音提问。也可在 CPU 上用自己的 WAV [判断说话人是否说完](tasks/turn_completion/README.md#try-your-own-wav-on-cpu)或[给音质打分](tasks/quality/README.md#try-your-own-wav-on-cpu)。
+
+下表的任务 ID 传给 `examples/task_demo.py --task`，加上 `--gpus 0` 即可用 CPU 运行 Tiny。上面 `qwen-audio-jev` 命令的 `--task` 只接受 `choice`、`noul` 或 `score`。30 个任务已附录音，第 31 个任务“言语可懂度”需要按发布方流程在本地导入音频。[导入说明](tasks/intelligibility/README.md#audio-setup)
 
 ## Choice
 
