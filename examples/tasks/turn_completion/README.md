@@ -20,6 +20,53 @@ The complete inputs and targets are in [samples.jsonl](samples.jsonl).
 [demo.json](demo.json) contains the first standalone inference request. Each
 record includes public dataset identity, source ID, attribution and terms.
 
+## Same pause, different decisions
+
+Should a voice assistant reply or keep listening? Play samples **1** and **4** above.
+[Compare the clips](compare_pauses.py) before and after adding exactly 512 ms of
+silence to each. On one Tiny CPU run, sample 1 still looked complete (0.998)
+and sample 4 still looked unfinished (0.186).
+
+**同样多等 512 毫秒，应该接话还是继续听？** 先听上表的样例 **1** 和 **4**。
+脚本给每条录音末尾都补上 512 毫秒静音，再让 Tiny 判断说话人是否说完。
+一次 CPU 实测中，样例 1 的完成概率为 0.998，样例 4 为 0.186。
+
+After [CPU setup](../../../README.md#try-tiny-on-cpu), run from the repository root.
+完成 [CPU 环境准备](../../../README.zh-CN.md#在-cpu-上试用-tiny) 后，在仓库根目录运行。
+
+```bash
+python examples/tasks/turn_completion/compare_pauses.py --validate-only
+python examples/tasks/turn_completion/compare_pauses.py --checkpoint checkpoints/jev-tiny
+```
+
+```text
+sample  label  original  +512 ms  action
+     1      1  0.997322  0.997534  finish
+     2      1  0.996636  0.997624  finish
+     3      0  0.000009  0.000004  wait
+     4      0  0.018087  0.185794  wait
+     5      1  0.999947  0.999893  finish
+```
+
+The label describes the original clip (1 = finished, 0 = unfinished). The two
+scores are `answers.turn_completion.noul`. The example chooses `finish` when the
+second score is at least 0.5. Tune the threshold on your own conversations.
+These five Smart Turn training clips illustrate the decision. They do not
+measure accuracy or latency in a live assistant.
+
+`label` 是原录音的标注，1 表示已说完，0 表示还没说完。两列分数都取自
+`answers.turn_completion.noul`。示例中，补静音后的分数达到 0.5 就接话，低于
+0.5 则继续听。请用自己的对话校准阈值。这五条 Smart Turn 训练样例只用于演示，
+无法评估实时助手的准确率或延迟。
+
+**Input format / 输入格式**
+`samples.jsonl` includes labels. The script reads each `request` with
+`load_examples` and sends only the requests to `infer_batch`. The CLI expects
+one request per file with `--input` (see [demo.json](demo.json)) or one request per line with `--batch`.
+
+`samples.jsonl` 带有标注，脚本只把每条记录中的 `request` 交给模型。
+命令行单条请求可用 `demo.json`，批量推理的 `--batch` 文件则每行只放一个请求。
+
 ## Run a demo
 
 ```bash
