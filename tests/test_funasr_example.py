@@ -1,9 +1,11 @@
 """Check the published Score example without requiring FunASR, CUDA or weights."""
 
+import base64
 import io
 import json
 import os
 import re
+import runpy
 import sys
 import unittest
 from contextlib import redirect_stdout
@@ -76,3 +78,26 @@ class FunASRExampleTest(unittest.TestCase):
                 self.assertEqual(row["key"], "quality-demo")
                 answer = row["decision"]["answers"]["speech_quality"]
                 self.assertEqual((answer["score"], answer["mapped_score"]), (2.0, 3.0))
+
+    def test_upstream_vllm_wav_requests(self):
+        client = runpy.run_path(str(ROOT / "examples/vllm_systemone.py"))
+        for case in ("choice", "noul", "score"):
+            with self.subTest(case=case):
+                path = ROOT / "examples" / (case + ".json")
+                original = json.loads(path.read_text(encoding="utf-8"))
+                payload = client["payload_for"](path)
+                self.assertEqual(set(payload), {"audio", "state", "questions"})
+                self.assertEqual(payload["questions"], {original["question_id"]: {
+                    "type": case, "instructions": original["question"], "criteria": original["criteria"],
+                }})
+                self.assertEqual(payload["state"]["audio"], [
+                    {"id": f"audio_{i}", "role": role}
+                    for i, role in enumerate(original["audio_roles"])
+                ])
+                self.assertEqual(len(payload["audio"]), len(original["audio"]))
+                for url, name in zip(payload["audio"], original["audio"]):
+                    scheme, encoded = url.split(",", 1)
+                    self.assertEqual(scheme, "data:audio/wav;base64")
+                    self.assertEqual(base64.b64decode(encoded, validate=True), (path.parent / name).read_bytes())
+        with self.assertRaisesRegex(ValueError, "complete recordings"):
+            client["payload_for"](ROOT / "examples/streaming_vad.json")

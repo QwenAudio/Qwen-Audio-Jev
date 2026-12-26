@@ -1,4 +1,68 @@
-# FunASR vLLM inference
+# Jev with vLLM
+
+| What you need | How to run it |
+| --- | --- |
+| A shared HTTP server for complete recordings | [Upstream vLLM](#upstream-vllm-http) with Jev or Jev-Tiny |
+| Python, batch JSONL, or the existing `--backend vllm` CLI | [FunASR split engine](#funasr-vllm-inference) |
+| A decision every 160 ms as audio arrives | [Tiny streaming](streaming.md#receive-waveform-chunks-with-native-vllm) |
+
+## Upstream vLLM HTTP
+
+[Upstream support](https://github.com/vllm-project/vllm/pull/77316) adds
+`JevForAudioDecision` and the `/v1/systemone` endpoint for both checkpoints.
+The v0.36.0 release predates this change in its source tree. Check the installed
+build before downloading weights. If the check fails, use a build containing
+the change or continue with [FunASR](#installation) in a separate environment.
+
+For a clean Linux NVIDIA environment, the following uses the
+[official development wheel index](https://docs.vllm.ai/en/latest/getting_started/installation/gpu/)
+at the merge commit. If your installed vLLM already passes the check and has
+audio dependencies, skip the install. The server needs neither the FunASR
+plugin nor `--trust-remote-code`.
+
+```sh
+uv venv --python 3.12 .venv-jev-server
+. .venv-jev-server/bin/activate
+uv pip install 'vllm[audio]' --extra-index-url https://wheels.vllm.ai/746517e30e15a44896aea1b67cee3f90c7233e09
+```
+
+```sh
+python -c 'from vllm import ModelRegistry; assert "JevForAudioDecision" in ModelRegistry.get_supported_archs(), "vLLM build lacks Jev"'
+vllm serve FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny --host 127.0.0.1 --port 8000 --max-model-len 8192
+```
+
+Use a local checkpoint directory in place of the model ID if you already have
+the weights. The larger `FunAudioLLM/Qwen-Audio-3.1-Jev` needs more memory.
+[Upstream's test](https://github.com/vllm-project/vllm/pull/77316) used two
+80 GB GPUs with `--tensor-parallel-size 2` for that model.
+
+Once the server is ready, run these commands from the Jev checkout in another
+terminal. The [client](../examples/vllm_systemone.py) uses the SDK's request
+validator from the checkout and Python's standard library.
+
+```sh
+PYTHONPATH=src python examples/vllm_systemone.py examples/choice.json
+PYTHONPATH=src python examples/vllm_systemone.py examples/noul.json
+PYTHONPATH=src python examples/vllm_systemone.py examples/score.json
+```
+
+Look for `instrument_family`, `same_speaker` and `speech_quality` respectively.
+The client sends the WAV bytes inline. Only use trusted request files, since
+they select local files to send. No server-side file access is required.
+
+- Supply one or two complete recordings. Each can be at most 600 seconds and
+  the prompt must fit the server's context length. The example uses short clips.
+- Put the ordered audio roles in `state.audio` and the instructions inside each
+  question. The two-clip example preserves reference and comparison order.
+- The client prints the upstream `answers` object. SDK-only `score_values` are
+  not sent. For mapped scores, use the SDK.
+- This endpoint does not accept Tiny live packets. The FunASR precision
+  setting `native` selects arithmetic in the split engine and does not start
+  the upstream HTTP server.
+
+See the [upstream request format](https://github.com/vllm-project/vllm/blob/main/docs/models/structured_decisions_models.md#qwen-audio-jev).
+
+## FunASR vLLM inference
 
 The Jev CLI and Python SDK share FunASR’s `AutoModelVLLM` engine. FunASR loads
 the audio encoder, adaptor and three decision heads from the official checkpoint.

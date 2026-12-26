@@ -177,6 +177,7 @@ Qwen-Audio-Jev 由音频编码器、音频到语言的适配器、语言骨干�
 ### 1. 选择模型
 
 两种检查点都支持默认的 Hugging Face 后端和 FunASR vLLM 后端。
+如需通过 HTTP 处理完整录音，可[用上游 vLLM 部署任一检查点](docs/vllm.md#upstream-vllm-http)，直接用仓库内的 WAV 试跑。Tiny 实时逐包判断请使用下方流式示例。
 
 | 模型 | `--variant` | 非流式 | 流式 |
 | --- | --- | --- | --- |
