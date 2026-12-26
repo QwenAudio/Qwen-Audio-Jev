@@ -31,6 +31,10 @@ and sample 4 still looked unfinished (0.186).
 脚本给每条录音末尾都补上 512 毫秒静音，再让 Tiny 判断说话人是否说完。
 一次 CPU 实测中，样例 1 的完成概率为 0.998，样例 4 为 0.186。
 
+[Try it without installing anything](https://funaudiollm-qwen-audio-jev.hf.space/?demo=turn-completion). **Load A** uses sample 4 and **Load B** uses sample 1, both with the extra silence. Select **Check turn** to see the probability. The Space also accepts 0.1–30 seconds of your own audio. Choosing a file or recording sends audio to Hugging Face. For private clips, [run on CPU](#try-your-own-wav-on-cpu).
+
+[免安装试用](https://funaudiollm-qwen-audio-jev.hf.space/?demo=turn-completion)。**Load A** 是样例 4，**Load B** 是样例 1，两段都补了静音。点击 **Check turn** 查看说完的概率。也可以换成 0.1–30 秒的录音。选择文件或录音就会把音频上传至 Hugging Face。私密录音请用[本机 CPU](#try-your-own-wav-on-cpu)。
+
 After [CPU setup](../../../README.md#try-tiny-on-cpu), run from the repository root.
 完成 [CPU 环境准备](../../../README.zh-CN.md#在-cpu-上试用-tiny) 后，在仓库根目录运行。
 
