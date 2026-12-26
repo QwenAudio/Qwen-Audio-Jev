@@ -286,6 +286,7 @@ network overhead.
 ### 1. Choose a model
 
 Both checkpoints support the default Hugging Face backend and FunASR vLLM.
+For complete recordings over HTTP, [serve either checkpoint with upstream vLLM](docs/vllm.md#upstream-vllm-http) and try the included WAVs. For live Tiny decisions, use the streaming examples below.
 
 | Model | `--variant` | Non-streaming | Streaming |
 | --- | --- | --- | --- |

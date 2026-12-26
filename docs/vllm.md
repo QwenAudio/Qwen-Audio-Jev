@@ -1,4 +1,16 @@
-# FunASR vLLM inference
+# Jev with vLLM
+
+Want to hear a result first? [Try the four-second instrument clip](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=tiny-instrument)
+in your browser, or [run Tiny on CPU](environment.md#run-jev-tiny-on-cpu).
+Neither path requires vLLM.
+
+| What you need | How to run it |
+| --- | --- |
+| Python, batch JSONL, or the existing `--backend vllm` CLI | [FunASR split engine](#funasr-vllm-inference) |
+| A decision every 160 ms as audio arrives | [Tiny streaming](streaming.md#receive-waveform-chunks-with-native-vllm) |
+| An HTTP service for complete recordings | [Upstream vLLM](#upstream-vllm-http) with Jev or Jev-Tiny |
+
+## FunASR vLLM inference
 
 The Jev CLI and Python SDK share FunASR’s `AutoModelVLLM` engine. FunASR loads
 the audio encoder, adaptor and three decision heads from the official checkpoint.
@@ -135,3 +147,90 @@ This mode shares the reference mode’s checkpoint cache and input format.
 Its raw logits, probabilities and expected scores can vary with batch formation.
 Repeated live sessions on the same waveform can also produce different native VAD
 decisions or SNR levels. Validate thresholds and calibration on representative recordings.
+
+## Upstream vLLM HTTP
+
+[Upstream support](https://github.com/vllm-project/vllm/pull/77316) adds
+`JevForAudioDecision` and the `/v1/systemone` endpoint for both checkpoints.
+The v0.36.0 release does not contain this change. Check the installed
+build before downloading weights. If the check fails, use a build containing
+the change or continue with [FunASR](#installation) in a separate environment.
+
+<details>
+<summary>Optional development build for an isolated NVIDIA environment</summary>
+
+On Linux, the following uses the
+[official development wheel index](https://docs.vllm.ai/en/latest/getting_started/installation/gpu/)
+at the merge commit. If your installed vLLM already passes the check and has
+audio dependencies, skip the install. The server needs neither the FunASR
+plugin nor `--trust-remote-code`.
+
+```sh
+uv venv --python 3.12 .venv-jev-server
+. .venv-jev-server/bin/activate
+uv pip install 'vllm[audio]' --extra-index-url https://wheels.vllm.ai/746517e30e15a44896aea1b67cee3f90c7233e09
+```
+
+</details>
+
+```sh
+python -c 'from vllm import ModelRegistry; assert "JevForAudioDecision" in ModelRegistry.get_supported_archs(), "vLLM build lacks Jev"'
+vllm serve FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny --host 127.0.0.1 --port 8000 --max-model-len 8192
+```
+
+Use a local checkpoint directory in place of the model ID if you already have
+the weights. The larger `FunAudioLLM/Qwen-Audio-3.1-Jev` needs more memory.
+[Upstream's test](https://github.com/vllm-project/vllm/pull/77316) used two
+80 GB GPUs with `--tensor-parallel-size 2` for that model.
+
+Once the server is ready, run these commands from the Jev checkout in another
+terminal. The [client](../examples/vllm_systemone.py) uses the SDK's request
+validator from the checkout and Python's standard library.
+
+```sh
+python examples/vllm_systemone.py
+python examples/vllm_systemone.py examples/noul.json
+python examples/vllm_systemone.py examples/score.json
+```
+
+The first command uses the four-second clip. Look for `"choice": "bass"` in
+`instrument_family`. On one NVIDIA L20Z with Tiny and the development build
+above, all three requests returned HTTP 200. Here is how to read the results.
+
+| Answer | Example result | Meaning |
+| --- | --- | --- |
+| `instrument_family.choice` | `bass` | Most likely instrument family |
+| `same_speaker.noul` | 0.997 | Probability that both clips feature the same speaker |
+| `speech_quality.score` | 3.13 | Probability-weighted index on the 0–4 scale in `legend` |
+
+Small numerical differences are expected. The example labels run from 1 to 5.
+For this example the SDK's mapped score would be 4.13. For other scales use
+the SDK with your own `score_values`.
+
+<details>
+<summary>GPU test settings and startup troubleshooting</summary>
+
+The test used local Tiny weights and added
+`--enforce-eager --gdn-prefill-backend triton --max-num-seqs 8 --gpu-memory-utilization 0.40`
+to the server command. These settings are optional. If audio warmup fails with
+`CUDNN_STATUS_SUBLIBRARY_LOADING_FAILED`, check whether `LD_LIBRARY_PATH`
+loads another CUDA environment's libraries first. On the test host, giving the
+server environment's cuDNN and CUDA libraries priority for that process fixed
+the error.
+
+</details>
+
+The client sends the WAV bytes inline. Only use trusted request files, since
+they select local files to send. No server-side file access is required.
+
+- Supply one or two complete recordings. Each can be at most 600 seconds and
+  the prompt must fit the server's context length. The example uses short clips.
+- Put the ordered audio roles in `state.audio` and the instructions inside each
+  question. The two-clip example preserves reference and comparison order.
+- The client prints the upstream `answers` object. SDK-only `score_values` are
+  not sent. For mapped scores, use the SDK.
+- This endpoint does not accept Tiny live packets. The FunASR precision
+  setting `native` selects arithmetic in the split engine and does not start
+  the upstream HTTP server.
+
+See the [upstream request format](https://github.com/vllm-project/vllm/blob/main/docs/models/structured_decisions_models.md#qwen-audio-jev).
