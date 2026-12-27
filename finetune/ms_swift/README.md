@@ -1,5 +1,9 @@
 # Fine-tune Jev-Tiny with ms-swift on CPU
 
+[Run in Colab](https://colab.research.google.com/github/QwenAudio/Qwen-Audio-Jev/blob/main/finetune/ms_swift/quickstart.ipynb) · [View the notebook](quickstart.ipynb). Choose a CPU runtime and run all cells. Download the Choice ZIP and [try it on your own recording](https://huggingface.co/spaces/FunAudioLLM/Qwen-Audio-Jev?demo=portable-head). The example uses six short WAV files and downloads Tiny (about 1.9 GB) plus Python packages to the runtime.
+
+[在 Colab 上运行](https://colab.research.google.com/github/QwenAudio/Qwen-Audio-Jev/blob/main/finetune/ms_swift/quickstart.ipynb)。选 CPU 运行时，运行全部单元格。两步训练结束后，下载 Choice ZIP，再[上传到在线演示](https://huggingface.co/spaces/FunAudioLLM/Qwen-Audio-Jev?demo=portable-head)，试读 `up`、`down` 或 `go`。模型和依赖下载到云端运行时。
+
 Start with the [six bundled recordings](#recordings-and-license). One command prepares the data and trains the Choice, Noul and Score heads. The audio encoder, adaptor and language model stay frozen. The example works with complete recordings, including paired audio. For streaming supervision, use the [FunASR recipe](../README.md).
 
 The [launcher](train_cpu.py) runs `swift sft` with the [external plugin](plugin.py) on the ms-swift v4 CLI. It selects `qwen_audio_jev`. The built-in `jev` name refers to a different model. The plugin uses the released Jev SDK and requires no Transformers source checkout.
