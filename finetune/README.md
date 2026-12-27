@@ -94,7 +94,7 @@ python "$RECIPE/export.py" --run "$RUN" --weights model.pt.best --jev-source "$J
 
 ## Calibrate a supervised checkpoint
 
-For the ms-swift decision trainer, use the [Jev-Tiny RLCD plugin and CPU recipe](ms_swift/README.md).
+For the ms-swift decision trainer, use the [Jev-Tiny supervised fine-tuning and optional RLCD recipe](ms_swift/README.md).
 
 The optional RLCD stage uses the trained decision head and the same labelled audio
 manifests as SFT. Each question takes one model forward. From its valid outputs
