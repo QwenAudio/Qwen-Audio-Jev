@@ -16,7 +16,7 @@ hf download FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny \
   --revision 63057b786f90c0faf5a98ffaa285e05c9bb76a5d --local-dir jev-tiny
 ```
 
-Allow about 1.9 GB for Tiny and 3.8 GB per checkpoint. The supervised example saves two full checkpoints. Each optional run below needs more space. Use local checkpoints from trusted sources.
+For inference, [save small heads](#save-small-inference-heads) to skip both full checkpoints. Allow about 1.9 GB for Tiny and 3.8 GB per checkpoint. The supervised example saves two full checkpoints. Each optional run below needs more space. Use local checkpoints from trusted sources.
 
 ## Run on CPU
 
@@ -40,6 +40,26 @@ python -m qwen_audio_jev --gpus 0 --checkpoint ./jev-sft/checkpoint-2 \
 ```
 
 Check `answers.q1.choice`. The reference run returned `down`.
+
+## Save small inference heads
+
+To keep only the trained heads, add `--portable` to a fresh run. The same six clips take two optimizer steps. The launcher skips both full checkpoints and prints a descriptor path for each task in the training set.
+
+```bash
+python finetune/ms_swift/train_cpu.py --model ./jev-tiny --output ./jev-heads --portable
+
+python -m qwen_audio_jev --gpus 0 --checkpoint ./jev-tiny \
+  --decision-head ./jev-heads/heads/choice/decision-head.json \
+  --audio finetune/ms_swift/examples/down/28ef2a01_nohash_0.wav \
+  --task choice --question 'Which command word is spoken?' \
+  --criteria '{"up":null,"down":null,"go":null}'
+```
+
+Look for `down` in `answers.q1.choice`. Copy the two files in `heads/choice/` together. For Noul or Score use the corresponding directory and a matching request. Keep the original question and option order.
+
+All three directories together took **154,861 bytes** on the bundled example. This is the size of the inference heads and descriptors. You still need Tiny (about 1.9 GB) and its original `HF_EXPORT_COMPLETE.json`. Keep the exact base snapshot you trained with. The SDK checks the receipt and weights before inference. The files use the base precision (BF16 for the published Tiny), so probabilities can differ slightly from the float32 trainer checkpoint. For resume or a separate calibration run, use the full checkpoints above.
+
+只需推理时，可用上面的 `--portable` 命令。六段示例录音训练出的三个决策头和描述文件合计约 151 KiB。复制某个任务的整个目录即可带走这个头。推理时仍需原始 Tiny 底座，保留原问题和候选项顺序。请在训练和推理时使用同一份底座快照，魔搭和 Hugging Face 的校验文件可能不同。如需断点续训或继续做校准，请保留默认的完整检查点。
 
 ## Resume from step one
 
