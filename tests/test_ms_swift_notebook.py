@@ -94,3 +94,20 @@ class QuickstartTest(unittest.TestCase):
         self.cell("train")
         self.cell("export")
         self.assertNotEqual(previous, self.scope["bundle"])
+
+    def test_linux_venv_torch_libraries_precede_the_host_only_in_the_child(self):
+        runtime = self.root / "runtime"
+        lib = runtime / "lib/python3.12/site-packages/torch/lib"
+        lib.mkdir(parents=True)
+        inherited = "/opt/ffmpeg/lib:/opt/gpu/torch/lib"
+        env = dict(JEV_SWIFT_REPO=str(self.root), JEV_SWIFT_PYTHON=str(runtime / "bin/python"),
+                   LD_LIBRARY_PATH=inherited)
+        with patch.dict(os.environ, env), patch.object(sys, "platform", "linux"), \
+                patch.object(Path, "cwd", return_value=self.root), patch("shutil.which", return_value="ffmpeg"):
+            self.cell("setup")
+            self.assertEqual(self.scope["env"]["LD_LIBRARY_PATH"], str(lib) + ":" + inherited)
+            self.assertEqual(os.environ["LD_LIBRARY_PATH"], inherited)
+            del os.environ["LD_LIBRARY_PATH"]
+            self.cell("setup")
+            self.assertEqual(self.scope["env"]["LD_LIBRARY_PATH"], str(lib))
+            self.assertNotIn("LD_LIBRARY_PATH", os.environ)
