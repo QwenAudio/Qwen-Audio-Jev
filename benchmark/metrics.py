@@ -22,7 +22,7 @@ def ranks(values):
 
 def correlation(x, y):
     mx, my = mean(x), mean(y)
-    numerator = sum((a-mx)*(b-my) for a, b in zip(x, y))
+    numerator = sum((a-mx)*(b-my) for a, b in zip(x, y, strict=True))
     denominator = math.sqrt(sum((a-mx)**2 for a in x)*sum((b-my)**2 for b in y))
     return numerator / denominator if denominator else None
 
@@ -32,7 +32,7 @@ def binary_metrics(gold, probabilities, threshold=0.5):
         raise ValueError('Binary evaluation requires hard 0/1 gold labels')
     gold = [int(y) for y in gold]
     predictions = [int(p >= threshold) for p in probabilities]
-    tp = sum(y == p == 1 for y, p in zip(gold, predictions))
+    tp = sum(y == p == 1 for y, p in zip(gold, predictions, strict=True))
     fp = sum(y == 0 and p == 1 for y, p in zip(gold, predictions))
     fn = sum(y == 1 and p == 0 for y, p in zip(gold, predictions))
     result = {'accuracy': mean(y == p for y, p in zip(gold, predictions)),
@@ -69,7 +69,7 @@ def choice_reliability(gold, guesses, probabilities):
             for i in range(10)]
     confidence_sums = [0.0] * 10
     brier_sum = 0.0
-    for target, choice, scores in zip(gold, guesses, probabilities):
+    for target, choice, scores in zip(gold, guesses, probabilities, strict=True):
         confidence = scores[choice]
         index = bisect_right(edges, confidence)
         bins[index]['count'] += 1
@@ -108,7 +108,7 @@ def vote_fraction_metrics(rows, probabilities, training):
             raise ValueError('Training and evaluation must use the same Noul question, ID, criteria and audio roles')
         validate_target(request, row['target'])
     train_mean = mean(row['target'] for row in training)
-    return {'vote_fraction_mse': mean((p - row['target']) ** 2 for row, p in zip(rows, probabilities)),
+    return {'vote_fraction_mse': mean((p - row['target']) ** 2 for row, p in zip(rows, probabilities, strict=True)),
             'training_mean_baseline_mse': mean((train_mean - row['target']) ** 2 for row in rows),
             'training_target_mean': train_mean, 'baseline_train_records': len(training)}
 
