@@ -66,7 +66,13 @@ def load_examples(path, *, training=False, allow_eval_examples=False):
                     with wave.open(request['audio'][0]) as audio:
                         if audio.getframerate() != 16000 or audio.getnchannels() != 1:
                             raise ValueError('Streaming WAV must be 16 kHz mono')
-                        count, remainder = divmod(audio.getnframes(), 2560)
+                        # The header can still advertise all steps after an interrupted copy.
+                        frames = audio.getnframes()
+                        if frames:
+                            audio.setpos(frames - 1)
+                            if len(audio.readframes(1)) != audio.getsampwidth():
+                                raise ValueError('Streaming WAV has a truncated final frame')
+                        count, remainder = divmod(frames, 2560)
                         count += bool(remainder and request.get('pad_final_chunk'))
                         if remainder and not request.get('pad_final_chunk'):
                             raise ValueError('Partial final step needs pad_final_chunk=true')

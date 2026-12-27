@@ -662,6 +662,25 @@ class TaskDataTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, r'train\.jsonl:1: .*supervision_mask'):
                         load_examples(path, training=True)
 
+    def test_streaming_label_count_does_not_hide_truncated_wav(self):
+        row = load_examples(ROOT / 'examples/tasks/streaming_snr/samples.jsonl')[0]
+        row['split'] = 'train'
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'train.jsonl'
+            audio = path.with_suffix('.wav')
+            with wave.open(str(audio), 'wb') as stream:
+                stream.setparams((1, 2, 16000, 0, 'NONE', ''))
+                stream.writeframes(b'\0\0' * 2560 * len(row['target']))
+            row['request']['audio'] = [audio.name]
+            write_jsonl(path, [row])
+            self.assertEqual(load_examples(path, training=True)[0]['target'], row['target'])
+            full = audio.read_bytes()
+            for missing in (1, 5120):
+                with self.subTest(missing=missing):
+                    audio.write_bytes(full[:-missing])
+                    with self.assertRaisesRegex(ValueError, r'train\.jsonl:1: .*truncated'):
+                        load_examples(path, training=True)
+
     def test_streaming_masks_and_audio_alignment_fail_before_model_load(self):
         source=load_examples(ROOT/'examples/tasks/streaming_snr/samples.jsonl')[0]
         for mutation in ['short-target','no-active-mask']:
