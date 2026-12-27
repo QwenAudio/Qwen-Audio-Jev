@@ -9,7 +9,7 @@ from transformers import AutoTokenizer
 from swift.callbacks import TrainerCallback, callbacks_map
 from swift.loss import BaseLoss, loss_map
 from swift.model import Model, ModelGroup, ModelLoader, ModelMeta, register_model
-from swift.model.decision_head import QUESTION_TYPES, ScoringOutput, pad_option_logits
+from swift.model.decision_head import KIND_NAMES, QUESTION_TYPES, ScoringOutput, pad_option_logits
 from swift.template import Template, TemplateMeta, register_template
 
 from qwen_audio_jev.hf import JevConfig, JevForAudioDecision
@@ -19,7 +19,7 @@ from qwen_audio_jev.training import calibration_loss, decision_states, rlcd_loss
 
 def decision_forward(self, records, labels=None):
     """Read native decision heads while preserving the checkpoint's inference architecture."""
-    values, kinds, requests = [], [], []
+    values, kinds = [], []
     for request, features in records:
         task = request['task']
         states = decision_states(self, features)
@@ -32,13 +32,9 @@ def decision_forward(self, records, labels=None):
             options = native[:len(request['criteria'])]
         values.append(options)
         kinds.append(QUESTION_TYPES[task])
-        requests.append(request)
     logits, mask = pad_option_logits(values)
-    out = ScoringOutput(logits=logits, option_mask=mask, kinds=logits.new_tensor(kinds, dtype=torch.long),
-                        counts=torch.ones(len(records), dtype=torch.long, device=logits.device))
-    # Non-tensor metadata is for the loss only; it stays out of gathered prediction tensors.
-    out.requests = requests
-    return out
+    return ScoringOutput(logits=logits, option_mask=mask, kinds=logits.new_tensor(kinds, dtype=torch.long),
+                         counts=torch.ones(len(records), dtype=torch.long, device=logits.device))
 
 
 class AudioDecisionLoader(ModelLoader):
@@ -115,7 +111,7 @@ def export_heads(heads, base, pin, tasks, output):
 
 
 class PortableHeads(TrainerCallback):
-    """The CPU launcher's inference-only alternative to full trainer checkpoints."""
+    """The launcher's inference-only alternative to full trainer checkpoints."""
 
     def on_train_begin(self, args, state, control, model, **kwargs):
         from qwen_audio_jev.hf_runner import digest_file
@@ -139,19 +135,23 @@ class AudioDecisionRLCD(BaseLoss):
     def __call__(self, outputs, labels, **kwargs):
         objective = rlcd_loss if self.trainer.model.training else calibration_loss
         losses = []
-        for i, request in enumerate(outputs.requests):
-            task = request['task']
+        # Mixed precision rebuilds ScoringOutput and drops extra attributes.
+        # The converter already put the labels in each question's option order.
+        widths = outputs.option_mask.sum(dim=1).tolist()
+        for i, kind in enumerate(outputs.kinds.tolist()):
+            task = KIND_NAMES[kind]
+            width = widths[i]
+            request = {'task': task, 'criteria': range(width)}
             if task == 'noul':
                 logits = outputs.logits[i:i + 1, 1:2]
                 target = labels[i, 1].item()
             else:
-                criteria = request['criteria']
-                logits = outputs.logits[i:i + 1, :len(criteria)]
-                reference = labels[i, :len(criteria)]
+                logits = outputs.logits[i:i + 1, :width]
+                reference = labels[i, :width]
                 if task == 'choice':
-                    target = list(criteria)[reference.argmax().item()]
+                    target = reference.argmax().item()
                 else:
-                    levels = torch.arange(len(criteria), device=reference.device)
+                    levels = torch.arange(width, device=reference.device)
                     target = (reference * levels).sum().item()
             losses.append(objective(logits, request, target))
         loss = torch.stack(losses).mean()

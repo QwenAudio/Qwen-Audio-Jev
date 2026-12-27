@@ -1,10 +1,10 @@
-# Fine-tune Jev-Tiny with ms-swift on CPU
+# Fine-tune Jev-Tiny with ms-swift on CPU or one GPU
 
 [Run in Colab](https://colab.research.google.com/github/QwenAudio/Qwen-Audio-Jev/blob/main/finetune/ms_swift/quickstart.ipynb) · [View the notebook](quickstart.ipynb). Choose a CPU runtime and run all cells. Download the Choice ZIP and [try it on your own recording](https://huggingface.co/spaces/FunAudioLLM/Qwen-Audio-Jev?demo=portable-head). The example uses six short WAV files and downloads Tiny (about 1.9 GB) plus Python packages to the runtime.
 
 [在 Colab 上运行](https://colab.research.google.com/github/QwenAudio/Qwen-Audio-Jev/blob/main/finetune/ms_swift/quickstart.ipynb)。选 CPU 运行时，运行全部单元格。两步训练结束后，下载 Choice ZIP，再[上传到在线演示](https://huggingface.co/spaces/FunAudioLLM/Qwen-Audio-Jev?demo=portable-head)，试读 `up`、`down` 或 `go`。模型和依赖下载到云端运行时。
 
-Start with the [six bundled recordings](#recordings-and-license). One command prepares the data and trains the Choice, Noul and Score heads. The audio encoder, adaptor and language model stay frozen. The example works with complete recordings, including paired audio. For streaming supervision, use the [FunASR recipe](../README.md).
+Choose [CPU](#run-on-cpu) or [one CUDA GPU](#run-on-one-gpu). Start with the [six bundled recordings](#recordings-and-license). One command prepares the data and trains the Choice, Noul and Score heads. The audio encoder, adaptor and language model stay frozen. The example works with complete recordings, including paired audio. For streaming supervision, use the [FunASR recipe](../README.md).
 
 The [launcher](train_cpu.py) runs `swift sft` with the [external plugin](plugin.py) on the ms-swift v4 CLI. It selects `qwen_audio_jev`. The built-in `jev` name refers to a different model. The plugin uses the released Jev SDK and requires no Transformers source checkout.
 
@@ -32,7 +32,21 @@ python finetune/ms_swift/train_cpu.py --model ./jev-tiny --output ./jev-sft
 
 Use a new output directory for each run. The two epochs take two optimizer steps with the bundled examples. Each batch has one example per task. The final model is in `jev-sft/checkpoint-2`. Check `trainer_state.json` there for the validation losses.
 
-The trainer uses `--task_type decision --loss_type scoring` for supervised cross-entropy. The data converter preserves Choice order, maps a Noul probability to `[1-p, p]` and interpolates a fractional Score across adjacent levels. We use one gradient accumulation step and float32. See the [ms-swift decision guide](https://github.com/modelscope/ms-swift/blob/v4.6.2/docs/source_en/BestPractices/Decision.md) for the trainer options.
+The trainer uses `--task_type decision --loss_type scoring` for supervised cross-entropy. The data converter preserves Choice order, maps a Noul probability to `[1-p, p]` and interpolates a fractional Score across adjacent levels. On CPU we use one gradient accumulation step and float32. See the [ms-swift decision guide](https://github.com/modelscope/ms-swift/blob/v4.6.2/docs/source_en/BestPractices/Decision.md) for the trainer options.
+
+## Run on one GPU
+
+Use a CUDA build of PyTorch and a GPU with native BF16 support. The same launcher accepts `--device cuda`. Set `CUDA_VISIBLE_DEVICES` to the index of one GPU. For the six bundled recordings, run this from the repository root.
+
+```bash
+CUDA_VISIBLE_DEVICES=0 python finetune/ms_swift/train_cpu.py --device cuda --model ./jev-tiny --output ./jev-gpu
+```
+
+Use `./jev-gpu/checkpoint-2` in the reload command below. The launcher keeps the parameters in float32 and enables BF16 mixed precision. Only the decision heads train. With no `--device` argument it still uses CPU, even on a GPU host.
+
+For [your own recordings](#use-your-own-data), add both `--train` and `--validation`. To [keep only the heads](#save-small-inference-heads), add `--portable` with the original Tiny export. For [resume](#resume-from-step-one) or [RLCD](#calibrate-after-supervised-training), keep the full checkpoints and use the same device option on the next run.
+
+单卡训练请安装支持 CUDA 的 PyTorch，选一张原生支持 BF16 的显卡，把上面命令中的 `0` 换成实际卡号。脚本默认使用 CPU，加上 `--device cuda` 才会启用单卡混合精度。参数保持 float32，只更新三个决策头。用示例录音训练后，下方重载命令的检查点改成 `./jev-gpu/checkpoint-2`。换成自己的数据时，同时传入训练和验证清单。
 
 ## Reload the checkpoint
 
@@ -108,9 +122,11 @@ python finetune/ms_swift/prepare.py --data finetune/ms_swift/examples/train.json
   --split train --output ./swift-train.jsonl
 ```
 
-## Verified CPU run
+## Verified runs
 
-On Linux with ms-swift 4.6.2, supervised validation loss went from 0.07906 after step one to 0.01429 after step two. Only the six decision-head tensors changed. The other 384 tensors matched the original after conversion to float32. Continuous and resumed training produced byte-identical weights. The same run with the [development checkout](https://github.com/modelscope/ms-swift/tree/cf97376c0f7b5f110d81e77797574000d97017ea) on its v4 CLI produced the same weights. The optional calibration run also completed two steps.
+On CPU with Linux and ms-swift 4.6.2, supervised validation loss went from 0.07906 after step one to 0.01429 after step two. Only the six decision-head tensors changed. The other 384 tensors matched the original after conversion to float32. Continuous and resumed training produced byte-identical weights. The same run with the [development checkout](https://github.com/modelscope/ms-swift/tree/cf97376c0f7b5f110d81e77797574000d97017ea) on its v4 CLI produced the same weights. The optional calibration run also completed two steps.
+
+On a single NVIDIA L20Z with the same six recordings and ms-swift 4.6.2, validation loss was 0.08004 after step one and 0.01460 after step two. Only the six decision-head tensors changed. Resuming from step one produced the same final weights byte for byte. Mixed precision can give slightly different results from CPU training.
 
 **Each task has just one training example and one validation example with the same target.** These checks cover training, export and resume. Evaluate accuracy and calibration on separate held-out data before deployment.
 

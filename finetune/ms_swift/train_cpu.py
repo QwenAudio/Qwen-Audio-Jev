@@ -1,4 +1,4 @@
-"""Run the Jev-Tiny offline CPU example with the ms-swift decision trainer."""
+"""Run the Jev-Tiny offline example with the ms-swift decision trainer."""
 import argparse
 import os
 from pathlib import Path
@@ -44,6 +44,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--model', required=True, type=Path, help='Local Jev-Tiny checkpoint')
     parser.add_argument('--output', required=True, type=Path, help='New directory for data and checkpoints')
+    parser.add_argument('--device', choices=['cpu', 'cuda'], default='cpu',
+                        help='CPU (default) or one visible CUDA GPU with BF16 support')
     parser.add_argument('--train', type=Path, help='Native training manifest, paired with --validation')
     parser.add_argument('--validation', type=Path, help='Native validation manifest, paired with --train')
     parser.add_argument('--loss-type', choices=['scoring', 'jev_rlcd'], default='scoring',
@@ -66,6 +68,17 @@ def main(argv=None):
     work = args.output.resolve()
     if work.exists():
         parser.error('Choose a new --output directory to preserve previous runs')
+    cuda = args.device == 'cuda'
+    if cuda:
+        for name in ('NPROC_PER_NODE', 'NNODES', 'WORLD_SIZE'):
+            if os.environ.get(name, '1') != '1':
+                parser.error(f'--device cuda runs one process. Unset {name} for this command.')
+        import torch
+        if not torch.cuda.is_available() or torch.cuda.device_count() != 1:
+            parser.error('Expose exactly one CUDA GPU with CUDA_VISIBLE_DEVICES for --device cuda')
+        if not torch.cuda.is_bf16_supported(including_emulation=False):
+            parser.error('--device cuda requires native BF16 support')
+
     try:
         train = load_split(args.train or here / 'examples/train.jsonl', 'train')
         validation = load_split(args.validation or here / 'examples/validation.jsonl', 'validation')
@@ -90,8 +103,10 @@ def main(argv=None):
         '--dataset', work / 'train.jsonl', '--val_dataset', work / 'validation.jsonl',
         '--tuner_type', 'full', '--freeze_parameters_ratio', '1',
         '--trainable_parameters', 'jev_decision_head.',
-        '--use_cpu', 'true', '--device_map', 'cpu', '--torch_dtype', 'float32', '--attn_impl', 'sdpa',
-        '--bf16', 'false', '--fp16', 'false', '--gradient_checkpointing', 'false',
+        '--use_cpu', 'false' if cuda else 'true', '--device_map', 'cuda:0' if cuda else 'cpu',
+        # Keep FP32 master weights for small updates to the heads under BF16 autocast.
+        '--torch_dtype', 'float32', '--attn_impl', 'sdpa',
+        '--bf16', 'true' if cuda else 'false', '--fp16', 'false', '--gradient_checkpointing', 'false',
         '--strict', 'true', '--max_length', '2048', '--lazy_tokenize', 'true',
         '--dataloader_num_workers', '0', '--dataset_num_proc', '1',
         '--per_device_train_batch_size', '3', '--per_device_eval_batch_size', '3',
@@ -105,7 +120,7 @@ def main(argv=None):
         cmd.extend(['--callbacks', 'jev_portable'])
     if args.resume_from_checkpoint:
         cmd.extend(['--resume_from_checkpoint', args.resume_from_checkpoint.resolve()])
-    env = dict(os.environ, ACCELERATE_USE_CPU='true', USE_SWIFT_V5='0')
+    env = dict(os.environ, ACCELERATE_USE_CPU='false' if cuda else 'true', USE_SWIFT_V5='0')
     for name in ('OMP_NUM_THREADS', 'MKL_NUM_THREADS', 'VECLIB_MAXIMUM_THREADS'):
         env.setdefault(name, '4')
     subprocess.run([str(value) for value in cmd], env=env, check=True)
