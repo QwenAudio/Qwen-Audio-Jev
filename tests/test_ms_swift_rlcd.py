@@ -23,6 +23,10 @@ class PrepareTests(unittest.TestCase):
                                 ('--model_type', 'qwen_audio_jev'), ('--freeze_parameters_ratio', '1'),
                                 ('--trainable_parameters', 'jev_decision_head.'), ('--output_dir', str(output))]:
                 self.assertEqual(cmd[cmd.index(flag) + 1], value)
+            for flag, value in [('--device_map', 'cpu'), ('--use_cpu', 'true'), ('--bf16', 'false'),
+                                ('--torch_dtype', 'float32')]:
+                self.assertEqual(cmd[cmd.index(flag) + 1], value)
+            self.assertEqual(run.call_args.kwargs['env']['ACCELERATE_USE_CPU'], 'true')
             self.assertNotIn('jev_portable', cmd)
             self.assertEqual(run.call_args.kwargs['env']['USE_SWIFT_V5'], '0')
             self.assertTrue(run.call_args.kwargs['check'])
@@ -31,6 +35,46 @@ class PrepareTests(unittest.TestCase):
             with patch('sys.stderr'), self.assertRaises(SystemExit):
                 main(args)
             run.assert_called_once()
+
+    def test_cuda_requires_one_bf16_gpu_before_creating_output(self):
+        from unittest.mock import MagicMock, patch
+        from finetune.ms_swift.train_cpu import main
+
+        torch = MagicMock()
+        with (tempfile.TemporaryDirectory() as tmp, patch('subprocess.run') as run,
+              patch.dict('sys.modules', torch=torch), patch.dict('os.environ', {
+                  'CUDA_VISIBLE_DEVICES': '3', 'ACCELERATE_USE_CPU': 'true',
+                  'NPROC_PER_NODE': '1', 'NNODES': '1', 'WORLD_SIZE': '1'})):
+            root = Path(tmp)
+            (root / 'config.json').write_text('{}')
+            output = root / 'run'
+            args = ['--model', tmp, '--device', 'cuda', '--output', str(output), '--loss-type', 'jev_rlcd']
+            for count, bf16, message in [(0, False, 'CUDA_VISIBLE_DEVICES'), (2, True, 'CUDA_VISIBLE_DEVICES'),
+                                         (1, False, 'BF16')]:
+                torch.cuda.is_available.return_value = count > 0
+                torch.cuda.device_count.return_value = count
+                torch.cuda.is_bf16_supported.return_value = bf16
+                with patch('sys.stderr') as err, self.assertRaises(SystemExit):
+                    main(args)
+                self.assertIn(message, err.write.call_args.args[0])
+                self.assertFalse(output.exists())
+            torch.cuda.is_bf16_supported.assert_called_once_with(including_emulation=False)
+            torch.cuda.is_bf16_supported.return_value = True
+            with patch.dict('os.environ', NPROC_PER_NODE='2'), patch('sys.stderr') as err, self.assertRaises(SystemExit):
+                main(args)
+            self.assertIn('NPROC_PER_NODE', err.write.call_args.args[0])
+            self.assertFalse(output.exists())
+            run.assert_not_called()
+
+            main(args)
+            cmd = run.call_args.args[0]
+            for flag, value in [('--use_cpu', 'false'), ('--device_map', 'cuda:0'), ('--bf16', 'true'),
+                                ('--torch_dtype', 'float32'), ('--fp16', 'false'), ('--loss_type', 'jev_rlcd'),
+                                ('--trainable_parameters', 'jev_decision_head.')]:
+                self.assertEqual(cmd[cmd.index(flag) + 1], value)
+            env = run.call_args.kwargs['env']
+            self.assertEqual(env['ACCELERATE_USE_CPU'], 'false')
+            self.assertEqual(env['CUDA_VISIBLE_DEVICES'], '3')
 
     def test_portable_requires_original_base_and_fresh_training(self):
         from unittest.mock import patch
@@ -249,12 +293,14 @@ class SwiftLossTests(unittest.TestCase):
         torch.testing.assert_close(actual.logits[2, :2], native.score_logits.flatten()[:2])
         self.assertTrue(torch.equal(actual.option_mask, torch.tensor([[1, 1, 1], [1, 1, 0], [1, 1, 0]])))
         self.assertNotIn('requests', dict(actual))
+        self.assertEqual(actual.kinds.tolist(), [1, 0, 2])
 
     def test_real_swift_registry_and_masked_mixed_heads(self):
         import torch
         from types import SimpleNamespace
         from swift.loss import loss_map
-        from swift.model.decision_head import ScoringOutput
+        from accelerate.utils import convert_to_fp32
+        from swift.model.decision_head import QUESTION_TYPES, ScoringOutput
         from finetune.ms_swift import plugin
         from qwen_audio_jev.training import calibration_loss
         trainer = SimpleNamespace(model=SimpleNamespace(training=False))
@@ -262,8 +308,11 @@ class SwiftLossTests(unittest.TestCase):
         logits = torch.tensor([[0., 1., -float('inf')], [2., 1., 0.], [1., 2., 3.]], requires_grad=True)
         requests = [{'task': 'noul'}, {'task': 'score', 'criteria': ['low', 'mid', 'high']},
                     {'task': 'choice', 'criteria': {'c': '', 'b': '', 'a': ''}}]
-        output = ScoringOutput(logits=logits)
-        output.requests = requests
+        # Accelerate rebuilds the ModelOutput after mixed-precision forward.
+        output = ScoringOutput(logits=logits.bfloat16(), option_mask=torch.isfinite(logits),
+                               kinds=torch.tensor([QUESTION_TYPES[r['task']] for r in requests]))
+        output = convert_to_fp32(output)
+        self.assertEqual(output.logits.dtype, torch.float32)
         labels = torch.tensor([[0.75, 0.25, 0.], [0., 0.5, 0.5], [0., 0., 1.]])
         expected = torch.stack([
             calibration_loss(logits[:1, 1:2], requests[0], 0.25),
