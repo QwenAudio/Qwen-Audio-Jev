@@ -10,10 +10,10 @@ The [launcher](train_cpu.py) runs `swift sft` with the [external plugin](plugin.
 
 ## Install
 
-Run these commands from the root of the [Jev repository](https://github.com/QwenAudio/Qwen-Audio-Jev) in a fresh Python 3.12 environment with FFmpeg on `PATH`. Keep a compatible PyTorch and torchaudio pair if already installed. On Linux without a GPU, add `--index-url https://download.pytorch.org/whl/cpu` to the first install command.
+Run these commands from the root of the [Jev repository](https://github.com/QwenAudio/Qwen-Audio-Jev) in a fresh Python 3.12 environment with FFmpeg on `PATH`. Skip the first command if you have a compatible PyTorch and torchaudio pair. ms-swift 4.6.2 imports `torch.jit.script`, which PyTorch 2.16 removed. If you use PyTorch 2.16 elsewhere, create a separate environment for this recipe. On Linux without a GPU, add `--index-url https://download.pytorch.org/whl/cpu` to the first install command.
 
 ```bash
-python -m pip install torch torchaudio
+python -m pip install "torch<2.16" torchaudio
 python -m pip install -e '.[hf]' pyarrow 'datasets>=4.7' 'ms-swift>=4.6.2,<5'
 python -m pip check
 hf download FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny \
