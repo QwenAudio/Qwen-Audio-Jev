@@ -31,6 +31,51 @@ class PrepareTests(unittest.TestCase):
                 main(args)
             run.assert_called_once()
 
+    def test_preflight_rejects_leaks_and_allows_retry_with_shared_reference(self):
+        from unittest.mock import patch
+        from finetune.ms_swift.train_cpu import main
+
+        clips = Path(__file__).resolve().parents[1] / 'finetune/ms_swift/examples'
+        with tempfile.TemporaryDirectory() as tmp, patch('subprocess.run') as run:
+            root = Path(tmp)
+            (root / 'config.json').write_text('{}')
+            for name in ('up', 'down', 'go'):
+                (root / f'{name}.wav').write_bytes(sorted((clips / name).glob('*.wav'))[0].read_bytes())
+            (root / 'copy.wav').write_bytes((root / 'up.wav').read_bytes())
+            (root / 'other.wav').write_bytes(sorted((clips / 'go').glob('*.wav'))[1].read_bytes())
+            train, validation, output = root / 'train.jsonl', root / 'validation.jsonl', root / 'run'
+            args = ['--model', tmp, '--output', str(output), '--train', str(train), '--validation', str(validation)]
+
+            def row(split, uid, audio, roles=None):
+                request = dict(task='noul', question='Same speaker?', audio=audio, audio_roles=roles)
+                return json.dumps(dict(id=uid, split=split, request=request, target=1)) + '\n'
+
+            # The second use of up.wav as a reference cannot erase its earlier use as an input.
+            train.write_text(row('train', 'a', ['go.wav', 'up.wav'], ['reference', 'comparison'])
+                             + row('train', 'c', ['up.wav', 'other.wav'], ['reference', 'comparison']))
+            for uid, audio, roles, error in [
+                ('a', ['down.wav'], None, 'ID'),
+                ('b', ['copy.wav'], None, 'audio'),
+                ('b', ['go.wav'], None, 'audio'),
+                ('b', ['go.wav'], ['reference'], 'audio'),
+                ('b', ['down.wav', 'copy.wav'], ['input', 'reference'], 'audio'),
+                ('b', ['missing.wav'], None, 'missing'),
+            ]:
+                with self.subTest(uid=uid, audio=audio, roles=roles):
+                    validation.write_text(row('validation', uid, audio, roles))
+                    with patch('sys.stderr') as err, self.assertRaises(SystemExit):
+                        main(args)
+                    self.assertIn(error, err.write.call_args.args[0])
+                    self.assertFalse(output.exists())
+                    run.assert_not_called()
+
+            validation.write_text(row('validation', 'b', ['down.wav', 'go.wav'], ['comparison', 'reference']))
+            main(args)
+            run.assert_called_once()
+            data = json.loads((output / 'validation.jsonl').read_text())
+            request = json.loads(data['chat_template_kwargs']['jev_request'])
+            self.assertEqual(request['audio_roles'], ['comparison', 'reference'])
+
     def test_speech_commands_example(self):
         import wave
         root = Path(__file__).resolve().parents[1] / 'finetune/ms_swift/examples'

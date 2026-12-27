@@ -69,6 +69,10 @@ python finetune/ms_swift/train_cpu.py --model ./jev-tiny --output ./my-run \
   --train ./data/train.jsonl --validation ./data/validation.jsonl
 ```
 
+Before creating the run directory, the launcher checks both manifests for shared IDs and recordings. Renaming a WAV file keeps the same audio fingerprint. If a check fails, fix the data and rerun the same command. In paired examples, you can share a reference by marking it as `reference` on both sides, for example `"audio_roles": ["reference", "comparison"]`. Keep the comparison clips separate. The [standalone checker](../check-splits.md) reports shared references too.
+
+启动训练前，脚本会检查训练集和验证集是否共用样本 ID 或录音。WAV 文件改名后仍会被识别。检查失败时还未创建输出目录，修正数据后可用原命令重试。配对任务可在两边都将参考音频标为 `reference`，例如 `"audio_roles": ["reference", "comparison"]`。用于比较的录音应分开。[独立检查脚本](../check-splits.md)也会报告共用的参考音频。
+
 ## Prepare train and validation data
 
 The launcher runs [prepare.py](prepare.py) for both splits. To inspect a converted manifest before training, run this step independently and keep the recordings in place.

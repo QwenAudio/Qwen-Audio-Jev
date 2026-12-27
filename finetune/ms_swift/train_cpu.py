@@ -6,9 +6,37 @@ import subprocess
 import sys
 
 if __name__ == '__main__':
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    root = Path(__file__).resolve().parents[2]
+    sys.path[:0] = [str(root / 'src'), str(root)]
 
-from finetune.ms_swift.prepare import prepare
+from benchmark.check_splits import audio_keys
+from finetune.ms_swift.prepare import convert, load_split
+from qwen_audio_jev.data import write_jsonl
+
+
+def check_overlap(train, validation):
+    shared = {row['id'] for row in train}.intersection(row['id'] for row in validation)
+    if shared:
+        raise ValueError(f'Train and validation share ID {min(shared)!r}. Use distinct example IDs.')
+
+    cache = {}
+
+    def slots(rows):
+        for row in rows:
+            roles = row['request']['audio_roles']
+            paired = any(role != 'reference' for role in roles)
+            for role, key in zip(roles, audio_keys(row, cache)):
+                yield key, row['id'], paired and role == 'reference'
+
+    seen = {}
+    for key, uid, reference in slots(train):
+        # A recording also used as an input must never be exempted by a later reference.
+        if key not in seen or not reference:
+            seen[key] = (uid, reference)
+    for key, uid, reference in slots(validation):
+        if key in seen and not (reference and seen[key][1]):
+            raise ValueError(f'Train record {seen[key][0]!r} and validation record {uid!r} share audio. '
+                             'Keep each recording in one split. See finetune/check-splits.md.')
 
 
 def main(argv=None):
@@ -31,9 +59,16 @@ def main(argv=None):
     work = args.output.resolve()
     if work.exists():
         parser.error('Choose a new --output directory to preserve previous runs')
+    try:
+        train = load_split(args.train or here / 'examples/train.jsonl', 'train')
+        validation = load_split(args.validation or here / 'examples/validation.jsonl', 'validation')
+        check_overlap(train, validation)
+    except (OSError, ValueError, EOFError, OverflowError) as exc:
+        parser.error(str(exc))
+
     work.mkdir(parents=True)
-    for split, source in [('train', args.train), ('validation', args.validation)]:
-        prepare(source or here / 'examples' / f'{split}.jsonl', work / f'{split}.jsonl', split)
+    write_jsonl(work / 'train.jsonl', convert(train))
+    write_jsonl(work / 'validation.jsonl', convert(validation))
 
     cmd = [
         sys.executable, '-m', 'swift.cli.main', 'sft',
