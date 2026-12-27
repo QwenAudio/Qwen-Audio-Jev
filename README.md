@@ -92,7 +92,7 @@ Compare across a row to isolate the effect of removing a label. Compare down a c
 
 [Train, resume and export with four generated WAVs](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/README.md). To use your own data, [match a Fun-ASR-Nano `wav.scp` to labels](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/README.md#use-existing-fun-asr-nano-recordings) and [check the splits](finetune/check-splits.md). The [split notebook](https://colab.research.google.com/github/QwenAudio/Qwen-Audio-Jev/blob/main/finetune/speaker_splits.ipynb) shows how to hold out entire sessions without downloading a model.
 
-[Fine-tune Jev-Tiny with ms-swift on CPU](finetune/ms_swift/README.md). Train all three decision heads on six bundled recordings, reload the result and optionally run RLCD calibration.
+[Train three Jev-Tiny heads with ms-swift in Colab](https://colab.research.google.com/github/QwenAudio/Qwen-Audio-Jev/blob/main/finetune/ms_swift/quickstart.ipynb). Download the Choice head and [test it on your own recording](https://huggingface.co/spaces/FunAudioLLM/Qwen-Audio-Jev?demo=portable-head). [Local training, resume and RLCD calibration](finetune/ms_swift/README.md).
 
 ## Try a fine-tuned Tiny model
 

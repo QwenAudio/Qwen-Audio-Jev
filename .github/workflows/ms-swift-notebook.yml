@@ -1,0 +1,62 @@
+name: Jev-Tiny ms-swift notebook
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'finetune/ms_swift/quickstart.ipynb'
+      - 'tests/test_ms_swift_notebook.py'
+      - '.github/workflows/ms-swift-notebook.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  train-and-reload:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      CUDA_VISIBLE_DEVICES: ''
+      HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Check download contents and failed reruns
+        run: python -m unittest discover -v -s tests -p test_ms_swift_notebook.py
+      - name: Install the notebook kernel
+        run: python -m pip install nbclient nbformat ipykernel
+      - name: Run the notebook in a clean directory
+        run: |
+          python - <<'PY'
+          import base64
+          import json
+          import re
+          import tempfile
+          from pathlib import Path
+
+          import nbformat
+          from nbclient import NotebookClient
+
+          nb = nbformat.read("finetune/ms_swift/quickstart.ipynb", as_version=4)
+          nbformat.validate(nb)
+          with tempfile.TemporaryDirectory() as work:
+              NotebookClient(nb, kernel_name="python3", timeout=1200).execute(cwd=work)
+              outputs = nb.cells[-1].outputs
+              assert "Choice: down" in "".join(item.get("text", "") for item in outputs)
+              link = next(item.data["text/html"] for item in outputs if "text/html" in item.get("data", {}))
+              encoded = re.search(r'href="data:application/zip;base64,([^"]+)"', link).group(1)
+              bundle, = Path(work).glob(".jev-swift/run-*/sft/jev-choice.zip")
+              assert base64.b64decode(encoded, validate=True) == bundle.read_bytes()
+              assert bundle.stat().st_size < 200 * 1024
+              heads = bundle.parent / "heads"
+              assert {p.parent.name for p in heads.glob("*/decision-head.json")} == {"choice", "noul", "score"}
+              assert not list(bundle.parent.glob("checkpoint-*"))
+              summary = json.loads((bundle.parent / "logging.jsonl").read_text().splitlines()[-1])
+              assert summary["global_step"] == 2
+              assert {e["step"] for e in summary["log_history"] if "eval_loss" in e} == {1, 2}
+              print("Verified both steps, three portable heads and Choice ZIP", bundle.stat().st_size)
+          PY
