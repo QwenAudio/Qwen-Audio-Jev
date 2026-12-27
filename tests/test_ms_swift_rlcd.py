@@ -19,10 +19,11 @@ class PrepareTests(unittest.TestCase):
             args = ['--model', tmp, '--output', str(output)]
             main(args)
             cmd = run.call_args.args[0]
-            for flag, value in [('--loss_type', 'scoring'), ('--task_type', 'decision'),
+            for flag, value in [('--loss_type', 'scoring'), ('--task_type', 'decision'), ('--save_strategy', 'epoch'),
                                 ('--model_type', 'qwen_audio_jev'), ('--freeze_parameters_ratio', '1'),
                                 ('--trainable_parameters', 'jev_decision_head.'), ('--output_dir', str(output))]:
                 self.assertEqual(cmd[cmd.index(flag) + 1], value)
+            self.assertNotIn('jev_portable', cmd)
             self.assertEqual(run.call_args.kwargs['env']['USE_SWIFT_V5'], '0')
             self.assertTrue(run.call_args.kwargs['check'])
             self.assertEqual(len((output / 'train.jsonl').read_text().splitlines()), 3)
@@ -30,6 +31,25 @@ class PrepareTests(unittest.TestCase):
             with patch('sys.stderr'), self.assertRaises(SystemExit):
                 main(args)
             run.assert_called_once()
+
+    def test_portable_requires_original_base_and_fresh_training(self):
+        from unittest.mock import patch
+        from finetune.ms_swift.train_cpu import main
+        with tempfile.TemporaryDirectory() as tmp, patch('subprocess.run') as run:
+            root = Path(tmp)
+            (root / 'config.json').write_text('{}')
+            target = root / 'heads only'
+            args = ['--model', tmp, '--output', str(target), '--portable']
+            with patch('sys.stderr') as err, self.assertRaises(SystemExit):
+                main(args)
+            self.assertIn('HF_EXPORT_COMPLETE.json', err.write.call_args.args[0])
+            self.assertFalse(target.exists())
+            (root / 'HF_EXPORT_COMPLETE.json').write_text('{}')
+            with patch('sys.stderr') as err, self.assertRaises(SystemExit):
+                main(args + ['--resume-from-checkpoint', tmp])
+            self.assertIn('resume', err.write.call_args.args[0])
+            self.assertFalse(target.exists())
+            run.assert_not_called()
 
     def test_preflight_rejects_leaks_and_allows_retry_with_shared_reference(self):
         from unittest.mock import patch
@@ -131,6 +151,61 @@ class PrepareTests(unittest.TestCase):
 
 @unittest.skipUnless(importlib.util.find_spec('swift'), 'requires the optional ms-swift training environment')
 class SwiftLossTests(unittest.TestCase):
+    def test_portable_export_uses_only_requested_heads_and_original_precision(self):
+        import torch
+        from safetensors.torch import save_file
+        from types import SimpleNamespace
+        from swift.callbacks import callbacks_map
+        from finetune.ms_swift.plugin import export_heads
+        from qwen_audio_jev.decision_head import read_descriptor, verified_tensors
+        from qwen_audio_jev.hf_runner import digest_file
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            base = root / 'tiny'
+            base.mkdir()
+            heads = torch.nn.ModuleDict({'score': torch.nn.Linear(3, 2), 'noul': torch.nn.Linear(3, 1)})
+            for name in ['config.json', 'tokenizer_config.json', 'tokenizer.json', 'mel_filters.npz']:
+                (base / name).write_bytes(b'{}')
+            save_file({'jev_decision_head.' + k: v.bfloat16() for k, v in heads.state_dict().items()},
+                      base / 'model.safetensors')
+            records = [dict(file=p.name, bytes=p.stat().st_size, sha256=digest_file(p)) for p in base.iterdir()]
+            receipt = base / 'HF_EXPORT_COMPLETE.json'
+            receipt.write_text(json.dumps(dict(status='PASS', format='huggingface_qwen_audio_jev_v1', files=records)))
+            pin = digest_file(receipt)
+            with torch.no_grad():
+                heads.noul.weight.fill_(0.12345)
+            out = root / 'heads'
+            args = SimpleNamespace(output_dir=tmp)
+            model = torch.nn.Module()
+            model.model_dir = str(base)
+            model.jev_decision_head = heads
+            model.backbone = torch.nn.Linear(3, 3)
+            callback = callbacks_map['jev_portable'](args, None)
+            state = SimpleNamespace(is_world_process_zero=True)
+            with self.assertRaisesRegex(ValueError, 'frozen'):
+                callback.on_train_begin(args, state, None, model)
+            model.backbone.requires_grad_(False)
+            callback.on_train_begin(args, state, None, model)
+            record = {'chat_template_kwargs': {'jev_request': json.dumps({'task': 'noul'})}}
+            (root / 'train.jsonl').write_text(json.dumps(record) + '\n')
+            callback.on_train_end(args, state, None, model)
+            self.assertEqual([p.name for p in out.iterdir()], ['noul'])
+            spec = read_descriptor(out / 'noul/decision-head.json')
+            self.assertEqual(spec['base_receipt_sha256'], pin)
+            tensors = verified_tensors(base, spec)
+            for name, value in heads.noul.state_dict().items():
+                self.assertTrue(torch.equal(tensors[name], value.bfloat16()))
+                self.assertEqual(tensors[name].dtype, torch.bfloat16)
+            with torch.no_grad():
+                heads.score.bias.fill_(float('nan'))
+            with self.assertRaises(ValueError):
+                export_heads(heads, base, pin, {'noul', 'score'}, root / 'bad')
+            self.assertFalse((root / 'bad').exists())
+            with self.assertRaises(ValueError):
+                export_heads(heads, base, 'f' * 64, {'noul'}, root / 'wrong')
+            self.assertFalse((root / 'wrong').exists())
+
     def test_scoring_matches_native_supervision_and_gradients(self):
         import torch
         from types import SimpleNamespace

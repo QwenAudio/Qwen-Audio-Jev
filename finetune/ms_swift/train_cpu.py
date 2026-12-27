@@ -48,12 +48,19 @@ def main(argv=None):
     parser.add_argument('--validation', type=Path, help='Native validation manifest, paired with --train')
     parser.add_argument('--loss-type', choices=['scoring', 'jev_rlcd'], default='scoring',
                         help='Supervised cross-entropy (default) or RLCD calibration')
+    parser.add_argument('--portable', action='store_true',
+                        help='Save SDK inference heads only, without full checkpoints or optimizer state')
     parser.add_argument('--resume-from-checkpoint', type=Path, help='Step-one checkpoint from the same recipe')
     args = parser.parse_args(argv)
     if (args.train is None) != (args.validation is None):
         parser.error('Supply both --train and --validation or use the bundled recordings')
     if not (args.model / 'config.json').is_file():
         parser.error('--model must point to a local Jev-Tiny checkpoint with config.json')
+    if args.portable:
+        if args.resume_from_checkpoint:
+            parser.error('--portable cannot resume from a trainer checkpoint')
+        if not (args.model / 'HF_EXPORT_COMPLETE.json').is_file():
+            parser.error('--portable requires the original Tiny export with HF_EXPORT_COMPLETE.json')
     if args.resume_from_checkpoint and not (args.resume_from_checkpoint / 'trainer_state.json').is_file():
         parser.error('Resume from a trainer checkpoint with trainer_state.json')
     work = args.output.resolve()
@@ -63,6 +70,11 @@ def main(argv=None):
         train = load_split(args.train or here / 'examples/train.jsonl', 'train')
         validation = load_split(args.validation or here / 'examples/validation.jsonl', 'validation')
         check_overlap(train, validation)
+        if args.portable:
+            from qwen_audio_jev.hf_runner import inspect_hf_checkpoint, verify_export_receipt
+            inspect_hf_checkpoint(args.model, variant='tiny')
+            if not verify_export_receipt(args.model):
+                raise ValueError('Missing HF_EXPORT_COMPLETE.json for --portable')
     except (OSError, ValueError, EOFError, OverflowError) as exc:
         parser.error(str(exc))
 
@@ -86,15 +98,23 @@ def main(argv=None):
         '--gradient_accumulation_steps', '1', '--seed', '42', '--num_train_epochs', '2',
         '--lr_scheduler_type', 'constant', '--learning_rate', '0.001', '--warmup_ratio', '0',
         '--logging_steps', '1', '--eval_strategy', 'epoch',
-        '--save_strategy', 'epoch', '--report_to', 'none',
+        '--save_strategy', 'no' if args.portable else 'epoch', '--report_to', 'none',
         '--add_version', 'false', '--output_dir', work,
     ]
+    if args.portable:
+        cmd.extend(['--callbacks', 'jev_portable'])
     if args.resume_from_checkpoint:
         cmd.extend(['--resume_from_checkpoint', args.resume_from_checkpoint.resolve()])
     env = dict(os.environ, ACCELERATE_USE_CPU='true', USE_SWIFT_V5='0')
     for name in ('OMP_NUM_THREADS', 'MKL_NUM_THREADS', 'VECLIB_MAXIMUM_THREADS'):
         env.setdefault(name, '4')
     subprocess.run([str(value) for value in cmd], env=env, check=True)
+    if args.portable:
+        for task in sorted({row['request']['task'] for row in train}):
+            path = work / 'heads' / task / 'decision-head.json'
+            if not path.is_file():
+                raise RuntimeError(f'Missing portable {task} head after training')
+            print(f'{task}: {path}')
 
 
 if __name__ == '__main__':

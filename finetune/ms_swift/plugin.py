@@ -1,9 +1,12 @@
 """External ms-swift decision model, audio template and post-SFT RLCD loss for Jev."""
 import json
+from pathlib import Path
+import tempfile
 from types import MethodType
 
 import torch
 from transformers import AutoTokenizer
+from swift.callbacks import TrainerCallback, callbacks_map
 from swift.loss import BaseLoss, loss_map
 from swift.model import Model, ModelGroup, ModelLoader, ModelMeta, register_model
 from swift.model.decision_head import QUESTION_TYPES, ScoringOutput, pad_option_logits
@@ -78,6 +81,60 @@ class AudioDecisionTemplate(Template):
         return {'records': records, 'labels': torch.nn.utils.rnn.pad_sequence(targets, batch_first=True)}
 
 
+def export_heads(heads, base, pin, tasks, output):
+    """Export the trained tasks as SDK descriptors, each bound to the original Tiny export."""
+    from safetensors import safe_open
+    from safetensors.torch import save_file
+    from qwen_audio_jev.decision_head import read_descriptor, verified_tensors
+    from qwen_audio_jev.hf_runner import digest_file
+
+    if not tasks or not tasks <= {'choice', 'noul', 'score'}:
+        raise ValueError('Expected at least one Jev decision task')
+    index = base / 'model.safetensors.index.json'
+    mapping = json.loads(index.read_bytes())['weight_map'] if index.exists() else None
+    with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
+        stage = Path(tmp) / 'heads'
+        for task in sorted(tasks):
+            folder = stage / task
+            folder.mkdir(parents=True)
+            layer = getattr(heads, task)
+            tensors = {}
+            for name in ('weight', 'bias'):
+                key = f'jev_decision_head.{task}.{name}'
+                shard = mapping[key] if mapping is not None else 'model.safetensors'
+                with safe_open(base / shard, framework='pt', device='cpu') as archive:
+                    dtype = archive.get_tensor(key).dtype
+                tensors[name] = getattr(layer, name).detach().to(device='cpu', dtype=dtype)
+            weights = folder / f'{task}.safetensors'
+            save_file(tensors, weights)
+            descriptor = folder / 'decision-head.json'
+            spec = dict(task=task, weights=weights.name, sha256=digest_file(weights), base_receipt_sha256=pin)
+            descriptor.write_text(json.dumps(spec, indent=2) + '\n', encoding='utf-8')
+            verified_tensors(base, read_descriptor(descriptor))
+        stage.rename(output)
+
+
+class PortableHeads(TrainerCallback):
+    """The CPU launcher's inference-only alternative to full trainer checkpoints."""
+
+    def on_train_begin(self, args, state, control, model, **kwargs):
+        from qwen_audio_jev.hf_runner import digest_file
+
+        if any(p.requires_grad and not name.startswith('jev_decision_head.')
+               for name, p in model.named_parameters()):
+            raise ValueError('Portable export requires a frozen backbone and adaptor')
+        self.base = Path(model.model_dir)
+        self.pin = digest_file(self.base / 'HF_EXPORT_COMPLETE.json')
+
+    def on_train_end(self, args, state, control, model, **kwargs):
+        if state.is_world_process_zero:
+            work = Path(args.output_dir)
+            with (work / 'train.jsonl').open(encoding='utf-8') as rows:
+                requests = (json.loads(row)['chat_template_kwargs']['jev_request'] for row in rows)
+                tasks = {json.loads(request)['task'] for request in requests}
+            export_heads(model.jev_decision_head, self.base, self.pin, tasks, work / 'heads')
+
+
 class AudioDecisionRLCD(BaseLoss):
     def __call__(self, outputs, labels, **kwargs):
         objective = rlcd_loss if self.trainer.model.training else calibration_loss
@@ -115,3 +172,4 @@ register_model(ModelMeta(
     additional_saved_files=['mel_filters.npz', 'configuration_jev.py', 'modeling_jev.py', 'audio_jev.py'],
 ))
 loss_map['jev_rlcd'] = AudioDecisionRLCD
+callbacks_map['jev_portable'] = PortableHeads
