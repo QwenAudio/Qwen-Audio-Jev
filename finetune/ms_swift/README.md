@@ -36,17 +36,17 @@ The trainer uses `--task_type decision --loss_type scoring` for supervised cross
 
 ## Run on one GPU
 
-Use a CUDA build of PyTorch and a GPU with native BF16 support. The same launcher accepts `--device cuda`. Set `CUDA_VISIBLE_DEVICES` to the index of one GPU. For the six bundled recordings, run this from the repository root.
+Use a CUDA build of PyTorch and a GPU with native BF16 support. The same launcher accepts `--device cuda`. Keep the GPU assigned by your scheduler or container. If several GPUs are visible on your own machine, [select one](../../docs/environment.md#select-one-gpu) before launching. For the six bundled recordings, run this from the repository root.
 
 ```bash
-CUDA_VISIBLE_DEVICES=0 python finetune/ms_swift/train_cpu.py --device cuda --model ./jev-tiny --output ./jev-gpu
+python finetune/ms_swift/train_cpu.py --device cuda --model ./jev-tiny --output ./jev-gpu
 ```
 
 Use `./jev-gpu/checkpoint-2` in the reload command below. The launcher keeps the parameters in float32 and enables BF16 mixed precision. Only the decision heads train. With no `--device` argument it still uses CPU, even on a GPU host.
 
 For [your own recordings](#use-your-own-data), add both `--train` and `--validation`. To [keep only the heads](#save-small-inference-heads), add `--portable` with the original Tiny export. For [resume](#resume-from-step-one) or [RLCD](#calibrate-after-supervised-training), keep the full checkpoints and use the same device option on the next run.
 
-单卡训练请安装支持 CUDA 的 PyTorch，选一张原生支持 BF16 的显卡，把上面命令中的 `0` 换成实际卡号。脚本默认使用 CPU，加上 `--device cuda` 才会启用单卡混合精度。参数保持 float32，只更新三个决策头。用示例录音训练后，下方重载命令的检查点改成 `./jev-gpu/checkpoint-2`。换成自己的数据时，同时传入训练和验证清单。
+单卡训练请安装支持 CUDA 的 PyTorch，确保只可见一张原生支持 BF16 的显卡。请保留调度器或容器已分配的 GPU。若自己管理多卡主机，请先[选择一张可用的卡](../../docs/environment.md#select-one-gpu)。脚本默认使用 CPU，加上 `--device cuda` 才会启用单卡混合精度。参数保持 float32，只更新三个决策头。用示例录音训练后，下方重载命令的检查点改成 `./jev-gpu/checkpoint-2`。换成自己的数据时，同时传入训练和验证清单。
 
 ## Reload the checkpoint
 
