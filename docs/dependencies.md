@@ -54,11 +54,12 @@ imageio-ffmpeg.
 ## Install from a wheel
 
 Download the wheel and `SHA256SUMS` from the [SDK releases](https://github.com/QwenAudio/Qwen-Audio-Jev/releases).
-Verify the checksum of the wheel before installing. With matching PyTorch and TorchAudio builds,
-run the following from the download directory for SDK 0.6.3:
+Keep only one Jev SDK wheel in the download directory and verify its checksum.
+With matching PyTorch and TorchAudio builds installed, run these commands in Bash from that directory.
 
 ```bash
-python -m pip install './qwen_audio_jev-0.6.3-py3-none-any.whl[hf]'
+wheels=(./qwen_audio_jev-*-py3-none-any.whl)
+python -m pip install "${wheels[0]}[hf]"
 python -m pip check
 ```
 
