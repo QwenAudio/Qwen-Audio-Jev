@@ -70,7 +70,8 @@ import base64
 import json
 from pathlib import Path
 import sys
-from urllib.request import Request, urlopen
+from contextlib import closing
+from http.client import HTTPConnection
 
 for filename in sys.argv[1:]:
     path = Path(filename)
@@ -85,10 +86,13 @@ for filename in sys.argv[1:]:
         encoded = base64.b64encode((path.parent / clip).read_bytes()).decode("ascii")
         audio.append("data:audio/wav;base64," + encoded)
     payload = {"questions": {qid: question}, "audio": audio, "audio_roles": spec["audio_roles"]}
-    request = Request("http://127.0.0.1:8000/v1/systemone", data=json.dumps(payload).encode(),
-                      headers={"Content-Type": "application/json"})
-    with urlopen(request, timeout=120) as response:
-        result = json.load(response)
+    with closing(HTTPConnection("127.0.0.1", 8000, timeout=120)) as connection:
+        connection.request("POST", "/v1/systemone", json.dumps(payload).encode(),
+                           headers={"Content-Type": "application/json"})
+        with connection.getresponse() as response:
+            if response.status != 200:
+                raise RuntimeError(f"HTTP {response.status}: {response.reason}")
+            result = json.load(response)
     print(qid, result["answers"][qid])
     if "score_values" in spec:
         print("mapped score", result["meta"]["mapped_scores"][qid])

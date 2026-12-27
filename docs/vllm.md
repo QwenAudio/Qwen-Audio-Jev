@@ -220,8 +220,9 @@ the error.
 
 </details>
 
-The client sends the WAV bytes inline. Only use trusted request files, since
-they select local files to send. No server-side file access is required.
+The client sends the WAV bytes directly to `127.0.0.1`, bypassing HTTP proxies
+and refusing redirects. Only use trusted request files, since they select
+local files to send. No server-side file access is required.
 
 - Supply one or two complete recordings. Each can be at most 600 seconds and
   the prompt must fit the server's context length. The example uses short clips.

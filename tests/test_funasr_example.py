@@ -103,11 +103,32 @@ class FunASRExampleTest(unittest.TestCase):
             client["payload_for"](ROOT / "examples/streaming_vad.json")
 
     def test_upstream_client_defaults_to_bundled_clip(self):
-        response = io.BytesIO(b'{"answers":{"instrument_family":{"choice":"bass"}}}')
-        with patch.object(sys, "argv", ["vllm_systemone.py"]), patch.object(sys, "path", sys.path.copy()), \
-                patch("urllib.request.urlopen", return_value=response) as post, redirect_stdout(io.StringIO()) as out:
+        response = io.BytesIO(
+            b'HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n'
+            b'{"answers":{"instrument_family":{"choice":"bass"}}}'
+        )
+        proxy = {"http_proxy": "http://127.0.0.1:8888", "no_proxy": "", "NO_PROXY": ""}
+        with patch.dict(os.environ, proxy), patch.object(sys, "argv", ["vllm_systemone.py"]), \
+                patch.object(sys, "path", sys.path.copy()), patch("socket.create_connection") as connect, \
+                redirect_stdout(io.StringIO()) as out:
+            connect.return_value.makefile.return_value = response
             runpy.run_path(str(ROOT / "examples/vllm_systemone.py"), run_name="__main__")
-        request = post.call_args.args[0]
-        self.assertEqual(request.full_url, "http://127.0.0.1:8000/v1/systemone")
-        self.assertEqual(list(json.loads(request.data)["questions"]), ["instrument_family"])
+        self.assertEqual(connect.call_args.args[0], ("127.0.0.1", 8000))
+        sent = b"".join(call.args[0] for call in connect.return_value.sendall.call_args_list)
+        headers, body = sent.split(b"\r\n\r\n", 1)
+        self.assertTrue(headers.startswith(b"POST /v1/systemone HTTP/1.1\r\n"))
+        self.assertEqual(list(json.loads(body)["questions"]), ["instrument_family"])
         self.assertEqual(json.loads(out.getvalue())["instrument_family"]["choice"], "bass")
+
+    def test_upstream_client_rejects_redirects(self):
+        response = io.BytesIO(
+            b"HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:8888/other\r\nContent-Length: 0\r\n\r\n"
+        )
+        args = ["vllm_systemone.py", "--port", "8123"]
+        with patch.object(sys, "argv", args), patch.object(sys, "path", sys.path.copy()), \
+                patch("socket.create_connection") as connect:
+            connect.return_value.makefile.return_value = response
+            with self.assertRaisesRegex(SystemExit, "127.0.0.1:8123/v1/systemone.*302"):
+                runpy.run_path(str(ROOT / "examples/vllm_systemone.py"), run_name="__main__")
+        connect.assert_called_once()
+        self.assertEqual(connect.call_args.args[0], ("127.0.0.1", 8123))

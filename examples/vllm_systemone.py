@@ -2,11 +2,10 @@
 
 import argparse
 import base64
+from http.client import HTTPConnection, HTTPException
 import json
 from pathlib import Path
 import sys
-from urllib.error import URLError
-from urllib.request import Request, urlopen
 import wave
 
 EXAMPLES = Path(__file__).resolve().parent
@@ -46,18 +45,24 @@ def main():
     parser.add_argument("--port", type=int, default=8000)
     args = parser.parse_args()
     payload = payload_for(args.request)
-    request = Request(
-        f"http://127.0.0.1:{args.port}/v1/systemone",
-        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-    )
+    # This client only targets loopback. Do not proxy the WAV or follow redirects.
+    connection = HTTPConnection("127.0.0.1", args.port, timeout=120)
     try:
-        with urlopen(request, timeout=120) as response:
+        connection.request(
+            "POST", "/v1/systemone", json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+        )
+        with connection.getresponse() as response:
+            if response.status != 200:
+                raise HTTPException(f"HTTP {response.status}: {response.reason}")
             result = json.load(response)
-    except URLError as error:
+    except (OSError, HTTPException) as error:
         raise SystemExit(
-            f"{request.full_url}: {error}. Check that the Jev server is ready and the port matches."
+            f"http://127.0.0.1:{args.port}/v1/systemone: {error}. "
+            "Check that the Jev server is ready and the port matches."
         ) from error
+    finally:
+        connection.close()
     if result["answers"].keys() != payload["questions"].keys():
         raise ValueError("Unexpected question IDs in vLLM response")
     print(json.dumps(result["answers"], ensure_ascii=False, indent=2))
