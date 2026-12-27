@@ -71,6 +71,77 @@ one request per file with `--input` (see [demo.json](demo.json)) or one request 
 `samples.jsonl` 带有标注，脚本只把每条记录中的 `request` 交给模型。
 命令行单条请求可用 `demo.json`，批量推理的 `--batch` 文件则每行只放一个请求。
 
+## LiveKit Agents
+
+A pause can mean “let me think” or “your turn”. Use [JevTurnDetector](../../../src/qwen_audio_jev/livekit.py)
+to choose how long a LiveKit voice agent waits before committing a turn. The
+detector uses audio only. Keep your existing STT, LLM and TTS services.
+
+从当前仓库完成 [Tiny CPU 环境与权重准备](../../../README.md#try-tiny-on-cpu) 后，在仓库根目录运行。
+先用两段录音看模型如何影响等待时间。回放无需房间、密钥或在线服务。
+
+After [setting up Tiny on CPU](../../../README.md#try-tiny-on-cpu), run the
+[offline replay](livekit_turn.py) from the current checkout. No room or API key is needed.
+
+```bash
+python -m pip install '.[hf]' livekit-agents livekit-plugins-silero
+python examples/tasks/turn_completion/livekit_turn.py --checkpoint checkpoints/jev-tiny
+```
+
+```text
+4  +200 ms  0.124128  wait
+1  +200 ms  0.997845  reply
+```
+
+These are example CPU scores with LiveKit Agents 1.9.7. The replay sends 20 ms
+frames, adds 200 ms of silence and waits for inference. Try `--audio my.wav`
+with a 16 kHz mono PCM16 WAV up to 7.8 seconds long. In a live session, voice
+activity detection (VAD) determines the boundary, so the scores can change.
+
+回放固定补 200 毫秒静音，逐帧送入音频并等到评分完成。加上 `--audio my.wav`
+可换成自己的录音，要求 16 kHz 单声道 PCM16 WAV，不超过 7.8 秒。真实会话由 VAD
+确定停顿位置，分数会有变化。上面的 `reply` 表示采用较短等待时间。
+
+### Add the detector to an AgentSession
+
+Load Tiny once at worker startup, before accepting audio. In a Python agent
+with `stt`, `llm` and `tts` already configured, use [LiveKit turn handling](https://docs.livekit.io/agents/logic/turns/)
+with local VAD. Use one detector per worker and call `detector.close()` after
+closing all sessions. This setup assumes the agent controls turn detection.
+
+在 Python 进程启动时加载并预热模型，保留已有的转写、语言模型和语音合成服务。
+在由 Agent 控制接话时机的会话里使用本地 VAD。所有会话关闭后调用 `detector.close()`。
+
+```python
+from livekit.agents import AgentSession, TurnHandlingOptions
+from livekit.plugins import silero
+from qwen_audio_jev.livekit import JevTurnDetector
+
+detector = JevTurnDetector.from_pretrained("checkpoints/jev-tiny")
+session = AgentSession(
+    stt=stt, llm=llm, tts=tts,
+    vad=silero.VAD.load(min_silence_duration=0.38),
+    turn_handling=TurnHandlingOptions(
+        turn_detection=detector,
+        endpointing={"min_delay": 0.45, "max_delay": 1.45},
+        interruption={"mode": "vad"},
+        preemptive_generation={"enabled": False},
+    ),
+)
+```
+
+Below the default threshold of 0.5, the agent allows a longer pause (1.45 s
+here). Otherwise it uses the shorter delay (0.45 s). These are endpointing
+settings, not guaranteed response times. If inference fails or exceeds the
+default one-second timeout, LiveKit uses its VAD timing. Each stream keeps up
+to eight seconds of mono audio and resamples to 16 kHz. The CPU scorer writes
+a temporary WAV per prediction and deletes it when scoring ends.
+
+低于默认阈值 0.5 时，会话允许更长的停顿（示例中为 1.45 秒），否则采用较短的
+等待时间（0.45 秒）。实际响应时间还受推理和转写耗时影响。评分失败或超过默认
+的 1 秒时限时，LiveKit 按 VAD 处理。每路最多保留最近 8 秒单声道音频，重采样到
+16 kHz，在本机 CPU 上评分，评分结束后删除临时 WAV 文件。
+
 ## Pipecat turn detection
 
 [Watch the 34-second Pipecat replay](https://qwenaudio.github.io/qwen-audio-jev/turn-completion/?lang=en#pipecat) · [观看 34 秒 Pipecat 回放](https://qwenaudio.github.io/qwen-audio-jev/turn-completion/?lang=zh#pipecat)
