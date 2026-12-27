@@ -1,12 +1,10 @@
 """Replay fixed VAD boundaries through a Pipecat stop strategy and local Jev-Tiny."""
 import argparse
 import asyncio
-import json
-import tempfile
 import wave
 from pathlib import Path
 
-from pipecat.audio.turn.smart_turn.base_smart_turn import BaseSmartTurn, SmartTurnParams
+from pipecat.audio.turn.smart_turn.base_smart_turn import SmartTurnParams
 from pipecat.audio.vad.vad_analyzer import VAD_STOP_SECS
 from pipecat.clocks.system_clock import SystemClock
 from pipecat.frames.frames import (
@@ -17,55 +15,9 @@ from pipecat.turns.user_stop import TurnAnalyzerUserTurnStopStrategy
 from pipecat.utils.asyncio.task_manager import TaskManager
 
 from qwen_audio_jev.data import load_examples
+from qwen_audio_jev.pipecat import RATE, JevTurnAnalyzer, load_tiny
 
-RATE = 16_000
 HERE = Path(__file__).resolve().parent
-
-
-def load_tiny(checkpoint):
-    """Load once, then score each endpoint on Pipecat's analyzer thread."""
-    import torch
-    from qwen_audio_jev import JevModel, JevProcessor
-    from qwen_audio_jev.hf.inference import load_inference_model
-
-    root = JevModel(checkpoint, gpus=0).preflight()["path"]
-    processor = JevProcessor.from_pretrained(root)
-    model = load_inference_model(root, "cpu")
-    request = json.loads((HERE / "demo.json").read_bytes())
-
-    def score(path):
-        inputs = processor({**request, "audio": [path]})
-        with torch.inference_mode():
-            return model(**inputs).noul_logits.float().sigmoid().item()
-
-    return score
-
-
-class JevTurnAnalyzer(BaseSmartTurn):
-    def __init__(self, score, *, threshold=0.5):
-        super().__init__()
-        if not 0 <= threshold <= 1:
-            raise ValueError("Expected a threshold between 0 and 1")
-        self.score = score
-        self.threshold = threshold
-
-    def set_sample_rate(self, sample_rate):
-        if sample_rate != RATE:
-            raise ValueError("Configure Pipecat for 16 kHz mono PCM16 input")
-        super().set_sample_rate(sample_rate)
-
-    def _predict_endpoint(self, audio_array):
-        # BaseSmartTurn converts PCM16 to float32 by dividing by 32768.
-        # The Jev processor accepts local files, so restore the original samples.
-        with tempfile.TemporaryDirectory() as folder:
-            path = str(Path(folder) / "turn.wav")
-            with wave.open(path, "wb") as wav:
-                wav.setparams((1, 2, RATE, 0, "NONE", "not compressed"))
-                wav.writeframes((audio_array * 32768).astype("<i2").tobytes())
-            probability = self.score(path)
-        if not 0 <= probability <= 1:
-            raise ValueError("Expected a finite completion probability between 0 and 1")
-        return {"prediction": int(probability >= self.threshold), "probability": probability}
 
 
 def read_clip(path):
