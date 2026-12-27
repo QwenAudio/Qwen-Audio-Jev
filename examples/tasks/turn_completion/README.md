@@ -73,6 +73,8 @@ one request per file with `--input` (see [demo.json](demo.json)) or one request 
 
 ## Pipecat turn detection
 
+[Watch the 34-second Pipecat replay](https://qwenaudio.github.io/qwen-audio-jev/turn-completion/?lang=en#pipecat) · [观看 34 秒 Pipecat 回放](https://qwenaudio.github.io/qwen-audio-jev/turn-completion/?lang=zh#pipecat)
+
 With Python 3.11 or 3.12 and the [Tiny CPU setup](../../../README.md#try-tiny-on-cpu),
 [replay samples 4 and 1](pipecat_turn.py) through Pipecat's turn stop strategy.
 Both get 20 ms audio frames and the same scripted voice activity (VAD) boundaries.
@@ -83,7 +85,7 @@ The model loads once. No microphone, transcription service or API key is needed.
 起止事件，模型只加载一次。无需麦克风、转写服务或 API 密钥。
 
 ```bash
-python -m pip install pipecat-ai
+python -m pip install '.[hf]' pipecat-ai
 python examples/tasks/turn_completion/pipecat_turn.py --checkpoint checkpoints/jev-tiny
 ```
 
@@ -103,25 +105,63 @@ reads a temporary local WAV that the example removes after scoring.
 可换用自己的 16 kHz 单声道 PCM16 录音，最长 7.8 秒，给 8 秒窗口留出静音。
 示例在本机生成临时 WAV 供处理器读取，评分后删除。
 
-For a 16 kHz mono bot, pass these strategies to `LLMUserAggregatorParams`.
-Keep the default transcript gate for speech-to-text pipelines. The audio-only
-replay sets `wait_for_transcript=False`. Pipecat can still end a turn on a
-silence timeout after a `wait` decision.
+### Use Jev in a Pipecat Pipeline
 
-在 16 kHz 单声道机器人中，将下面的策略传给 `LLMUserAggregatorParams`。
-依赖转写结果的应用请保留默认等待转写的设置，纯音频回放才设
-`wait_for_transcript=False`。即使本次结果是 `wait`，持续静音仍可能触发超时结束。
+After installing from this checkout, your bot can import the
+[adapter](../../../src/qwen_audio_jev/pipecat.py) from any directory. To add
+it to a separate bot environment with PyTorch already installed, use Git
+and the command below. Set the checkpoint path relative to the bot's working
+directory or use an absolute path. Create one analyzer per session.
+
+从源码安装后，可在任意目录导入[接话模块](../../../src/qwen_audio_jev/pipecat.py)。
+如果机器人的独立环境已有 PyTorch 和 Git，可用以下命令直接安装。请使用相对
+机器人工作目录的权重路径或绝对路径，每个会话单独创建一个分析器。
+
+```bash
+python -m pip install 'qwen-audio-jev[hf] @ git+https://github.com/QwenAudio/Qwen-Audio-Jev.git' pipecat-ai
+```
+
+In a bot with `transport`, `stt`, `llm` and `tts` already configured, pass
+16 kHz mono PCM16 through the STT processor to the user aggregator. Keep
+`audio_passthrough=True` on Pipecat STT services. The aggregator uses Silero
+VAD by default. Jev scores each pause and the stop strategy waits for text
+before passing a completed turn to the LLM. After `wait`, a silence timeout
+or session end can still flush pending text. The replay above disables
+transcript waiting because it runs without STT.
+
+在已配置 `transport`、`stt`、`llm` 和 `tts` 的机器人中，保留 Pipecat 转写服务的
+`audio_passthrough=True`，让用户聚合器收到 16 kHz 单声道 PCM16 音频。默认由
+Silero VAD 检测停顿，Jev 判断是否说完。策略等到有转写文本后才把已完成的发言
+交给语言模型。`wait` 后若静音超时或会话结束，框架仍可能送出已有的转写。
+上面的纯音频回放没有转写服务，因此关闭了转写等待。
 
 ```python
-from pipecat.processors.aggregators.llm_response_universal import LLMUserAggregatorParams
+from pipecat.pipeline.pipeline import Pipeline
+from pipecat.processors.aggregators.llm_context import LLMContext
+from pipecat.processors.aggregators.llm_response_universal import (
+    LLMContextAggregatorPair, LLMUserAggregatorParams,
+)
 from pipecat.turns.user_stop import TurnAnalyzerUserTurnStopStrategy
 from pipecat.turns.user_turn_strategies import UserTurnStrategies
-from examples.tasks.turn_completion.pipecat_turn import JevTurnAnalyzer, load_tiny
+from qwen_audio_jev.pipecat import JevTurnAnalyzer, load_tiny
 
 analyzer = JevTurnAnalyzer(load_tiny("checkpoints/jev-tiny"))
 stop = TurnAnalyzerUserTurnStopStrategy(turn_analyzer=analyzer)
 user_params = LLMUserAggregatorParams(user_turn_strategies=UserTurnStrategies(stop=[stop]))
+pair = LLMContextAggregatorPair(LLMContext(), user_params=user_params)
+pipeline = Pipeline([
+    transport.input(), stt, pair.user(), llm, tts, transport.output(), pair.assistant(),
+])
 ```
+
+### Integration changelog / 接入记录
+
+- **Current** · Tested with Pipecat 1.19.0. The SDK now includes the optional
+  `qwen_audio_jev.pipecat` adapter and a Pipeline example.
+  可选模块已随 SDK 打包，新增 Pipeline 用法，已用 Pipecat 1.19.0 验证。
+- [#172](https://github.com/QwenAudio/Qwen-Audio-Jev/pull/172)
+  ([`196f75eb`](https://github.com/QwenAudio/Qwen-Audio-Jev/commit/196f75eb5bee068e1ffa469a755454462d53bf3a))
+  · Initial local turn analyzer and replay. 首次提供本机接话判断与回放。
 
 ## Try your own WAV on CPU
 

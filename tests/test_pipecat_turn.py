@@ -1,5 +1,6 @@
 """Exercise the optional Pipecat strategy without a checkpoint or a microphone."""
 import importlib.util
+import json
 import runpy
 import unittest
 import wave
@@ -13,6 +14,15 @@ class PipecatTurnTest(unittest.IsolatedAsyncioTestCase):
     @classmethod
     def setUpClass(cls):
         cls.demo = runpy.run_path(str(ROOT / "examples/tasks/turn_completion/pipecat_turn.py"))
+
+    def test_packaged_turn_request_matches_the_standalone_example(self):
+        from qwen_audio_jev.pipecat import JevTurnAnalyzer, _turn_request, load_tiny
+
+        self.assertIs(self.demo["JevTurnAnalyzer"], JevTurnAnalyzer)
+        self.assertIs(self.demo["load_tiny"], load_tiny)
+        request = json.loads((self.demo["HERE"] / "demo.json").read_bytes())
+        # The prompt includes the question ID and the order of the criteria.
+        self.assertEqual(json.dumps(_turn_request(request["audio"][0])), json.dumps(request))
 
     async def test_stop_event_threshold_and_independent_clips(self):
         demo = self.demo
