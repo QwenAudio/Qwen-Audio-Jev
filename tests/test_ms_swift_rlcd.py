@@ -8,6 +8,29 @@ from finetune.ms_swift.prepare import prepare
 
 
 class PrepareTests(unittest.TestCase):
+    def test_cpu_recipe_and_overwrite_guard(self):
+        from unittest.mock import patch
+        from finetune.ms_swift.train_cpu import main
+
+        with tempfile.TemporaryDirectory() as tmp, patch('subprocess.run') as run:
+            root = Path(tmp)
+            (root / 'config.json').write_text('{}')
+            output = root / 'new run'
+            args = ['--model', tmp, '--output', str(output)]
+            main(args)
+            cmd = run.call_args.args[0]
+            for flag, value in [('--loss_type', 'scoring'), ('--task_type', 'decision'),
+                                ('--model_type', 'qwen_audio_jev'), ('--freeze_parameters_ratio', '1'),
+                                ('--trainable_parameters', 'jev_decision_head.'), ('--output_dir', str(output))]:
+                self.assertEqual(cmd[cmd.index(flag) + 1], value)
+            self.assertEqual(run.call_args.kwargs['env']['USE_SWIFT_V5'], '0')
+            self.assertTrue(run.call_args.kwargs['check'])
+            self.assertEqual(len((output / 'train.jsonl').read_text().splitlines()), 3)
+            self.assertEqual(len((output / 'validation.jsonl').read_text().splitlines()), 3)
+            with patch('sys.stderr'), self.assertRaises(SystemExit):
+                main(args)
+            run.assert_called_once()
+
     def test_speech_commands_example(self):
         import wave
         root = Path(__file__).resolve().parents[1] / 'finetune/ms_swift/examples'
@@ -63,6 +86,31 @@ class PrepareTests(unittest.TestCase):
 
 @unittest.skipUnless(importlib.util.find_spec('swift'), 'requires the optional ms-swift training environment')
 class SwiftLossTests(unittest.TestCase):
+    def test_scoring_matches_native_supervision_and_gradients(self):
+        import torch
+        from types import SimpleNamespace
+        from swift.loss import loss_map
+        from swift.model.decision_head import ScoringOutput, pad_option_logits
+        from finetune.ms_swift.prepare import target_distribution
+        from qwen_audio_jev.training import supervised_loss
+
+        cases = [
+            ({'task': 'choice', 'criteria': {'z': '', 'a': '', 'm': ''}}, 'a', [0.5, -1., 2.]),
+            ({'task': 'noul'}, 0.25, [1.5]),
+            ({'task': 'score', 'criteria': ['low', 'medium', 'high', 'max']}, 1.25, [0., 1., 2., 3.]),
+        ]
+        values = [torch.tensor(row, requires_grad=True) for _, _, row in cases]
+        expected = torch.stack([supervised_loss(v[None], req, target)
+                                for v, (req, target, _) in zip(values, cases)]).mean()
+        logits, mask = pad_option_logits([values[0], torch.cat([values[1].new_zeros(1), values[1]]), values[2]])
+        labels = torch.nn.utils.rnn.pad_sequence(
+            [torch.tensor(target_distribution(req, target), dtype=torch.float32) for req, target, _ in cases],
+            batch_first=True)
+        criterion = loss_map['scoring'](SimpleNamespace(gradient_accumulation_steps=1), None)
+        actual = criterion(ScoringOutput(logits=logits, option_mask=mask), labels)
+        torch.testing.assert_close(actual, expected)
+        torch.testing.assert_close(torch.autograd.grad(actual, values), torch.autograd.grad(expected, values))
+
     def test_audio_head_logits_match_native_inference(self):
         import torch
         from test_hf import NativeHFTests

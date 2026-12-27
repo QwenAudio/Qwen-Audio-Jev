@@ -1,98 +1,88 @@
-# Train and resume all three Jev-Tiny heads with ms-swift
+# Fine-tune Jev-Tiny with ms-swift on CPU
 
-Use [six included Speech Commands recordings](#recordings-and-license) to run two CPU training steps, reload the result in the Jev SDK and check that resuming from step one reproduces step two. Each batch contains a Choice, a Noul and a Score question. You can also [use your own labelled data](#use-your-own-data).
+Start with the [six bundled recordings](#recordings-and-license). One command prepares the data and trains the Choice, Noul and Score heads. The audio encoder, adaptor and language model stay frozen. The example works with complete recordings, including paired audio. For streaming supervision, use the [FunASR recipe](../README.md).
 
-The external plugin uses the ms-swift decision trainer through `swift sft`. It applies reinforcement learning for calibrated decisions (RLCD) during training and computes the exact calibration loss on validation data. The example starts from the original Tiny weights. For post-SFT calibration, start from a compatible supervised export.
-
-[Paper, §3.2](https://arxiv.org/abs/2610.21614) · [ms-swift decision training](https://github.com/modelscope/ms-swift/blob/36aa1d348f907508026deb510a954cc3325159fa/docs/source_en/BestPractices/Decision.md) · [Community request](https://github.com/modelscope/ms-swift/issues/10581)
+The [launcher](train_cpu.py) runs `swift sft` with the [external plugin](plugin.py) on the ms-swift v4 CLI. It selects `qwen_audio_jev`. The built-in `jev` name refers to a different model. The plugin uses the released Jev SDK and requires no Transformers source checkout.
 
 ## Install
 
-Run the Bash blocks in the same shell from the root of the [Jev repository](https://github.com/QwenAudio/Qwen-Audio-Jev). Use a fresh Python 3.12 environment with FFmpeg on `PATH`. On Linux without a GPU, add `--index-url https://download.pytorch.org/whl/cpu` to the first install command. Allow about 1.9 GB for Tiny and 3.8 GB per full checkpoint. The example saves two checkpoints and the optional resume check saves a third. Only the decision heads are trainable.
+Run these commands from the root of the [Jev repository](https://github.com/QwenAudio/Qwen-Audio-Jev) in a fresh Python 3.12 environment with FFmpeg on `PATH`. Keep a compatible PyTorch and torchaudio pair if already installed. On Linux without a GPU, add `--index-url https://download.pytorch.org/whl/cpu` to the first install command.
 
 ```bash
 python -m pip install torch torchaudio
-python -m pip install -e '.[hf]' pyarrow \
-  'ms-swift @ https://github.com/modelscope/ms-swift/archive/36aa1d348f907508026deb510a954cc3325159fa.tar.gz'
+python -m pip install -e '.[hf]' pyarrow ms-swift
 python -m pip check
 hf download FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny \
   --revision 63057b786f90c0faf5a98ffaa285e05c9bb76a5d --local-dir jev-tiny
 ```
 
-## Prepare train and validation data
-
-The plugin uses the decision trainer from the linked ms-swift commit. The CI reference environment pairs PyTorch and TorchAudio 2.10.0 with PyArrow 21.0.0.
-
-The two manifests each contain three examples from different speakers. The converter resolves audio paths relative to the manifest and preserves the order of Choice options. Keep the recordings in place after conversion.
-
-```bash
-WORK=$(mktemp -d "$PWD/jev-swift.XXXXXXXX")
-echo "$WORK"
-python finetune/ms_swift/prepare.py --data finetune/ms_swift/examples/train.jsonl \
-  --split train --output "$WORK/train.jsonl"
-python finetune/ms_swift/prepare.py --data finetune/ms_swift/examples/validation.jsonl \
-  --split validation --output "$WORK/validation.jsonl"
-wc -l "$WORK/train.jsonl" "$WORK/validation.jsonl"
-```
-
-Expect three lines per file. `WORK` is a new directory for this run. Keep its path if you want to resume in a later shell.
+Allow about 1.9 GB for Tiny and 3.8 GB per checkpoint. The supervised example saves two full checkpoints. Each optional run below needs more space. Use local checkpoints from trusted sources.
 
 ## Run on CPU
 
 ```bash
-train_jev_heads() {
-  OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 VECLIB_MAXIMUM_THREADS=4 ACCELERATE_USE_CPU=true \
-  swift sft --external_plugins finetune/ms_swift/plugin.py \
-    --model ./jev-tiny --model_type qwen_audio_jev --task_type decision --loss_type jev_rlcd \
-    --dataset "$WORK/train.jsonl" --val_dataset "$WORK/validation.jsonl" \
-    --tuner_type full --freeze_parameters_ratio 1 --trainable_parameters jev_decision_head. \
-    --use_cpu true --device_map cpu --torch_dtype float32 --attn_impl sdpa \
-    --bf16 false --fp16 false --gradient_checkpointing false \
-    --strict true --max_length 2048 --lazy_tokenize true \
-    --dataloader_num_workers 0 --dataset_num_proc 1 \
-    --per_device_train_batch_size 3 --per_device_eval_batch_size 3 \
-    --gradient_accumulation_steps 1 --seed 42 --num_train_epochs 2 \
-    --lr_scheduler_type constant --learning_rate 0.001 --warmup_ratio 0 \
-    --logging_steps 1 --eval_strategy steps --eval_steps 1 --save_strategy steps --save_steps 1 \
-    --report_to none --add_version false "$@"
-}
-
-train_jev_heads --output_dir "$WORK/run"
+python finetune/ms_swift/train_cpu.py --model ./jev-tiny --output ./jev-sft
 ```
 
-Look for `eval_loss` after steps 1 and 2. It measures Brier discrepancy with an additional ordinal term for Score. Training uses the sampled objective with 32 draws per question and 5% uniform exploration. If multiprocessing exits with `AF_UNIX path too long`, set `export TMPDIR="$(mktemp -d /tmp/jev.XXXXXXXX)"` and retry with a fresh output directory.
+Use a new output directory for each run. The two epochs take two optimizer steps with the bundled examples. Each batch has one example per task. The final model is in `jev-sft/checkpoint-2`. Check `trainer_state.json` there for the validation losses.
+
+The trainer uses `--task_type decision --loss_type scoring` for supervised cross-entropy. The data converter preserves Choice order, maps a Noul probability to `[1-p, p]` and interpolates a fractional Score across adjacent levels. We use one gradient accumulation step and float32. See the [ms-swift decision guide](https://github.com/modelscope/ms-swift/blob/v4.6.2/docs/source_en/BestPractices/Decision.md) for the trainer options.
 
 ## Reload the checkpoint
 
-Run the same Choice question on the validation recording of “down” with the native SDK.
+Run the Choice question on the validation recording of “down” with the native SDK.
 
 ```bash
-python -m qwen_audio_jev --gpus 0 --checkpoint "$WORK/run/checkpoint-2" \
+python -m qwen_audio_jev --gpus 0 --checkpoint ./jev-sft/checkpoint-2 \
   --audio finetune/ms_swift/examples/down/28ef2a01_nohash_0.wav \
   --task choice --question 'Which command word is spoken?' \
   --criteria '{"up":null,"down":null,"go":null}'
 ```
 
-On the reference CPU run, `answers.q1.choice` was `down`, with probability 0.9983 among the three supplied choices.
+Check `answers.q1.choice`. The reference run returned `down`.
 
 ## Resume from step one
 
-Run this optional check in the same shell. The trainer restores the model, optimizer and random state from `checkpoint-1`. The two-epoch target includes the first epoch. A successful `cmp` prints nothing.
+Resume with the same data, base model and objective. The trainer restores the optimizer and random state from step one. The two-epoch target includes the first epoch. A successful `cmp` prints nothing.
 
 ```bash
-train_jev_heads --output_dir "$WORK/resumed" --resume_from_checkpoint "$WORK/run/checkpoint-1"
-cmp "$WORK/run/checkpoint-2/model.safetensors" "$WORK/resumed/checkpoint-2/model.safetensors"
+python finetune/ms_swift/train_cpu.py --model ./jev-tiny --output ./jev-resumed \
+  --resume-from-checkpoint ./jev-sft/checkpoint-1
+cmp jev-sft/checkpoint-2/model.safetensors jev-resumed/checkpoint-2/model.safetensors
+```
+
+## Calibrate after supervised training
+
+To start a new calibration run from supervised weights, pass them as `--model`. This resets the optimizer. The optional `jev_rlcd` loss applies reinforcement learning for calibrated decisions during training. Validation uses the exact calibration loss. Its scale differs from the supervised loss. See [the report, section 3.2](https://arxiv.org/abs/2610.21614) and [the community request](https://github.com/modelscope/ms-swift/issues/10581).
+
+```bash
+python finetune/ms_swift/train_cpu.py --model ./jev-sft/checkpoint-2 \
+  --loss-type jev_rlcd --output ./jev-calibrated
 ```
 
 ## Use your own data
 
-Replace the input files in the preparation step with two [native JSONL manifests](../README.md). Use `split: "train"` and `split: "validation"` respectively. The plugin accepts complete recordings, including paired audio. [Check for speaker or session overlap](../check-splits.md) and reserve separate test recordings. For supervised weights, set `--model` to the full checkpoint exported by the [FunASR training recipe](../README.md). Adjust the batch size and learning rate for your data.
+Supply both [native JSONL manifests](../README.md). Use `"split": "train"` and `"split": "validation"` respectively. The converter resolves audio paths relative to each manifest. [Check for speaker or session overlap](../check-splits.md) and reserve separate test recordings. The launcher uses two epochs, a batch size of three and a constant learning rate of 0.001 for the small example. Adjust these settings in a copy of the launcher for your task.
+
+```bash
+python finetune/ms_swift/train_cpu.py --model ./jev-tiny --output ./my-run \
+  --train ./data/train.jsonl --validation ./data/validation.jsonl
+```
+
+## Prepare train and validation data
+
+The launcher runs [prepare.py](prepare.py) for both splits. To inspect a converted manifest before training, run this step independently and keep the recordings in place.
+
+```bash
+python finetune/ms_swift/prepare.py --data finetune/ms_swift/examples/train.jsonl \
+  --split train --output ./swift-train.jsonl
+```
 
 ## Verified CPU run
 
-With four CPU threads on an Apple M4 and Tiny in float32, the mean validation loss was 0.266260 before training, 0.033166 after step one and 0.001425 after step two. The native SDK and the plugin produced identical valid logits on the three validation recordings before and after training. The six decision-head tensors changed. The other 384 tensors matched the original after conversion to float32.
+On Linux with ms-swift 4.6.2, supervised validation loss went from 0.07906 after step one to 0.01429 after step two. Only the six decision-head tensors changed. The other 384 tensors matched the original after conversion to float32. Continuous and resumed training produced byte-identical weights. The same run with the [development checkout](https://github.com/modelscope/ms-swift/tree/cf97376c0f7b5f110d81e77797574000d97017ea) on its v4 CLI produced the same weights. The optional calibration run also completed two steps.
 
-The resumed and continuous runs produced identical 3,707,719,812-byte weights with SHA-256 `1dba3d1850ae4f3d52ce60b4f1e5f33736660035eae448c695a4608763381bef`. Results can vary across hardware or package versions. **Each task has just one training example and the same target on validation.** This checks training, export and resume. Evaluate calibration and accuracy on a held-out test set before deployment.
+**Each task has just one training example and one validation example with the same target.** These checks cover training, export and resume. Evaluate accuracy and calibration on separate held-out data before deployment.
 
 ## Recordings and license
 
