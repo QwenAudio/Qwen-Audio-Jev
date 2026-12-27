@@ -313,6 +313,14 @@ def _validated_probabilities(bundle, response):
     expected = response_for(bundle, probabilities)
     if answer != expected["answers"][qid]:
         raise ValueError("Backend response value disagrees with its probabilities/criteria")
+    if question["type"] == "score":
+        # Equality above cannot distinguish JSON booleans from 0 or 1.
+        values = [answer["score"]]
+        if "mapped_score" in answer:
+            values.append(answer["mapped_score"])
+            values.extend(answer["score_mapping"]["values"].values())
+        if any(isinstance(value, bool) for value in values):
+            raise ValueError("Score and mapping values must be numbers, not booleans")
     return probabilities
 
 
