@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 VALIDATORS = ("benchmark/run.py", "finetune/train.py")
 SCORER = "benchmark/evaluate.py"
 SWIFT = "finetune/ms_swift/prepare.py"
+LAUNCHER = "finetune/ms_swift/train_cpu.py"
 KESPEECH = "benchmark/dialect/KeSpeech/prepare.py"
 LIVETALK = "benchmark/rank_livetalk.py"
 
@@ -39,7 +40,7 @@ class CheckoutCommandTests(unittest.TestCase):
                             "--output", "train.jsonl", *args)
 
     def test_help_without_an_installed_sdk(self):
-        for script in ("benchmark/prepare.py", *VALIDATORS, SCORER, SWIFT, KESPEECH, LIVETALK):
+        for script in ("benchmark/prepare.py", *VALIDATORS, SCORER, SWIFT, LAUNCHER, KESPEECH, LIVETALK):
             with self.subTest(script=script):
                 result = self.command(script, "--help", isolated=True)
                 self.assertEqual(result.returncode, 0, result.stderr)
@@ -53,7 +54,7 @@ class CheckoutCommandTests(unittest.TestCase):
             "from benchmark import prepare, run, evaluate, rank_livetalk\n"
             "from benchmark.dialect.KeSpeech import prepare as kespeech\n"
             "from finetune import train\n"
-            "from finetune.ms_swift import prepare as swift\n"
+            "from finetune.ms_swift import prepare as swift, train_cpu\n"
             "assert sys.path == before\n"
         )
         subprocess.run([sys.executable, "-IS", "-c", code, str(ROOT), str(ROOT / "src")],
@@ -98,6 +99,15 @@ class CheckoutCommandTests(unittest.TestCase):
                 self.assertIn("labels.jsonl:2: Duplicate JSON key 'target'", result.stderr)
         for filename in ("metrics.json", "swift.jsonl", "rank.csv"):
             self.assertFalse((self.cwd / filename).exists())
+
+    def test_swift_launcher_rejects_conflicting_labels_with_older_sdk(self):
+        (self.cwd / "config.json").write_text("{}")
+        (self.cwd / "labels.jsonl").write_text('{"target":0,"target":1}\n')
+        result = self.command(LAUNCHER, "--model", ".", "--output", "run",
+                              "--train", "labels.jsonl", "--validation", "validation.jsonl")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("labels.jsonl:1: Duplicate JSON key 'target'", result.stderr)
+        self.assertFalse((self.cwd / "run").exists())
 
     def test_swift_uses_checkout_and_keeps_label_position(self):
         (self.cwd / "a.wav").write_bytes(b"placeholder")

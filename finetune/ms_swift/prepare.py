@@ -28,23 +28,31 @@ def target_distribution(request, target):
     return values
 
 
-def prepare(source, destination, split):
+def load_split(source, split):
     if split not in ('train', 'validation'):
         raise ValueError('Choose train or validation')
-    records = []
-    for row in load_examples(source, training=(split == 'train')):
+    rows = load_examples(source, training=(split == 'train'))
+    for row in rows:
         if row['split'] != split:
             raise ValueError(f"Expected {split} rows, found {row['split']}")
-        request = row['request']
-        if request.get('streaming'):
+        if row['request'].get('streaming'):
             raise ValueError('This ms-swift plugin supports offline audio decisions')
-        records.append({
+    return rows
+
+
+def convert(rows):
+    for row in rows:
+        request = row['request']
+        yield {
             'messages': [{'role': 'user', 'content': request['question']}],
             # A JSON string preserves option order and heterogeneous criteria through Arrow.
             'chat_template_kwargs': {'jev_request': json.dumps(request, ensure_ascii=False)},
             'target_probs': target_distribution(request, row['target']),
-        })
-    write_jsonl(destination, records)
+        }
+
+
+def prepare(source, destination, split):
+    write_jsonl(destination, convert(load_split(source, split)))
 
 
 if __name__ == '__main__':
