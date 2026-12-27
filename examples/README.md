@@ -42,9 +42,9 @@ Play a sample, then select **Decide with Tiny** to run the corresponding request
 
 | Example request | Included audio | Try Tiny in your browser |
 | --- | --- | --- |
-| [Choice](choice.json) | [choice.wav](audios/choice.wav) | [Identify the instrument](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=tiny-instrument) |
-| [Noul / speaker verification](noul.json) | [noul-reference.wav](audios/noul-reference.wav), [noul-comparison.wav](audios/noul-comparison.wav) | [Compare the voices](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=tiny-speakers) |
-| [Score / speech quality](score.json) | [score.wav](audios/score.wav) | [Rate the speech](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=tiny-score) |
+| [Choice](choice.json) | [choice.wav](audios/choice.wav) | [Identify the instrument](https://funaudiollm-qwen-audio-jev.hf.space/?demo=tiny-instrument) |
+| [Noul / speaker verification](noul.json) | [noul-reference.wav](audios/noul-reference.wav), [noul-comparison.wav](audios/noul-comparison.wav) | [Compare the voices](https://funaudiollm-qwen-audio-jev.hf.space/?demo=tiny-speakers) |
+| [Score / speech quality](score.json) | [score.wav](audios/score.wav) | [Rate the speech](https://funaudiollm-qwen-audio-jev.hf.space/?demo=tiny-score) |
 | [Streaming VAD](streaming_vad.json) | [noul-reference.wav](audios/noul-reference.wav) | — |
 | [Streaming SNR](streaming_snr.json) | [score.wav](audios/score.wav) | — |
 

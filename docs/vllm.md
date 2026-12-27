@@ -1,6 +1,6 @@
 # Jev with vLLM
 
-Want to hear a result first? [Try the four-second instrument clip](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=tiny-instrument)
+Want to hear a result first? [Try the four-second instrument clip](https://funaudiollm-qwen-audio-jev.hf.space/?demo=tiny-instrument)
 in your browser, or [run Tiny on CPU](environment.md#run-jev-tiny-on-cpu).
 Neither path requires vLLM.
 

@@ -4,9 +4,9 @@ English | [简体中文](README.zh-CN.md) | [日本語ガイド](docs/quickstart
 
 Jev answers a question about one or two recordings in a single forward pass. Pick an example, play the audio, then select **Decide with Tiny**. No installation or upload is needed.
 
-- [Which instrument is playing?](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=tiny-instrument) Get probabilities for ten instrument families (Choice). [Play the four-second clip](https://www.funasr.com/en/docs/qwen-audio-jev.html).
-- [Do both clips feature the same speaker?](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=tiny-speakers) See the probability that the speakers match (Noul).
-- [How clear is the speech?](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=tiny-score) See how Tiny rates the recording on a five-point scale (Score).
+- [Which instrument is playing?](https://funaudiollm-qwen-audio-jev.hf.space/?demo=tiny-instrument) Get probabilities for ten instrument families (Choice). [Play the four-second clip](https://www.funasr.com/en/docs/qwen-audio-jev.html).
+- [Do both clips feature the same speaker?](https://funaudiollm-qwen-audio-jev.hf.space/?demo=tiny-speakers) See the probability that the speakers match (Noul).
+- [How clear is the speech?](https://funaudiollm-qwen-audio-jev.hf.space/?demo=tiny-score) See how Tiny rates the recording on a five-point scale (Score).
 
 **Reply or wait?** [Listen to two speakers](https://qwenaudio.github.io/qwen-audio-jev/turn-completion/?lang=en) with the same 512 ms of silence added at the end. [Try it online](https://funaudiollm-qwen-audio-jev.hf.space/?demo=turn-completion) with **Load A** or **Load B**, then select **Check turn**.
 
@@ -20,7 +20,7 @@ Install the client with `python -m pip install gradio_client`. This example send
 ```python
 from gradio_client import Client, handle_file
 
-client = Client("FunAudioLLM/qwen-audio-jev", token=False, verbose=False)
+client = Client("https://funaudiollm-qwen-audio-jev.hf.space", token=False, verbose=False)
 clip = "https://raw.githubusercontent.com/QwenAudio/Qwen-Audio-Jev/main/examples/audios/choice.wav"
 result, _ = client.predict(
     mode="choice",
@@ -63,7 +63,7 @@ Look for `answers.instrument_family.choice` in the printed JSON. On this clip, T
 <details>
 <summary>What if the correct instrument is missing?</summary>
 
-[Listen to the four-second clip](https://www.funasr.com/en/docs/qwen-audio-jev.html). In the [Tiny demo](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=tiny-instrument), run **Decide with Tiny**, delete only the `bass` line in **Options**, then run again. Tiny must pick from the remaining labels.
+[Listen to the four-second clip](https://www.funasr.com/en/docs/qwen-audio-jev.html). In the [Tiny demo](https://funaudiollm-qwen-audio-jev.hf.space/?demo=tiny-instrument), run **Decide with Tiny**, delete only the `bass` line in **Options**, then run again. Tiny must pick from the remaining labels.
 
 To reproduce both lists locally, run this [four-request batch](examples/choice_candidates.jsonl) after the CPU setup above. Use a new output filename each time.
 
@@ -99,9 +99,9 @@ Compare across a row to isolate the effect of removing a label. Compare down a c
 | What do you want to hear? | Where to start |
 | --- | --- |
 | Which of ten environmental sounds is this, such as sea waves or a dog barking? | [Run the CPU classifier](docs/huggingface.md#classify-environmental-sounds-with-transformers) · [ModelScope weights and sample](https://modelscope.cn/models/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-ESC10) · [Train it on ESC-10](finetune/esc10.ipynb) |
-| Is this one of ten English commands, another word, or background sound? | [Compare models on a recording](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=command-unknown) · [Train the command classifier](finetune/speech_commands.md) · [Listen to 25 commands it got wrong after training](https://huggingface.co/datasets/FunAudioLLM/Jev-Tiny-Speech-Commands-v2-Test/viewer/decision_changes/regressed) |
-| What fraction of people hearing only the voice would choose “happy”? | [Compare the original and tuned models](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=listener-joy) · [Reproduce the listener-vote experiment](finetune/crema_d.md) |
-| How close is a 1–5 speech quality rating to the listeners’ average? | [Hear a noisy clip where tuning gets closer](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=nisqa-live-score) · [Hear a clean clip where it moves farther away](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=nisqa-live-reference) · [Compare errors on five clips](examples/decision_heads/README.md#check-a-labelled-split) · [Rate your own recording on CPU](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-NISQA-Live#score-a-recording-on-cpu) |
+| Is this one of ten English commands, another word, or background sound? | [Compare models on a recording](https://funaudiollm-qwen-audio-jev.hf.space/?demo=command-unknown) · [Train the command classifier](finetune/speech_commands.md) · [Listen to 25 commands it got wrong after training](https://huggingface.co/datasets/FunAudioLLM/Jev-Tiny-Speech-Commands-v2-Test/viewer/decision_changes/regressed) |
+| What fraction of people hearing only the voice would choose “happy”? | [Compare the original and tuned models](https://funaudiollm-qwen-audio-jev.hf.space/?demo=listener-joy) · [Reproduce the listener-vote experiment](finetune/crema_d.md) |
+| How close is a 1–5 speech quality rating to the listeners’ average? | [Hear a noisy clip where tuning gets closer](https://funaudiollm-qwen-audio-jev.hf.space/?demo=nisqa-live-score) · [Hear a clean clip where it moves farther away](https://funaudiollm-qwen-audio-jev.hf.space/?demo=nisqa-live-reference) · [Compare errors on five clips](examples/decision_heads/README.md#check-a-labelled-split) · [Rate your own recording on CPU](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-NISQA-Live#score-a-recording-on-cpu) |
 
 In one CREMA-D recording the actor was asked to sound happy, yet **0 of 8** audio-only listeners chose happy. Play that clip in the comparison above to hear what the listeners judged and see both predictions for the same question. [Inspect the original votes](examples/tasks/emotion/README.md#what-did-listeners-hear)
 

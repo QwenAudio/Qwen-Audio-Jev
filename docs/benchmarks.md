@@ -49,8 +49,8 @@ was fitted on ESC-50 for this run. Original pretraining overlap is unknown.
 
 [Per-clip answers, all 400,000 probabilities, source audio and runnable manifests](https://huggingface.co/datasets/FunAudioLLM/Jev-ESC50-Base-Tiny-Option-Order/tree/6f34b4edddb812b51be473aaf5985e47cc1b993d) ·
 [Standard benchmark runner](../benchmark/README.md) ·
-[Try order A](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=esc50-order-a) ·
-[Try order B on the same recording](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=esc50-order-b) ·
+[Try order A](https://funaudiollm-qwen-audio-jev.hf.space/?demo=esc50-order-a) ·
+[Try order B on the same recording](https://funaudiollm-qwen-audio-jev.hf.space/?demo=esc50-order-b) ·
 [Earlier Tiny evaluation](https://huggingface.co/datasets/FunAudioLLM/Jev-Tiny-ESC50-Option-Order)
 
 For a spoken-word example, [reverse the two French variety candidates](../benchmark/language/french-pronunciation-order/README.md) on eight human recordings of the same two words.

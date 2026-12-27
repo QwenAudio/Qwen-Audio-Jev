@@ -4,7 +4,7 @@
 
 ## 试听普通话和粤语
 
-想知道两种汉语怎么区分，可以先听 FLEURS 的两段朗读。在官方演示中播放录音，点 **Decide with Tiny**，查看原版 Tiny 为“普通话”和“粤语”分别给出的概率。也可以换成自己的录音，沿用同一个问题和两个候选。[试听普通话](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=tiny-mandarin) · [试听粤语](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=tiny-cantonese)
+想知道两种汉语怎么区分，可以先听 FLEURS 的两段朗读。在官方演示中播放录音，点 **Decide with Tiny**，查看原版 Tiny 为“普通话”和“粤语”分别给出的概率。也可以换成自己的录音，沿用同一个问题和两个候选。[试听普通话](https://funaudiollm-qwen-audio-jev.hf.space/?demo=tiny-mandarin) · [试听粤语](https://funaudiollm-qwen-audio-jev.hf.space/?demo=tiny-cantonese)
 
 | 仓库样例 | 时长 | FLEURS 标注 | Tiny 首选 | 首选概率 |
 | --- | ---: | --- | --- | ---: |
