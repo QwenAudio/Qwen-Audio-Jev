@@ -60,7 +60,7 @@ def parser():
 def load_request(path):
     path = Path(path).expanduser().resolve()
     try:
-        value = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_json_object)
+        value = json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=unique_json_object)
         return normalize_request(value, path.parent)
     except Exception as error:
         raise ValueError(f"{path}: {error}") from error
@@ -70,7 +70,7 @@ def load_batch(path):
     """Read/validate the whole file before any worker or output file is created."""
     path = Path(path).expanduser().resolve()
     requests = []
-    with path.open(encoding="utf-8") as stream:
+    with path.open(encoding="utf-8-sig") as stream:
         for number, line in enumerate(stream, 1):
             if not line.strip():
                 continue

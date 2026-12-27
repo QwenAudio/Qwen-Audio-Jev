@@ -28,6 +28,25 @@ class BatchTests(unittest.TestCase):
             code = main(arguments)
         return code, stdout.getvalue(), stderr.getvalue()
 
+    def test_utf8_bom_only_at_start_of_request_files(self):
+        root = Path(self.audio).parent
+        request = dict(self.request("问1"), question="是 speech，还是音\ufeff乐？", audio="audio.wav")
+        text = json.dumps(request, ensure_ascii=False)
+        single = root / "request.json"
+        batch = root / "requests.jsonl"
+        single.write_bytes(text.encode("utf-8-sig"))
+        batch.write_bytes(("\r\n" + text + "\r\n").encode("utf-8-sig"))
+
+        normalized = load_request(single)
+        self.assertEqual(normalized["question"], request["question"])
+        self.assertEqual(normalized["audio"], [str(Path(self.audio).resolve())])
+        self.assertEqual(load_batch(batch), [(2, normalized)])
+
+        # A repeated signature is not a file prefix. Retain the original line on failure.
+        batch.write_bytes((text + "\r\n\ufeff" + text).encode("utf-8-sig"))
+        with self.assertRaisesRegex(ValueError, "line 2"):
+            load_batch(batch)
+
     def test_duplicate_json_members_fail_before_output(self):
         root = Path(self.audio).parent
         criteria = '{"piano":"first","voice":null,"piano":"second"}'
