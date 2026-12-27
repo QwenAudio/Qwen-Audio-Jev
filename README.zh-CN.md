@@ -4,9 +4,9 @@
 
 给 Jev 一段或两段录音和一个问题，一次前向计算就能得到判断结果。任选一个问题，播放示例录音，再点 **Decide with Tiny**。无需安装或上传文件。
 
-- [这是什么乐器？](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=tiny-instrument) 查看十类乐器各自的概率（Choice）。[先听四秒原音](https://www.funasr.com/docs/qwen-audio-jev.html)。
-- [两段录音是同一个人在说话吗？](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=tiny-speakers) 查看两段声音来自同一人的概率（Noul）。
-- [这段语音有多清晰？](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=tiny-score) 查看五个等级的概率和音质评分（Score）。
+- [这是什么乐器？](https://funaudiollm-qwen-audio-jev.hf.space/?demo=tiny-instrument) 查看十类乐器各自的概率（Choice）。[先听四秒原音](https://www.funasr.com/docs/qwen-audio-jev.html)。
+- [两段录音是同一个人在说话吗？](https://funaudiollm-qwen-audio-jev.hf.space/?demo=tiny-speakers) 查看两段声音来自同一人的概率（Noul）。
+- [这段语音有多清晰？](https://funaudiollm-qwen-audio-jev.hf.space/?demo=tiny-score) 查看五个等级的概率和音质评分（Score）。
 
 **该接话，还是继续听？** [听两段末尾都补了 512 毫秒静音的录音](https://qwenaudio.github.io/qwen-audio-jev/turn-completion/?lang=zh)，猜猜谁说完了。然后[在线试一下](https://funaudiollm-qwen-audio-jev.hf.space/?demo=turn-completion)，选 **Load A** 或 **Load B**，点 **Check turn** 看结果。
 
@@ -20,7 +20,7 @@
 ```python
 from gradio_client import Client, handle_file
 
-client = Client("FunAudioLLM/qwen-audio-jev", token=False, verbose=False)
+client = Client("https://funaudiollm-qwen-audio-jev.hf.space", token=False, verbose=False)
 clip = "https://raw.githubusercontent.com/QwenAudio/Qwen-Audio-Jev/main/examples/audios/choice.wav"
 result, _ = client.predict(
     mode="choice",
@@ -63,7 +63,7 @@ qwen-audio-jev --gpus 0 --checkpoint checkpoints/jev-tiny --input examples/choic
 <details>
 <summary>如果选项里没有正确答案，Tiny 会选什么？</summary>
 
-[先听这段四秒录音](https://www.funasr.com/docs/qwen-audio-jev.html)。在 [Tiny 演示](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=tiny-instrument)中点击 **Decide with Tiny**，在 **Options** 中只删掉 `bass` 这一行，再运行一次。模型仍会从剩下的选项里选出一个答案。
+[先听这段四秒录音](https://www.funasr.com/docs/qwen-audio-jev.html)。在 [Tiny 演示](https://funaudiollm-qwen-audio-jev.hf.space/?demo=tiny-instrument)中点击 **Decide with Tiny**，在 **Options** 中只删掉 `bass` 这一行，再运行一次。模型仍会从剩下的选项里选出一个答案。
 
 完成上面的 CPU 安装后，运行[四条对照请求](examples/choice_candidates.jsonl)。每次运行请用新的输出文件名。
 
@@ -99,9 +99,9 @@ qwen-audio-jev --gpus 0 --checkpoint checkpoints/jev-tiny --batch examples/choic
 | 想用录音做什么 | 从哪里开始 |
 | --- | --- |
 | 区分海浪、狗叫等十类环境声音 | [在 CPU 上运行分类器](docs/huggingface.md#classify-environmental-sounds-with-transformers) · [魔搭下载与离线推理](docs/modelscope.md#esc-10) · [复现 ESC-10 训练](finetune/esc10.ipynb) |
-| 识别十个英文命令词，区分其他词和背景声 | [上传命令词录音对比模型](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=command-unknown) · [中文训练配方](finetune/speech_commands_zh.md) · [试听微调后由对变错的 25 条命令](https://huggingface.co/datasets/FunAudioLLM/Jev-Tiny-Speech-Commands-v2-Test/viewer/decision_changes/regressed) |
-| 估计只听声音的听众中，有多少人会选“喜悦” | [对比原版与微调版](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=listener-joy) · [查看训练数据与评测](finetune/crema_d.md#中文说明) |
-| 模型给语音质量打的 1–5 分有多接近听众均分？ | [听噪声样例，微调后更接近](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=nisqa-live-score) · [听清晰样例，微调后偏差增大](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=nisqa-live-reference) · [对比五段录音的误差](examples/decision_heads/README.zh-CN.md) · [在 CPU 上给自己的录音评分](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-NISQA-Live#score-a-recording-on-cpu) |
+| 识别十个英文命令词，区分其他词和背景声 | [上传命令词录音对比模型](https://funaudiollm-qwen-audio-jev.hf.space/?demo=command-unknown) · [中文训练配方](finetune/speech_commands_zh.md) · [试听微调后由对变错的 25 条命令](https://huggingface.co/datasets/FunAudioLLM/Jev-Tiny-Speech-Commands-v2-Test/viewer/decision_changes/regressed) |
+| 估计只听声音的听众中，有多少人会选“喜悦” | [对比原版与微调版](https://funaudiollm-qwen-audio-jev.hf.space/?demo=listener-joy) · [查看训练数据与评测](finetune/crema_d.md#中文说明) |
+| 模型给语音质量打的 1–5 分有多接近听众均分？ | [听噪声样例，微调后更接近](https://funaudiollm-qwen-audio-jev.hf.space/?demo=nisqa-live-score) · [听清晰样例，微调后偏差增大](https://funaudiollm-qwen-audio-jev.hf.space/?demo=nisqa-live-reference) · [对比五段录音的误差](examples/decision_heads/README.zh-CN.md) · [在 CPU 上给自己的录音评分](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-NISQA-Live#score-a-recording-on-cpu) |
 
 在 CREMA-D 的一条录音中，演员按要求表达“喜悦”，8 位只听声音的听众中有 0 位选了“喜悦”。上面的演示可试听这条录音，还可用同一个问题对比两版模型给出的概率。[查看这条录音的原始票数](examples/tasks/emotion/README.md#what-did-listeners-hear)
 

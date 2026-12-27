@@ -6,7 +6,7 @@ A command detector needs to recognize words like *yes* and *stop* and also to
 handle other speech and background sound. This recipe trains the Choice head
 for ten named commands plus `unknown` and `silence`. It preserves the SDK
 example's question, question ID and candidate order through training and
-evaluation. [Compare on your own recording](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=command-unknown)
+evaluation. [Compare on your own recording](https://funaudiollm-qwen-audio-jev.hf.space/?demo=command-unknown)
 · [Download the trained checkpoint and per-clip predictions](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-Speech-Commands)
 
 ## Prepare the data

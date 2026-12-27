@@ -1,7 +1,7 @@
 # Run a fine-tuned decision head on a shared Tiny checkpoint
 
 Have a portable head ZIP from the [CPU training notebook](../../finetune/speech_commands_cpu.ipynb)
-or the [Space](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=portable-head)?
+or the [Space](https://funaudiollm-qwen-audio-jev.hf.space/?demo=portable-head)?
 [Compare one recording](#compare-a-portable-zip-on-cpu) · [Find regressions across recordings](#check-a-labelled-split) · [中文步骤](README.zh-CN.md)
 
 The native HF backend can load a trained Choice, Noul or Score layer into memory. The two published heads below use the same original Tiny checkpoint. Once the base is cached, switching between them requires only the selected head file. The other two layers keep their original weights.

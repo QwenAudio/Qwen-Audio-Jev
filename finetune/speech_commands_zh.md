@@ -2,7 +2,7 @@
 
 [English](speech_commands.md) · 简体中文
 
-这份配方训练 Tiny 识别十个英文命令词，并为其他语音（`unknown`）和背景声（`silence`）保留独立类别。训练与评测共用 SDK 原有的问题、问题 ID 和候选顺序。可以先试听一条说的是 *backward* 的录音，观察两个模型给出的答案，也可以直接下载训练好的权重。[在线对比](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=command-unknown) · [模型与完整评测](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-Speech-Commands)
+这份配方训练 Tiny 识别十个英文命令词，并为其他语音（`unknown`）和背景声（`silence`）保留独立类别。训练与评测共用 SDK 原有的问题、问题 ID 和候选顺序。可以先试听一条说的是 *backward* 的录音，观察两个模型给出的答案，也可以直接下载训练好的权重。[在线对比](https://funaudiollm-qwen-audio-jev.hf.space/?demo=command-unknown) · [模型与完整评测](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny-Speech-Commands)
 
 ## 准备数据
 

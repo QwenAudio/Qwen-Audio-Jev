@@ -159,7 +159,7 @@ level index (0–4).
 To rate your own recording, set `request["audio"] = ["/path/to/recording.wav"]`
 before calling `generate()`.
 
-When comparing with the [online demo](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=tiny-score),
+When comparing with the [online demo](https://funaudiollm-qwen-audio-jev.hf.space/?demo=tiny-score),
 keep the question ID fixed. It is part of the prompt. On the same recording,
 changing only `question_id` from `speech_quality` to the demo's `q1` changed
 one Tiny CPU result from 4.13 to 4.12. If you use `q1`, also read

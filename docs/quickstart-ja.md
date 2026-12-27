@@ -4,7 +4,7 @@ Jev は音声と質問を受け取り、候補ごとの確率（Choice）、問�
 
 ## ブラウザーで試す
 
-1. [日本語の録音を開く](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=tiny-japanese)。音声を再生してから判定を実行し、「日本語」と「英語」の確率を確認します。[同じ質問で英語の録音も試せます](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=tiny-english)。
+1. [日本語の録音を開く](https://funaudiollm-qwen-audio-jev.hf.space/?demo=tiny-japanese)。音声を再生してから判定を実行し、「日本語」と「英語」の確率を確認します。[同じ質問で英語の録音も試せます](https://funaudiollm-qwen-audio-jev.hf.space/?demo=tiny-english)。
 2. 自分の声を試すには、音声欄のファイルを 30 秒以内の録音に差し替えて、もう一度判定します。ファイルは公開デモのサーバーに送信されます。手元で処理したい場合は [Tiny を CPU で動かす手順](environment.md#run-jev-tiny-on-cpu)を使えます。
 
 この質問では 2 候補のどちらかを選びます。他の言語や無音を入力しても、どちらかに高い確率が付くことがあります。

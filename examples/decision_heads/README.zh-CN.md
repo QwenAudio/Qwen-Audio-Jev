@@ -2,7 +2,7 @@
 
 [English](README.md#compare-a-portable-zip-on-cpu)
 
-从 [CPU 微调教程](../../finetune/speech_commands_cpu.ipynb)导出的 ZIP，或在 [Space](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=portable-head) 使用的微调头，都可以交给 [compare.py](compare.py)。脚本在 CPU 上先后运行两次模型，对比同一段录音。音频和微调头都留在本机。
+从 [CPU 微调教程](../../finetune/speech_commands_cpu.ipynb)导出的 ZIP，或在 [Space](https://funaudiollm-qwen-audio-jev.hf.space/?demo=portable-head) 使用的微调头，都可以交给 [compare.py](compare.py)。脚本在 CPU 上先后运行两次模型，对比同一段录音。音频和微调头都留在本机。
 
 ## 先用一段公开录音核对结果
 

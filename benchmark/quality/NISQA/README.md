@@ -20,7 +20,7 @@ A review budget of 10% selects the lowest 24 scores before ties. Including every
 
 The recording `c02_f3.wav` illustrates a missed call. Seventeen listeners scored it 1, five scored it 2 and two scored it 3, for a mean of 1.375. Tiny gave it 4.874. It ranked 22 of 232 by listener score and 127 of 232 by model score. The publisher lists it as a fullband P.50 MNRU 25 dB anchor. A four-thread replay of the SDK's 16 kHz copy returned 4.874, consistent with Sulat's five-example observation. The measured rankings apply to these German clips and conditions. [Sulat's independent report](https://news.sulat.com/2026/12/03/qwen-audio-jev/) · [SDK example and audio attribution](../../../examples/tasks/quality/README.md)
 
-Listen to the original noise anchor and compare a different clip from the same talker, recorded under the mobile-phone condition. The Space displays its own CPU result alongside the listener mean. [Listen to the noise anchor](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=quality-mnru) · [Listen to the mobile-phone clip](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=quality-mobile)
+Listen to the original noise anchor and compare a different clip from the same talker, recorded under the mobile-phone condition. The Space displays its own CPU result alongside the listener mean. [Listen to the noise anchor](https://funaudiollm-qwen-audio-jev.hf.space/?demo=quality-mnru) · [Listen to the mobile-phone clip](https://funaudiollm-qwen-audio-jev.hf.space/?demo=quality-mobile)
 
 ### Run the evaluation
 

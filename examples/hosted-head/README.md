@@ -1,6 +1,6 @@
 # Compare a fine-tuned Jev-Tiny head from JavaScript
 
-Send a head ZIP and a recording to the [official Space](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=nisqa-live-score) to get the original and fine-tuned answers as JSON. The Space runs Tiny on CPU. The client needs internet access and uploads the selected files to the Space.
+Send a head ZIP and a recording to the [official Space](https://funaudiollm-qwen-audio-jev.hf.space/?demo=nisqa-live-score) to get the original and fine-tuned answers as JSON. The Space runs Tiny on CPU. The client needs internet access and uploads the selected files to the Space.
 
 ## Try a telephone quality rating in Node.js
 
