@@ -30,11 +30,22 @@ python3 - <<'PY'
 import base64
 import json
 from pathlib import Path
-from urllib.request import Request, urlopen
+from contextlib import closing
+from http.client import HTTPConnection
 
-url = "http://127.0.0.1:3005"
-with urlopen(url + "/health") as response:
-    health = json.load(response)
+def local_request(path, payload=None):
+    with closing(HTTPConnection("127.0.0.1", 3005, timeout=120)) as connection:
+        if payload is None:
+            connection.request("GET", path)
+        else:
+            connection.request("POST", path, json.dumps(payload).encode(),
+                               headers={"Content-Type": "application/json"})
+        with connection.getresponse() as response:
+            if response.status != 200:
+                raise RuntimeError(f"HTTP {response.status}: {response.reason}")
+            return json.load(response)
+
+health = local_request("/health")
 assert health["engine"] == "qwen-audio-jev-tiny-onnx"
 assert health["providers"] == ["CPUExecutionProvider"]
 
@@ -45,10 +56,7 @@ for spoken in cards:
     for target in cards:
         body = {"audio_base64": base64.b64encode(mp3).decode("ascii"),
                 "target_card_id": target, "threshold": 0.5}
-        request = Request(url + "/evaluate", json.dumps(body).encode(),
-                          headers={"Content-Type": "application/json"})
-        with urlopen(request) as response:
-            result = json.load(response)
+        result = local_request("/evaluate", body)
         print(spoken, target, result["stage1"], result["stage2"])
 PY
 ```
