@@ -102,6 +102,23 @@ class ProtocolTests(unittest.TestCase):
             with self.subTest(field=field), self.assertRaises(ValueError):
                 validate_response(mapped, incorrect)
 
+    def test_boolean_score_fields_do_not_match_zero_or_one(self):
+        request = normalize_request({"task": "score", "question": "Quality?", "audio": self.audio,
+                                     "criteria": ["low", "high"], "score_values": [0, 1]})
+        bundle = bundle_for(request)
+        for level in (0, 1):
+            response = response_for(bundle, [1 - level, level])
+            self.assertEqual(validate_response(bundle, response), response)
+            for field in ("score", "mapped_score", "score_mapping"):
+                invalid = json.loads(json.dumps(response))
+                answer = invalid["answers"]["q1"]
+                if field == "score_mapping":
+                    answer[field]["values"][str(level)] = bool(level)
+                else:
+                    answer[field] = bool(level)
+                with self.subTest(level=level, field=field), self.assertRaises(ValueError):
+                    validate_response(bundle, invalid)
+
     def test_noul_is_probability_not_boolean(self):
         self.assertEqual(answer_for("noul", [0, 1], .73), {"type": "noul", "noul": .73})
         with self.assertRaises(ValueError):
