@@ -14,11 +14,13 @@ Run these commands from the root of the [Jev repository](https://github.com/Qwen
 
 ```bash
 python -m pip install torch torchaudio
-python -m pip install -e '.[hf]' pyarrow ms-swift
+python -m pip install -e '.[hf]' pyarrow 'datasets>=4.7' 'ms-swift>=4.6.2,<5'
 python -m pip check
 hf download FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny \
   --revision 63057b786f90c0faf5a98ffaa285e05c9bb76a5d --local-dir jev-tiny
 ```
+
+If loading a manifest fails with `cannot import name Json`, rerun the install command above. The ms-swift v4 message writer uses `datasets.features.Json`, available from Datasets 4.7.
 
 For inference, [save small heads](#save-small-inference-heads) to skip both full checkpoints. Allow about 1.9 GB for Tiny and 3.8 GB per checkpoint. The supervised example saves two full checkpoints. Each optional run below needs more space. Use local checkpoints from trusted sources.
 
