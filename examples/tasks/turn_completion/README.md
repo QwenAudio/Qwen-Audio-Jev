@@ -71,6 +71,58 @@ one request per file with `--input` (see [demo.json](demo.json)) or one request 
 `samples.jsonl` 带有标注，脚本只把每条记录中的 `request` 交给模型。
 命令行单条请求可用 `demo.json`，批量推理的 `--batch` 文件则每行只放一个请求。
 
+## Pipecat turn detection
+
+With Python 3.11 or 3.12 and the [Tiny CPU setup](../../../README.md#try-tiny-on-cpu),
+[replay samples 4 and 1](pipecat_turn.py) through Pipecat's turn stop strategy.
+Both get 20 ms audio frames and the same scripted voice activity (VAD) boundaries.
+The model loads once. No microphone, transcription service or API key is needed.
+
+用 Python 3.11 或 3.12 完成 [Tiny CPU 配置](../../../README.zh-CN.md#在-cpu-上试用-tiny)，
+再把样例 4 和 1 交给 Pipecat 的接话策略。脚本每帧送入 20 毫秒音频，预设语音
+起止事件，模型只加载一次。无需麦克风、转写服务或 API 密钥。
+
+```bash
+python -m pip install pipecat-ai
+python examples/tasks/turn_completion/pipecat_turn.py --checkpoint checkpoints/jev-tiny
+```
+
+```text
+4  +200 ms  0.124128  wait
+1  +200 ms  0.997845  on_user_turn_stopped
+```
+
+Pipecat 1.19.0 defaults to 200 ms of VAD silence. Only sample 1 reached the
+0.5 threshold and triggered the callback. This replay measures neither VAD
+accuracy nor live latency. Add `--audio my-turn.wav` to try 16 kHz mono PCM16
+up to 7.8 s, leaving room for the pause in the 8 s window. The processor
+reads a temporary local WAV that the example removes after scoring.
+
+实测用 Pipecat 1.19.0，按其默认设置补 200 毫秒静音。只有样例 1 达到 0.5 阈值，
+触发结束回调。回放无法衡量 VAD 准确率或实时延迟。加上 `--audio my-turn.wav`
+可换用自己的 16 kHz 单声道 PCM16 录音，最长 7.8 秒，给 8 秒窗口留出静音。
+示例在本机生成临时 WAV 供处理器读取，评分后删除。
+
+For a 16 kHz mono bot, pass these strategies to `LLMUserAggregatorParams`.
+Keep the default transcript gate for speech-to-text pipelines. The audio-only
+replay sets `wait_for_transcript=False`. Pipecat can still end a turn on a
+silence timeout after a `wait` decision.
+
+在 16 kHz 单声道机器人中，将下面的策略传给 `LLMUserAggregatorParams`。
+依赖转写结果的应用请保留默认等待转写的设置，纯音频回放才设
+`wait_for_transcript=False`。即使本次结果是 `wait`，持续静音仍可能触发超时结束。
+
+```python
+from pipecat.processors.aggregators.llm_response_universal import LLMUserAggregatorParams
+from pipecat.turns.user_stop import TurnAnalyzerUserTurnStopStrategy
+from pipecat.turns.user_turn_strategies import UserTurnStrategies
+from examples.tasks.turn_completion.pipecat_turn import JevTurnAnalyzer, load_tiny
+
+analyzer = JevTurnAnalyzer(load_tiny("checkpoints/jev-tiny"))
+stop = TurnAnalyzerUserTurnStopStrategy(turn_analyzer=analyzer)
+user_params = LLMUserAggregatorParams(user_turn_strategies=UserTurnStrategies(stop=[stop]))
+```
+
 ## Try your own WAV on CPU
 
 After [CPU setup](../../../README.md#try-tiny-on-cpu), try sample 4. Replace
