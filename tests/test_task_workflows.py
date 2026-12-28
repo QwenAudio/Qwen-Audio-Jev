@@ -680,6 +680,11 @@ class TaskDataTests(unittest.TestCase):
                     audio.write_bytes(full[:-missing])
                     with self.assertRaisesRegex(ValueError, r'train\.jsonl:1: .*truncated'):
                         load_examples(path, training=True)
+            for prefix in range(1, 8):
+                with self.subTest(prefix=prefix):
+                    audio.write_bytes(full[:prefix])
+                    with self.assertRaisesRegex(ValueError, r'train\.jsonl:1: .*truncated'):
+                        load_examples(path, training=True)
 
     def test_streaming_masks_and_audio_alignment_fail_before_model_load(self):
         source=load_examples(ROOT/'examples/tasks/streaming_snr/samples.jsonl')[0]
