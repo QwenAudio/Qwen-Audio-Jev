@@ -71,6 +71,50 @@ one request per file with `--input` (see [demo.json](demo.json)) or one request 
 `samples.jsonl` 带有标注，脚本只把每条记录中的 `request` 交给模型。
 命令行单条请求可用 `demo.json`，批量推理的 `--batch` 文件则每行只放一个请求。
 
+## n8n
+
+[Listen to A and B](https://qwenaudio.github.io/qwen-audio-jev/turn-completion/?lang=en)
+and guess which speaker has finished. Both recordings end with the same added
+512 ms of silence. The [workflow](n8n-turn.json) needs no API key or local model.
+
+1. Open the JSON file on GitHub and choose **Download raw file**.
+2. In a new n8n workflow, choose **Import from File** and select the JSON.
+   Review **Public clips** and the two HTTP Request nodes before running.
+3. Choose **Execute workflow**. Open **Reply** and **Keep listening** to see
+   the original clip, the probability of a finished turn and the decision.
+   Both branches stop there. Neither sends a message.
+
+| Clip | Example `p_finished` | Output at a 0.5 threshold |
+| --- | ---: | --- |
+| [A](https://qwenaudio.github.io/qwen-audio-jev/turn-completion/a.wav) | 0.186 | Keep listening |
+| [B](https://qwenaudio.github.io/qwen-audio-jev/turn-completion/b.wav) | 0.998 | Reply |
+
+**Queue Jev-Tiny** submits two public WAV links to the
+[Hugging Face Space](https://funaudiollm-qwen-audio-jev.hf.space/?demo=turn-completion).
+**Collect results** reads the event stream for each request. **Read turn**
+skips heartbeats and checks the final score against the action. If the Space
+is asleep or busy, open it and retry once it is ready. An incomplete response
+stops the run. This queued example is for recorded clips. For a live call,
+use [LiveKit](#livekit-agents) or [Pipecat](#pipecat-turn-detection).
+
+Keep private or signed URLs out of **Public clips**. Use the
+[local CPU example](#try-your-own-wav-on-cpu) for private audio.
+The Tiny weights use [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+**在 n8n 里判断该不该接话**
+
+[先听两段录音](https://qwenaudio.github.io/qwen-audio-jev/turn-completion/?lang=zh)。
+两段末尾都补了 512 毫秒静音。打开[工作流文件](n8n-turn.json)，点击
+**Download raw file**。新建 n8n 工作流，用 **Import from File** 导入 JSON。
+检查 **Public clips** 和两个 HTTP 请求节点，点击 **Execute workflow**。
+打开 **Keep listening** 和 **Reply** 查看两条分支的录音编号和完成概率。
+这次实测 A 为 0.186，继续听，B 为 0.998，可以接话。两个分支都不会发消息。
+
+示例只向 Hugging Face 发送两条公开 WAV 链接，无需密钥或本机模型。
+请勿填入私密或带签名的链接。私密音频可用[本机 CPU](#try-your-own-wav-on-cpu)。
+若服务正在休眠，先打开演示页，待启动后重试。排队结果不完整时工作流会停止。
+实时通话请用下方的 LiveKit 或 Pipecat。Tiny 权重采用 CC BY-NC-SA 4.0 许可，限非商业用途。
+
 ## LiveKit Agents
 
 A pause can mean “let me think” or “your turn”. Use [JevTurnDetector](../../../src/qwen_audio_jev/livekit.py)
