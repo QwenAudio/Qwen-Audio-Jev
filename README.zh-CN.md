@@ -8,7 +8,7 @@
 - [两段录音是同一个人在说话吗？](https://funaudiollm-qwen-audio-jev.hf.space/?demo=tiny-speakers) 查看两段声音来自同一人的概率（Noul）。
 - [这段语音有多清晰？](https://funaudiollm-qwen-audio-jev.hf.space/?demo=tiny-score) 查看五个等级的概率和音质评分（Score）。
 
-**该接话，还是继续听？** [听两段末尾都补了 512 毫秒静音的录音](https://qwenaudio.github.io/qwen-audio-jev/turn-completion/?lang=zh)，猜猜谁说完了。然后[在线试一下](https://funaudiollm-qwen-audio-jev.hf.space/?demo=turn-completion)，选 **Load A** 或 **Load B**，点 **Check turn** 看结果。
+**该接话，还是继续听？** [听两段末尾都补了 512 毫秒静音的录音](https://qwenaudio.github.io/qwen-audio-jev/turn-completion/?lang=zh)，猜猜谁说完了。然后[在线试一下](https://funaudiollm-qwen-audio-jev.hf.space/?demo=turn-completion)，选 **Load A** 或 **Load B**，点 **Check turn** 看结果。[在 n8n 里跑两条分支](examples/tasks/turn_completion/README.md#n8n)。
 
 [**上传录音试用**](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev) · [**在 Colab 运行**](https://colab.research.google.com/github/QwenAudio/Qwen-Audio-Jev/blob/main/examples/first_audio_decision.ipynb) · [31 个任务示例](examples/TASKS.zh-CN.md) · [GPU 部署](#快速开始) · [用 FunASR 微调](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/task-guide_zh.md)
 

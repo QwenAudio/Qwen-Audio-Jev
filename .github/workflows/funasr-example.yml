@@ -11,6 +11,9 @@ on:
       - 'examples/choice_candidates.jsonl'
       - 'examples/audios/choice.wav'
       - 'examples/TASKS*.md'
+      - 'examples/tasks/turn_completion/n8n-turn.json'
+      - 'examples/tasks/turn_completion/README.md'
+      - 'tests/test_n8n_turn.cjs'
       - 'tests/test_task_guides.py'
       - 'docs/environment.md'
       - 'examples/task_demo.py'
@@ -69,6 +72,8 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+      - name: Check n8n turn routing without network access
+        run: node --test tests/test_n8n_turn.cjs
       - name: Run protocol and README contracts (no model inference)
         env:
           PYTHONPATH: src
