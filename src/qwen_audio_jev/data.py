@@ -78,6 +78,8 @@ def load_examples(path, *, training=False, allow_eval_examples=False):
                             raise ValueError('Partial final step needs pad_final_chunk=true')
                         if count != len(targets):
                             raise ValueError('Streaming target count differs from WAV 160 ms steps')
+                except EOFError as error:
+                    raise ValueError('Streaming audio has a truncated header') from error
                 except wave.Error:
                     pass  # Non-WAV duration/alignment is checked by the real frontend.
             else:
