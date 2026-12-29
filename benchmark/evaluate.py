@@ -28,7 +28,7 @@ def read_predictions(path):
             obj[key] = value
         return obj
 
-    with path.open(encoding='utf-8') as stream:
+    with path.open(encoding='utf-8-sig') as stream:
         for number, line in enumerate(stream, 1):
             if not line.strip():
                 continue

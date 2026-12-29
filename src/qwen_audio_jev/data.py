@@ -33,7 +33,7 @@ def load_examples(path, *, training=False, allow_eval_examples=False):
     path = Path(path).expanduser().resolve()
     rows, ids = [], set()
     # splitlines() would also split valid Unicode separators inside JSON strings.
-    for number, line in enumerate(path.read_text(encoding='utf-8').split('\n'), 1):
+    for number, line in enumerate(path.read_text(encoding='utf-8-sig').split('\n'), 1):
         if not line.strip():
             continue
         try:
