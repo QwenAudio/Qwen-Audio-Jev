@@ -10,7 +10,9 @@
 
 **该接话，还是继续听？** [听两段末尾都补了 512 毫秒静音的录音](https://qwenaudio.github.io/qwen-audio-jev/turn-completion/?lang=zh)，猜猜谁说完了。然后[在线试一下](https://funaudiollm-qwen-audio-jev.hf.space/?demo=turn-completion)，选 **Load A** 或 **Load B**，点 **Check turn** 看结果。[在 n8n 里跑两条分支](examples/tasks/turn_completion/README.md#n8n)。
 
-[**上传录音试用**](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev) · [**在 Colab 运行**](https://colab.research.google.com/github/QwenAudio/Qwen-Audio-Jev/blob/main/examples/first_audio_decision.ipynb) · [31 个任务示例](examples/TASKS.zh-CN.md) · [GPU 部署](#快速开始) · [用 FunASR 微调](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/task-guide_zh.md)
+[**给自己的语音录音打分**](https://funaudiollm-qwen-audio-jev.hf.space/?demo=rate-my-speech)。选择或录制最长 30 秒的语音会将它上传到公开演示服务。点击 **Decide with Tiny**，查看 1 到 5 分的 **mapped score**。私密录音请[用 FunASR 在本机评分](https://www.funasr.com/docs/qwen-audio-jev.html#jev-cpu)。
+
+[**在 Colab 运行**](https://colab.research.google.com/github/QwenAudio/Qwen-Audio-Jev/blob/main/examples/first_audio_decision.ipynb) · [31 个任务示例](examples/TASKS.zh-CN.md) · [GPU 部署](#快速开始) · [用 FunASR 微调](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/task-guide_zh.md)
 
 <details>
 <summary><strong>直接用 Python 试用 Tiny，无需下载权重</strong></summary>

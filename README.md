@@ -10,7 +10,9 @@ Jev answers a question about one or two recordings in a single forward pass. Pic
 
 **Reply or wait?** [Listen to two speakers](https://qwenaudio.github.io/qwen-audio-jev/turn-completion/?lang=en) with the same 512 ms of silence added at the end. [Try it online](https://funaudiollm-qwen-audio-jev.hf.space/?demo=turn-completion) with **Load A** or **Load B**, then select **Check turn**. [Route both clips in n8n](examples/tasks/turn_completion/README.md#n8n).
 
-[**Try your own audio**](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev) · [**Run in Colab**](https://colab.research.google.com/github/QwenAudio/Qwen-Audio-Jev/blob/main/examples/first_audio_decision.ipynb) · [31 task examples](examples/TASKS.md) · [GPU setup](#quick-start) · [Fine-tuning with FunASR](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/task-guide.md)
+[**Rate your own speech recording**](https://funaudiollm-qwen-audio-jev.hf.space/?demo=rate-my-speech). Choosing a file or recording up to 30 seconds sends it to the public demo. Select **Decide with Tiny** and read the **mapped score** from 1 to 5. For private clips, [run the same question locally with FunASR](https://www.funasr.com/en/docs/qwen-audio-jev.html#jev-cpu).
+
+[**Run in Colab**](https://colab.research.google.com/github/QwenAudio/Qwen-Audio-Jev/blob/main/examples/first_audio_decision.ipynb) · [31 task examples](examples/TASKS.md) · [GPU setup](#quick-start) · [Fine-tuning with FunASR](https://github.com/modelscope/FunASR/blob/main/examples/qwen_audio_jev/finetune/task-guide.md)
 
 <details>
 <summary><strong>Try Tiny from Python without downloading weights</strong></summary>
