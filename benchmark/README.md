@@ -137,6 +137,28 @@ Single-class binary sets have null AUC/EER, and constant rating arrays have null
 correlations. Select thresholds on independent validation data and fix them
 before test evaluation.
 
+### Select a binary Noul threshold on validation data
+
+For a task such as speech activity detection, first run the model on an
+independent validation split. To maximize positive-class F1, use the saved
+probabilities with `--threshold validation-f1`. Then pass the numeric value
+from the report to a separate test run.
+
+```sh
+python benchmark/evaluate.py --data validation.jsonl --predictions validation.pred.jsonl \
+  --threshold validation-f1 --output validation.metrics.json
+threshold=$(python -c 'import json; print(json.load(open("validation.metrics.json"))["threshold"])')
+python benchmark/evaluate.py --data test.jsonl --predictions test.pred.jsonl \
+  --threshold "$threshold" --output test.metrics.json
+```
+
+Selection requires every row to have `split=validation` and both hard labels
+(0 and 1) to occur after masking. The scorer tests each distinct probability
+using the same inclusive decision rule as a fixed threshold. If several
+thresholds give the best F1, it returns the highest one. The validation report
+includes `threshold_selection` so the fitted score is identifiable. Keep the
+test data separate and use the same task and checkpoint for both runs.
+
 ### Inspect errors by class
 
 For a fixed set of Choice labels, use the saved predictions to see which

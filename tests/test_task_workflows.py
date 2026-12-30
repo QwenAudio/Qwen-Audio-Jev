@@ -1009,6 +1009,43 @@ class MetricTests(unittest.TestCase):
         self.assertEqual(expected['roc_auc'],1);self.assertEqual(expected['eer'],0)
         with self.assertRaisesRegex(ValueError,'hard 0/1'):binary_metrics([0,0.5,1],probabilities[:3])
 
+    def test_validation_f1_threshold_groups_ties_and_can_be_frozen(self):
+        source = load_examples(ROOT / 'examples/tasks/speech_activity/samples.jsonl')[0]
+        rows, predictions = [], []
+        bundle = bundle_for(source['request'])
+        # Equal maxima at .9 and .7. A partial group at .7 is not reachable.
+        for i, (y, p) in enumerate([(1, .9), (0, .8), (1, .7), (0, .7)]):
+            rows.append(dict(source, id=str(i), target=y, split='validation'))
+            predictions.append(dict(id=str(i), response=response_for(bundle, p)))
+        report = evaluate(rows, predictions[::-1], threshold='validation-f1')
+        self.assertEqual(report.pop('threshold_selection'), 'validation-f1')
+        self.assertEqual(report['threshold'], .9)
+        self.assertAlmostEqual(report['f1'], 2 / 3)
+        self.assertEqual(report, evaluate(rows, predictions, threshold=.9))
+
+        for split in ['train', 'demo', 'test']:
+            rows[0]['split'] = split
+            with self.assertRaisesRegex(ValueError, 'validation'):
+                evaluate(rows, predictions, threshold='validation-f1')
+        rows[0]['split'] = 'validation'
+        with self.assertRaisesRegex(ValueError, 'both'):
+            evaluate(rows[:1], predictions[:1], threshold='validation-f1')
+        with self.assertRaisesRegex(ValueError, 'hard 0/1'):
+            evaluate([dict(rows[0], target=.25), rows[1]], predictions[:2], threshold='validation-f1')
+
+    def test_streaming_f1_threshold_uses_only_supervised_steps(self):
+        row = load_examples(ROOT / 'examples/tasks/streaming_vad/samples.jsonl')[0]
+        with wave.open(row['request']['audio'][0]) as wav:
+            samples = wav.getnframes()
+        n = len(row['target'])
+        row.update(split='validation', target=[-100] * (n - 2) + [1, 0],
+                   supervision_mask=[0] * (n - 2) + [1, 1])
+        response = stream_response_for(bundle_for(row['request']), [.99] * (n - 2) + [.4, .2], samples)
+        report = evaluate([row], [{'id': row['id'], 'response': response}], threshold='validation-f1')
+        self.assertEqual(report['decisions'], 2)
+        self.assertEqual(report['threshold'], .4)
+        self.assertEqual(report['f1'], 1)
+
     def test_every_bundled_noul_tutorial_is_scoreable(self):
         catalog=json.loads((ROOT/'examples/tasks/catalog.json').read_text())
         for task,entry in catalog['tasks'].items():

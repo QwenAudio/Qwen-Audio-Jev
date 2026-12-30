@@ -41,12 +41,17 @@ def read_predictions(path):
                 raise ValueError(f'{path}:{number}: {error}') from error
 
 
+def parse_threshold(value):
+    return value if value == 'validation-f1' else float(value)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--data', type=Path, required=True)
     p.add_argument('--predictions', type=Path, required=True)
     p.add_argument('--output', type=Path, required=True)
-    p.add_argument('--threshold', type=float, default=0.5)
+    p.add_argument('--threshold', type=parse_threshold, default=0.5,
+                   help='Fixed probability threshold (default 0.5), or validation-f1 on a labelled validation split.')
     p.add_argument('--choice-breakdown', action='store_true',
                    help='Report per-class scores and frequent confusions for fixed-label Choice.')
     p.add_argument('--choice-calibration', action='store_true',

@@ -27,10 +27,41 @@ def correlation(x, y):
     return numerator / denominator if denominator else None
 
 
+def _f1_threshold(levels, grouped, positives):
+    """Sweep distinct probabilities from high to low, retaining the highest tie."""
+    tp = predicted = 0
+    best_level = levels[0]
+    best_numerator, best_denominator = 0, 1
+    for level in levels:
+        no, yes = grouped[level]
+        tp += yes
+        predicted += no + yes
+        # F1 = 2*TP / (predicted positives + actual positives).
+        # Include tied scores together to match the evaluator's >= decision.
+        denominator = predicted + positives
+        if tp * best_denominator > best_numerator * denominator:
+            best_numerator, best_denominator = tp, denominator
+            best_level = level
+    return best_level
+
+
 def binary_metrics(gold, probabilities, threshold=0.5):
     if any(y not in (0, 1) for y in gold):
         raise ValueError('Binary evaluation requires hard 0/1 gold labels')
     gold = [int(y) for y in gold]
+    positives = sum(gold)
+    negatives = len(gold) - positives
+    if positives and negatives:
+        # EER and validation F1 use the same descending threshold sweep.
+        grouped = {}
+        for p, y in zip(probabilities, gold, strict=True):
+            group = grouped.setdefault(p, [0, 0])
+            group[y] += 1
+        levels = sorted(grouped, reverse=True)
+    if threshold == 'validation-f1':
+        if not positives or not negatives:
+            raise ValueError('F1 threshold selection requires both positive and negative decisions')
+        threshold = _f1_threshold(levels, grouped, positives)
     predictions = [int(p >= threshold) for p in probabilities]
     tp = sum(y == p == 1 for y, p in zip(gold, predictions, strict=True))
     fp = sum(y == 0 and p == 1 for y, p in zip(gold, predictions))
@@ -40,17 +71,13 @@ def binary_metrics(gold, probabilities, threshold=0.5):
               'recall': tp/(tp+fn) if tp+fn else None,
               'brier': mean((p-y)**2 for y, p in zip(gold, probabilities)),
               'threshold': threshold, 'roc_auc': None, 'eer': None}
-    positives, negatives = sum(gold), len(gold)-sum(gold)
     if not positives or not negatives:
         return result
     rank = ranks(probabilities)
     result['roc_auc'] = (sum(r for r,y in zip(rank,gold) if y) - positives*(positives+1)/2)/(positives*negatives)
-    grouped = {}
-    for p,y in zip(probabilities,gold):
-        group = grouped.setdefault(p, [0, 0]); group[y] += 1
     tp = fp = 0
     previous = (0.0, 1.0)
-    for p in sorted(grouped, reverse=True):
+    for p in levels:
         no, yes = grouped[p]; tp += yes; fp += no
         current = (fp/negatives, 1-tp/positives)
         if current[0] >= current[1]:
@@ -133,7 +160,12 @@ def _check_stream_length(row, response):
 
 def evaluate(rows, predictions, *, threshold=0.5, choice_calibration=False,
              choice_breakdown=False, noul_vote_baseline=None):
-    if not math.isfinite(threshold) or not 0 <= threshold <= 1:
+    if threshold == 'validation-f1':
+        if not rows or any(row.get('split') != 'validation' for row in rows):
+            raise ValueError('Select an F1 threshold only on split=validation')
+        if noul_vote_baseline is not None or any(row['request']['task'] != 'noul' for row in rows):
+            raise ValueError('F1 threshold selection requires binary Noul predictions')
+    elif not math.isfinite(threshold) or not 0 <= threshold <= 1:
         raise ValueError('threshold must be in [0,1]')
     by_id = {}
     for prediction in predictions:
@@ -245,6 +277,8 @@ def evaluate(rows, predictions, *, threshold=0.5, choice_calibration=False,
         result = vote_fraction_metrics(rows, values, noul_vote_baseline)
     elif task == 'noul':
         result = binary_metrics(gold,values,threshold)
+        if threshold == 'validation-f1':
+            result['threshold_selection'] = threshold
     else:
         result = {'mae_normalized':mean(abs(y-p) for y,p in zip(gold,values)),
                   'rmse_normalized':math.sqrt(mean((y-p)**2 for y,p in zip(gold,values))),
