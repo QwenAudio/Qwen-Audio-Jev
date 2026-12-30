@@ -122,7 +122,11 @@ class JevForAudioDecision(PreTrainedModel):
                 current = []
             current.append(chunk)
         bins.append(current)
-        outputs = {}
+        # A streaming file has one attachment per window. Reserve the original
+        # positions before encoding length-sorted batches so reconstruction
+        # does not have to rescan all windows for every attachment.
+        window = config["window_size"]
+        outputs = [[None] * ((len(value) + window - 1) // window) for value in speech]
         parameter = self.audio_encoder.conv1.conv.weight
         for group in bins:
             features = nn.utils.rnn.pad_sequence([item[2].to(parameter.device, parameter.dtype)
@@ -130,10 +134,9 @@ class JevForAudioDecision(PreTrainedModel):
             lengths = torch.tensor([len(item[2]) for item in group], device=parameter.device)
             encoded, lengths = self.audio_encoder(features, lengths)
             adapted, lengths = self.audio_adaptor(encoded, lengths)
-            for item, value, length in zip(group, adapted, lengths.tolist()):
-                outputs[(item[0], item[1])] = value[:length]
-        return [torch.cat([outputs[key] for key in sorted(outputs) if key[0] == index])
-                for index in range(len(speech))]
+            for (index, start, _), value, length in zip(group, adapted, lengths.tolist()):
+                outputs[index][start // window] = value[:length]
+        return [torch.cat(parts) for parts in outputs]
 
     def _cached_stream_step(self, feature, prefix, marker, cache):
         """Advance the Tiny decoder by one acoustic token and one decision token."""
