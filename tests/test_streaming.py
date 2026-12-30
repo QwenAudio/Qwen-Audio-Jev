@@ -190,6 +190,51 @@ class NativeStreamingTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "closed"):
                     session.push(torch.zeros(2560))
 
+    def test_encoder_restores_attachment_and_window_order_after_length_sort(self):
+        import torch
+
+        chunks = [torch.randn(n, 128) for n in (77, 16, 48, 33)]
+        with mock.patch.dict(self.model.config.audio_config, window_size=32, max_windows_per_batch=2):
+            with torch.inference_mode():
+                # Short tails get encoded before earlier full windows.
+                expected = [self.model.encode_audio([value])[0] for value in chunks]
+                actual = self.model.encode_audio(chunks)
+        self.assertEqual(len(actual), len(chunks))
+        for got, want in zip(actual, expected):
+            torch.testing.assert_close(got, want, rtol=1e-4, atol=1e-5)
+
+    def test_multi_window_packet_batches_the_frontend_without_changing_step_order(self):
+        import torch
+        from qwen_audio_jev.hf.streaming_jev import JevStreamingSession, CHUNK_SAMPLES
+
+        self.processor._prepare_frontend()
+        frontend = self.processor.frontend
+        samples = torch.randint(-32768, 32768, (18 * CHUNK_SAMPLES + 135,), dtype=torch.int16)
+        for use_cache in (False, True):
+            def session():
+                return JevStreamingSession(self.model, self.processor, task="noul",
+                                           question="Speech?", use_cache=use_cache)
+
+            with self.subTest(use_cache=use_cache):
+                reference = session()
+                expected = []
+                for packet in samples.split(CHUNK_SAMPLES):
+                    expected.extend(reference.push(packet))
+                expected.extend(reference.finish(pad_final_chunk=True))
+
+                burst = session()
+                with mock.patch.object(frontend, "log_mel_spectrogram",
+                                       wraps=frontend.log_mel_spectrogram) as mel:
+                    self.assertEqual(burst.push(samples[:120]), [])
+                    mel.assert_not_called()
+                    steps = burst.push(samples[120:])
+                    sizes = [call.args[0].shape[0] for call in mel.call_args_list]
+                    self.assertEqual(sum(sizes), 18)
+                    self.assertLess(len(sizes), 18)
+                    self.assertLess(max(sizes), 18)
+                steps.extend(burst.finish(pad_final_chunk=True))
+                self.assertEqual(steps, expected)
+
     def test_session_reuses_only_complete_audio_batches_and_retries_atomically(self):
         import torch
         from qwen_audio_jev.hf.streaming_jev import JevStreamingSession, chunk_features, packed_stream, probabilities_for
