@@ -47,6 +47,8 @@ def main():
     p.add_argument('--predictions', type=Path, required=True)
     p.add_argument('--output', type=Path, required=True)
     p.add_argument('--threshold', type=float, default=0.5)
+    p.add_argument('--choice-breakdown', action='store_true',
+                   help='Report per-class scores and frequent confusions for fixed-label Choice.')
     p.add_argument('--choice-calibration', action='store_true',
                    help='Include ten confidence bins, top-label ECE and multiclass Brier for Choice.')
     p.add_argument('--noul-vote-baseline', type=Path, metavar='TRAIN.jsonl',
@@ -56,7 +58,7 @@ def main():
     predictions = read_predictions(args.predictions)
     training = load_examples(args.noul_vote_baseline, training=True) if args.noul_vote_baseline else None
     result = evaluate(rows, predictions, threshold=args.threshold, choice_calibration=args.choice_calibration,
-                      noul_vote_baseline=training)
+                      choice_breakdown=args.choice_breakdown, noul_vote_baseline=training)
     if args.noul_vote_baseline:
         result['baseline_train_sha256'] = hashlib.sha256(args.noul_vote_baseline.read_bytes()).hexdigest()
     result.update(status='EVALUATED', data_sha256=hashlib.sha256(args.data.read_bytes()).hexdigest(),

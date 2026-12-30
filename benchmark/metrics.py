@@ -131,7 +131,8 @@ def _check_stream_length(row, response):
                          f"samples but the WAV has {samples}")
 
 
-def evaluate(rows, predictions, *, threshold=0.5, choice_calibration=False, noul_vote_baseline=None):
+def evaluate(rows, predictions, *, threshold=0.5, choice_calibration=False,
+             choice_breakdown=False, noul_vote_baseline=None):
     if not math.isfinite(threshold) or not 0 <= threshold <= 1:
         raise ValueError('threshold must be in [0,1]')
     by_id = {}
@@ -147,6 +148,8 @@ def evaluate(rows, predictions, *, threshold=0.5, choice_calibration=False, noul
     if len(tasks) != 1 or len(streaming) != 1:
         raise ValueError('Evaluate one primitive and streaming mode at a time')
     task = next(iter(tasks))
+    if choice_breakdown and task != 'choice':
+        raise ValueError('Choice breakdown requires Choice predictions')
     if choice_calibration and task != 'choice':
         raise ValueError('Choice calibration requires Choice predictions')
     if noul_vote_baseline is not None and (task != 'noul' or True in streaming):
@@ -204,6 +207,8 @@ def evaluate(rows, predictions, *, threshold=0.5, choice_calibration=False, noul
         gold_counts = Counter(gold)
         first_classes = set(rows[0]['request']['criteria'])
         fixed_classes = all(set(r['request']['criteria']) == first_classes for r in rows)
+        if choice_breakdown and not fixed_classes:
+            raise ValueError('Choice breakdown requires a fixed candidate label set')
         macro_f1 = None
         if fixed_classes:
             predicted_counts = Counter(guesses)
@@ -216,6 +221,24 @@ def evaluate(rows, predictions, *, threshold=0.5, choice_calibration=False, noul
             macro_f1 = mean(scores)
         result = {'accuracy':mean(y==p for y,p in zip(gold,guesses)), 'macro_f1':macro_f1,
                   'macro_f1_classes':classes, 'gold_class_counts':dict(gold_counts)}
+        if choice_breakdown:
+            per_class = {}
+            for label, f1 in zip(classes, scores, strict=True):
+                tp, support, predicted = correct[label], gold_counts[label], predicted_counts[label]
+                per_class[label] = {
+                    'support': support, 'predicted': predicted, 'correct': tp, 'f1': f1,
+                    'precision': tp / predicted if predicted else None,
+                    'recall': tp / support if support else None,
+                }
+            # Keep the report sparse even for large vocabularies of commands.
+            errors = Counter((y, p) for y, p in zip(gold, guesses, strict=True) if y != p)
+            result['choice_breakdown'] = {
+                'per_class': per_class,
+                'confusions': [
+                    {'target': y, 'predicted': p, 'count': count}
+                    for (y, p), count in sorted(errors.items(), key=lambda item: (-item[1], item[0]))
+                ],
+            }
         if choice_calibration:
             result['choice_calibration'] = choice_reliability(gold, guesses, values)
     elif noul_vote_baseline is not None:

@@ -137,6 +137,28 @@ Single-class binary sets have null AUC/EER, and constant rating arrays have null
 correlations. Select thresholds on independent validation data and fix them
 before test evaluation.
 
+### Inspect errors by class
+
+For a fixed set of Choice labels, use the saved predictions to see which
+commands or languages the model confuses most often.
+
+```sh
+python benchmark/evaluate.py --data "$JEV_TEST" --predictions predictions.jsonl \
+  --choice-breakdown --output choice-errors.json
+```
+
+`choice_breakdown.per_class` contains the target count (`support`), predicted
+count, correct count, precision, recall and F1 for every candidate. Precision
+is null for a label that was never predicted. Recall is null for a label
+that never occurred in the targets. A label absent from both contributes
+zero F1, matching the macro average.
+
+`choice_breakdown.confusions` lists only mistakes, grouped by target and
+prediction. The most frequent pairs come first, with ties ordered by target
+and then predicted label. Reordering candidates is fine. Use separate runs
+for different label sets. Streaming counts include only supervised steps.
+Combine with `--choice-calibration` to check confidence on the same decisions.
+
 ### Check Choice confidence against observed accuracy
 
 Run the evaluator on a labeled split with the probabilities from the same
