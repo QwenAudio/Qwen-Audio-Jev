@@ -18,6 +18,7 @@ on:
       - 'tests/test_decision_head.py'
       - 'examples/decision_heads/**'
       - 'tests/test_rlcd.py'
+      - 'tests/test_turn_completion.py'
       - 'tests/test_livekit_turn.py'
       - 'examples/tasks/turn_completion/livekit_turn.py'
       - 'tests/test_task_workflows.py'
@@ -113,6 +114,8 @@ jobs:
         run: python -m unittest discover -v -s tests -p test_batch.py
       - name: HF batch worker contracts
         run: python -m unittest discover -v -s tests -p test_hf.py -k batch_worker
+      - name: In-memory turn scoring and file callback compatibility
+        run: python -m unittest discover -v -s tests -p test_turn_completion.py
       - name: Streaming waveform and session contracts
         run: python -m unittest discover -v -s tests -p test_streaming.py
       - name: Decision head compatibility and integrity

@@ -36,8 +36,7 @@ class JevTurnAnalyzer(BaseSmartTurn):
         super().set_sample_rate(sample_rate)
 
     def _predict_endpoint(self, audio_array):
-        """Score a temporary WAV and return the prediction and probability."""
+        """Score the buffered PCM and return the prediction and probability."""
         # BaseSmartTurn converts PCM16 to float32 by dividing by 32768.
-        # The Jev processor accepts local files, so restore the original samples.
         probability = score_pcm(self.score, (audio_array * 32768).astype("<i2").tobytes())
         return {"prediction": int(probability >= self.threshold), "probability": probability}

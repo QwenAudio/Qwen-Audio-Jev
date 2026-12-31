@@ -8,7 +8,10 @@ RATE = 16_000
 
 
 def _turn_request(path):
-    """Build the example's turn-completion request without a source checkout."""
+    return {**_turn_prompt(), "audio": [str(path)]}
+
+
+def _turn_prompt():
     return {
         "task": "noul",
         "question_id": "turn_completion",
@@ -17,17 +20,15 @@ def _turn_request(path):
             "true": "The speaker has finished their turn.",
             "false": "The speaker has not finished their turn.",
         },
-        "audio": [str(path)],
     }
 
 
 def load_tiny(checkpoint=None):
-    """Load a local Tiny checkpoint on CPU and return a WAV scoring function.
+    """Load a local Tiny checkpoint on CPU and return a callable for paths and score_pcm.
 
     Pass the checkpoint directory or use JEV_CHECKPOINT with checkpoint=None.
     Call once at startup, before processing any audio for the session.
     """
-    import torch
     from qwen_audio_jev import JevModel, JevProcessor
     from qwen_audio_jev.hf.inference import load_inference_model
 
@@ -35,23 +36,53 @@ def load_tiny(checkpoint=None):
     processor = JevProcessor.from_pretrained(root)
     model = load_inference_model(root, "cpu")
 
-    def score(path):
-        """Return the probability that the speaker has finished."""
-        inputs = processor(_turn_request(path))
-        with torch.inference_mode():
-            return model(**inputs).noul_logits.float().sigmoid().item()
+    return _TinyScorer(processor, model)
 
-    return score
+
+class _TinyScorer:
+    def __init__(self, processor, model):
+        from .protocol import _prompt_bundle
+
+        self.processor = processor
+        self.model = model
+        prompt = _turn_prompt()
+        self.bundle = _prompt_bundle(
+            prompt["task"], prompt["question"], prompt["criteria"], prompt["question_id"],
+            [{"id": "audio_0", "role": "input"}], {}, ["<|audio_start|><|FUNAUDIO:0|><|audio_end|>"],
+        )
+
+    def _predict(self, inputs):
+        import torch
+
+        with torch.inference_mode():
+            return self.model(**inputs).noul_logits.float().sigmoid().item()
+
+    def __call__(self, path):
+        return self._predict(self.processor(_turn_request(path)))
+
+    def _score_pcm(self, pcm):
+        import numpy as np
+        import torch
+
+        data = memoryview(pcm).cast("B")
+        if not data or len(data) % 2:
+            raise ValueError("Expected nonempty PCM16 audio with two bytes per sample")
+        samples = np.frombuffer(data, dtype="<i2").astype(np.float32)
+        waveform = torch.from_numpy(samples).div_(32768.0)
+        return self._predict(self.processor._pack(self.bundle, waveforms={"0": waveform}))
 
 
 def score_pcm(score, pcm):
-    """Pass 16 kHz mono PCM16 to a local WAV scorer and remove the file on exit."""
-    with tempfile.TemporaryDirectory() as folder:
-        path = str(Path(folder) / "turn.wav")
-        with wave.open(path, "wb") as wav:
-            wav.setparams((1, 2, RATE, 0, "NONE", "not compressed"))
-            wav.writeframes(pcm)
-        probability = float(score(path))
+    """Score 16 kHz mono PCM16LE in memory with load_tiny, or via WAV for path callbacks."""
+    if isinstance(score, _TinyScorer):
+        probability = score._score_pcm(pcm)
+    else:
+        with tempfile.TemporaryDirectory() as folder:
+            path = str(Path(folder) / "turn.wav")
+            with wave.open(path, "wb") as wav:
+                wav.setparams((1, 2, RATE, 0, "NONE", "not compressed"))
+                wav.writeframes(pcm)
+            probability = float(score(path))
     if not 0 <= probability <= 1:
         raise ValueError("Expected a finite completion probability between 0 and 1")
     return probability

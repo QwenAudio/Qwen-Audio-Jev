@@ -61,12 +61,11 @@ class JevProcessor:
         normalized = normalize_request(request, base_dir)
         if normalized.get("streaming"):
             raise ValueError("Use JevStreamingSession or streaming_inputs for a streaming request")
-        system, user, _ = bundle_for(normalized)["example"]["messages"]
-        self._prepare_frontend()
-        from .._vendor.funasr.utils.load_utils import load_audio
+        return self._pack(bundle_for(normalized))
 
-        parts = AUDIO_MARKER.split(user["content"])
-        references = user["audios"]
+    @staticmethod
+    def _decode(parts, references):
+        from .._vendor.funasr.utils.load_utils import load_audio
 
         def decode(key):
             audio = references[key]
@@ -74,7 +73,15 @@ class JevProcessor:
 
         audio_keys = dict.fromkeys(key for marker in parts[1::2] for key in marker.split(","))
         with ThreadPoolExecutor(max_workers=2) as pool:
-            waveforms = dict(zip(audio_keys, pool.map(decode, audio_keys), strict=True))
+            return dict(zip(audio_keys, pool.map(decode, audio_keys), strict=True))
+
+    def _pack(self, bundle, *, waveforms=None):
+        """Share the same prompt, frontend and token checks for files and PCM."""
+        system, user, _ = bundle["example"]["messages"]
+        self._prepare_frontend()
+        parts = AUDIO_MARKER.split(user["content"])
+        if waveforms is None:
+            waveforms = self._decode(parts, user["audios"])
 
         encode = self.tokenizer.encode
         input_ids = encode(f"<|im_start|>system\n{system['content']}<|im_end|>\n")
