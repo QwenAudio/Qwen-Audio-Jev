@@ -71,6 +71,38 @@ one request per file with `--input` (see [demo.json](demo.json)) or one request 
 `samples.jsonl` 带有标注，脚本只把每条记录中的 `request` 交给模型。
 命令行单条请求可用 `demo.json`，批量推理的 `--batch` 文件则每行只放一个请求。
 
+## Score a pause in memory
+
+After [CPU setup](../../../README.md#try-tiny-on-cpu), load the model once.
+At each speech boundary, pass the turn so far as mono 16 kHz signed PCM16
+in little-endian order. Omit the WAV header. The example reads the frames
+of sample 4 and appends 512 ms of silence. A live caller can supply the
+same bytes directly from its audio buffer.
+
+完成 [CPU 环境准备](../../../README.zh-CN.md#在-cpu-上试用-tiny) 后只需加载一次模型。
+检测到停顿时，传入本轮到目前为止的单声道 16 kHz 有符号小端 PCM16 音频。
+下面读取样例 4 的音频帧并追加 512 毫秒静音。实时应用可以直接传入缓冲区里的字节，
+无需写文件。请去掉 WAV 文件头，保留录音原长，避免在开头补静音。
+
+```python
+import wave
+
+from qwen_audio_jev.turn_completion import load_tiny, score_pcm
+
+score = load_tiny("checkpoints/jev-tiny")
+with wave.open("examples/audios/tasks/813ba18035a576f00a056c7e.wav", "rb") as clip:
+    pcm = clip.readframes(clip.getnframes())
+probability = score_pcm(score, pcm + bytes(8192 * 2))
+print(f"{probability:.3f}")  # 0.186
+```
+
+Avoid padding the start of a short recording. Leading silence can change
+the decision. For this example, padding to eight seconds raised the completion
+probability from 0.186 to 0.641.
+
+同一条样例如果在开头补静音至八秒，实测完成概率从 0.186 升到 0.641，
+会改变使用 0.5 阈值时的判断。
+
 ## n8n
 
 [Listen to A and B](https://qwenaudio.github.io/qwen-audio-jev/turn-completion/?lang=en)
@@ -178,13 +210,15 @@ Below the default threshold of 0.5, the agent allows a longer pause (1.45 s
 here). Otherwise it uses the shorter delay (0.45 s). These are endpointing
 settings, not guaranteed response times. If inference fails or exceeds the
 default one-second timeout, LiveKit uses its VAD timing. Each stream keeps up
-to eight seconds of mono audio and resamples to 16 kHz. The CPU scorer writes
-a temporary WAV per prediction and deletes it when scoring ends.
+to eight seconds of mono audio and resamples to 16 kHz. The built-in CPU scorer reads PCM in memory.
+A custom callback that takes a file path still receives a temporary WAV,
+which is deleted when scoring ends.
 
 低于默认阈值 0.5 时，会话允许更长的停顿（示例中为 1.45 秒），否则采用较短的
 等待时间（0.45 秒）。实际响应时间还受推理和转写耗时影响。评分失败或超过默认
 的 1 秒时限时，LiveKit 按 VAD 处理。每路最多保留最近 8 秒单声道音频，重采样到
-16 kHz，在本机 CPU 上评分，评分结束后删除临时 WAV 文件。
+16 kHz。内置 CPU 评分器直接读取内存中的 PCM。自定义文件路径回调仍会收到
+临时 WAV 文件，评分结束后自动删除。
 
 ## Pipecat turn detection
 
@@ -212,13 +246,13 @@ python examples/tasks/turn_completion/pipecat_turn.py --checkpoint checkpoints/j
 Pipecat 1.19.0 defaults to 200 ms of VAD silence. Only sample 1 reached the
 0.5 threshold and triggered the callback. This replay measures neither VAD
 accuracy nor live latency. Add `--audio my-turn.wav` to try 16 kHz mono PCM16
-up to 7.8 s, leaving room for the pause in the 8 s window. The processor
-reads a temporary local WAV that the example removes after scoring.
+up to 7.8 s, leaving room for the pause in the 8 s window. The built-in
+scorer reads PCM directly in memory, without a temporary WAV or FFmpeg.
 
 实测用 Pipecat 1.19.0，按其默认设置补 200 毫秒静音。只有样例 1 达到 0.5 阈值，
 触发结束回调。回放无法衡量 VAD 准确率或实时延迟。加上 `--audio my-turn.wav`
 可换用自己的 16 kHz 单声道 PCM16 录音，最长 7.8 秒，给 8 秒窗口留出静音。
-示例在本机生成临时 WAV 供处理器读取，评分后删除。
+内置评分器直接读取内存中的 PCM，无需写入临时 WAV 或启动 FFmpeg。
 
 ### Use Jev in a Pipecat Pipeline
 
