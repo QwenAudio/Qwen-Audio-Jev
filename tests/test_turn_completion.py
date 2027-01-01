@@ -1,7 +1,9 @@
 """Turn scoring with raw PCM and file callbacks, without a checkpoint."""
 
 import importlib.util
+from io import StringIO
 from pathlib import Path
+import runpy
 import struct
 from types import SimpleNamespace
 import unittest
@@ -12,6 +14,37 @@ from qwen_audio_jev.turn_completion import load_tiny, score_pcm
 
 
 PCM = struct.pack("<hhhh", -32768, -1, 0, 32767)
+
+
+class ComparePausesTests(unittest.TestCase):
+    script = Path(__file__).resolve().parents[1] / "examples/tasks/turn_completion/compare_pauses.py"
+
+    def run_example(self, *args):
+        with patch("sys.argv", [str(self.script), *args]), patch("sys.stdout", new_callable=StringIO) as out:
+            runpy.run_path(str(self.script), run_name="__main__")
+        return out.getvalue()
+
+    def test_threshold_applies_to_padded_score_including_equality(self):
+        with patch("qwen_audio_jev.JevModel") as model:
+            pair = [{"answers": {"turn_completion": {"noul": p}}} for p in (0.9, 0.15)]
+            model.return_value.infer_batch.side_effect = lambda requests: pair * (len(requests) // 2)
+            default = self.run_example()
+            lowered = self.run_example("--threshold", "0.15")
+        self.assertIn("0.900000  0.150000  wait", default)
+        self.assertEqual(lowered, default.replace("wait", "finish"))
+
+    def test_threshold_validation_before_inference(self):
+        with patch("qwen_audio_jev.JevModel") as model:
+            for value in ("0", "1"):
+                self.assertIn("No model loaded", self.run_example("--threshold", value, "--validate-only"))
+            for value in ("nan", "inf", "-inf", "-0.01", "1.01"):
+                with self.subTest(value=value), patch("sys.stderr", new_callable=StringIO) as err:
+                    with self.assertRaises(SystemExit) as exit_info:
+                        self.run_example(f"--threshold={value}", "--validate-only")
+                    self.assertEqual(exit_info.exception.code, 2)
+                    self.assertIn("--threshold", err.getvalue())
+                    self.assertIn("[0, 1]", err.getvalue())
+            model.assert_not_called()
 
 
 class PathCallbackTests(unittest.TestCase):
