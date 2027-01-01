@@ -111,6 +111,42 @@ class TranscriptReviewTest(unittest.TestCase):
         row, = report["segments"]
         self.assertEqual((row["spk"], row["end_ms"]), (3, 1200))
 
+    def test_funasr_cli_segments_use_milliseconds_for_review_and_export(self):
+        record = {"text": "Hello", "file": "private.wav", "model": "paraformer", "language": "auto",
+                  "audio_duration_s": 3, "processing_s": 0.7,
+                  "segments": [{"start": 250, "end": 1250, "timestamp": None, "text": "Hello", "speaker": 2}]}
+        report, _ = self.run_review(record, lambda requests: [answer(3)])
+        row, = report["segments"]
+        self.assertEqual((row["start_frame"], row["end_frame"], row["spk"]), (4000, 20000, 2))
+        out, _ = self.export(record)
+        self.assertEqual((out / "timing.srt").read_bytes(),
+                         b"1\n00:00:00,250 --> 00:00:01,250\nCue 1\n\n")
+        self.assertEqual((out / "timing.vtt").read_bytes(),
+                         b"WEBVTT\n\n00:00:00.250 --> 00:00:01.250\nCue 1\n\n")
+        segment, = record["segments"]
+        for invalid in (dict(segment, speaker=True), dict(segment, spk=1)):
+            with self.assertRaisesRegex(ValueError, "speaker ID"):
+                self.run_review(dict(record, segments=[invalid]))
+        with self.assertRaisesRegex(ValueError, "Mixed segment"):
+            self.run_review(dict(record, segments=[segment, {"start": 1, "end": 2, "text": "test"}]))
+        segment["start"] = 0.25
+        with self.assertRaisesRegex(ValueError, "integer milliseconds"):
+            self.run_review(record)
+
+    def test_funasr_cli_without_segments_suggests_srt(self):
+        record = {"text": "Hello", "file": "private.wav", "model": "sensevoice", "language": "auto",
+                  "audio_duration_s": None, "processing_s": 0.7}
+        with self.assertRaisesRegex(ValueError, "-f srt"):
+            self.run_review(record)
+
+    def test_whisper_segments_with_integer_seconds_stay_in_seconds(self):
+        record = {"text": "Hello", "language": "en", "model": "whisper-1",
+                  "segments": [{"start": 1, "end": 2, "text": "Hello"}]}
+        for source in (record, dict(record, file="a.wav", audio_duration_s=3, processing_s=0.5)):
+            report, _ = self.run_review(source)
+            row, = report["segments"]
+            self.assertEqual((row["start_frame"], row["end_frame"]), (16000, 32000))
+
     def test_transformers_pipeline_seconds_and_cpp_offsets_select_same_pcm(self):
         text = " 英文 & English"
         sources = {

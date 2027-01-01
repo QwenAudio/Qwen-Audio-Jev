@@ -324,7 +324,7 @@ Export plain cues without positioning, metadata blocks, timestamp maps or
 `-->` in the text. Caption tags are shown literally. Invalid intervals stop
 the run before model loading.
 
-`--quality-track` also works with all four JSON formats below. With your files,
+`--quality-track` also works with the JSON formats below. With your files,
 the player and VTT contain times, ratings, clip numbers and ranks only.
 The HTML and JSON **reports** still contain the words. Only the demo player
 bundles its recording. Keep outputs private.
@@ -349,6 +349,11 @@ You only need a JSON export from the recognizer. The review script loads no ASR 
 | [Transformers ASR](https://github.com/huggingface/transformers/blob/aad13b87ed59f2afcfaebc985f403301887a35fc/src/transformers/models/whisper/tokenization_whisper.py#L1129-L1150) with `chunks` in **seconds** | `{"chunks":[{"timestamp":[0.25,1.25],"text":"Hello"}]}` |
 | [whisper.cpp](https://github.com/ggml-org/whisper.cpp/blob/96ec4d9823e9d0211944172da35f9f29134af990/examples/cli/cli.cpp#L699-L752) with `transcription` offsets in **integer milliseconds** | `{"transcription":[{"offsets":{"from":250,"to":1250},"text":"Hello"}]}` |
 
+- **FunASR CLI**. Keep the complete JSON file. Its `segments` use integer
+  milliseconds. The script recognizes the `file`, `model`, `language`,
+  `audio_duration_s` and `processing_s` fields together with each segment’s
+  `timestamp`. Bare `segments` use Whisper seconds. If the export has no
+  segments, run FunASR with `-f srt` and use the SRT file directly.
 - **Transformers**. For a Whisper ASR pipeline, request `return_timestamps=True`
   and save the result for **one** recording with `json.dump`. Each chunk
   becomes one clip. Word timestamps often produce clips under a second.
@@ -533,6 +538,7 @@ OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 python examples/review_transcript.py \
 **已有 JSON 转写稿。** 准备有权处理的单声道 16 kHz PCM16 文件 `meeting.wav` 和时间原点相同的 UTF-8 转写文件 `meeting.json`。可参考上面的 FFmpeg 命令转换格式，保留开头的静音。每份文件只保存一条录音的结果，格式见[上方对照表](#use-a-json-transcript)。
 
 - Whisper 原版的 `segments` 使用秒。FunASR 的 `sentence_info` 使用整数毫秒，可以是单条对象或只含一个对象的列表，`spk` 可省略。
+- 使用 FunASR 命令行时请保留完整 JSON。脚本根据顶层的 `file`、`model`、`language`、`audio_duration_s`、`processing_s` 和每段的 `timestamp` 字段识别这种格式，按整数毫秒读取起止时间。只保留 `segments` 会按 Whisper 的秒处理。没有分段时，请用 `-f srt` 重新导出，直接使用 SRT 文件。
 - 使用 Transformers 的 Whisper 语音识别流水线时，传入 `return_timestamps=True`，用 `json.dump` 保存单条结果。每个 `chunks` 条目按秒取一段。逐词时间戳往往导致片段不足一秒。遇到 `[3.0, null]` 等不完整时间，程序会在评分前指出出错的条目。请核对后重新导出，不要用录音总时长代替缺失的终点。
 - 使用 whisper.cpp 的 `whisper-cli` 时可选 `--output-json` 或 `--output-json-full`。取 `transcription` 每段的 `offsets.from` 和 `offsets.to`，单位为整数毫秒，忽略显示用时间和词元时间。可选的 `speaker` 会保存在报告的 `spk` 字段里。说话人切换标记本身无法确定说话人编号。
 
