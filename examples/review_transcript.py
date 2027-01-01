@@ -121,6 +121,10 @@ def read_transcript(path):
             raise ValueError("Ambiguous transcript with both SenseVoice and other timing fields")
     if not formats and isinstance(data, dict) and str(data.get("text", "")).startswith("<|"):
         raise ValueError("Missing SenseVoice word times. Run with output_timestamp=True and check alignment.")
+    cli_fields = {"file", "model", "language", "audio_duration_s", "processing_s"}
+    cli = isinstance(data, dict) and cli_fields <= data.keys()
+    if cli and not formats:
+        raise ValueError("FunASR CLI JSON has no timed segments. Export SRT with -f srt and use that file.")
     if len(formats) != 1:
         raise ValueError("Expected a single record with exactly one of " + ", ".join(JSON_KEYS.values())
                          + " or SenseVoice words and timestamp")
@@ -128,6 +132,14 @@ def read_transcript(path):
     key = JSON_KEYS[fmt]
     if not isinstance(data[key], list):
         raise ValueError(f"{key} must be a list")
+    # The FunASR CLI also uses segments, but start/end are integer milliseconds.
+    # Use the export structure, never the size of a timestamp or the model name.
+    if cli and key == "segments":
+        tagged = sum(isinstance(s, dict) and "timestamp" in s for s in data[key])
+        if tagged:
+            if tagged != len(data[key]):
+                raise ValueError("Mixed segment formats. Supply the complete FunASR CLI export.")
+            fmt = "funasr_cli"
     return fmt, data[key]
 
 
@@ -177,7 +189,7 @@ def windows(frames, seconds):
 
 def timed_rows(fmt, items, frames=None):
     """Validate in the source time base. Only the scoring path has a WAV length."""
-    key = JSON_KEYS.get(fmt)
+    key = "segments" if fmt == "funasr_cli" else JSON_KEYS.get(fmt)
     bound = " within this WAV" if frames is not None else ""
     for i, item in enumerate(items):
         field = f"{key}[{i}]" if key else f"{fmt.upper()} cue {i + 1}"
@@ -193,7 +205,7 @@ def timed_rows(fmt, items, frames=None):
               or (frames is not None and end > (frames + 15) // 16)):
             raise ValueError(f"{field} needs ordered integer milliseconds{bound}")
         speaker = None
-        for name in (("spk", "speaker") if fmt == "whisper_cpp" else ("spk",)):
+        for name in (("spk", "speaker") if fmt in ("whisper_cpp", "funasr_cli") else ("spk",)):
             if name in item:
                 if type(item[name]) not in (int, str) or (speaker is not None and speaker != item[name]):
                     raise ValueError(f"{field} needs an unambiguous string or integer speaker ID")
