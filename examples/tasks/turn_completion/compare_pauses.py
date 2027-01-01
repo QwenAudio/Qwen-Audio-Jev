@@ -23,8 +23,12 @@ def add_pause(source, destination):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--checkpoint", help="Local Tiny directory (defaults to JEV_CHECKPOINT)")
+    parser.add_argument("--threshold", type=float, default=0.5,
+                        help="Choose finish at or above this +512 ms score (default: %(default)s)")
     parser.add_argument("--validate-only", action="store_true", help="Prepare audio pairs without loading weights")
     args = parser.parse_args()
+    if not 0 <= args.threshold <= 1:
+        parser.error("--threshold must be in [0, 1]")
 
     rows = load_examples(Path(__file__).with_name("samples.jsonl"))
     with tempfile.TemporaryDirectory() as folder:
@@ -43,7 +47,7 @@ def main():
     scores = [item["answers"]["turn_completion"]["noul"] for item in results]
     print("sample  label  original  +512 ms  action")
     for i, (row, before, after) in enumerate(zip(rows, scores[::2], scores[1::2], strict=True), 1):
-        action = "finish" if after >= 0.5 else "wait"
+        action = "finish" if after >= args.threshold else "wait"
         print(f"{i:6}  {row['target']:5.0f}  {before:8.6f}  {after:8.6f}  {action}")
 
 

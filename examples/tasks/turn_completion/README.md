@@ -63,6 +63,28 @@ measure accuracy or latency in a live assistant.
 0.5 则继续听。请用自己的对话校准阈值。这五条 Smart Turn 训练样例只用于演示，
 无法评估实时助手的准确率或延迟。
 
+**Which speaker would you interrupt? / 哪位说话人会被打断？**
+
+Run the same five pairs again with a lower threshold. Before running, use the
+`+512 ms` column above to predict which action will change.
+
+把阈值调低，再跑一遍同样的五组录音。先看上表的 `+512 ms` 一列，猜猜哪一行会改变决定。
+
+```bash
+python examples/tasks/turn_completion/compare_pauses.py --checkpoint checkpoints/jev-tiny --threshold 0.15
+```
+
+Only sample **4** (A) switches from `wait` to `finish` in this run. Its score
+of 0.186 now clears the threshold even though the speaker has more to say.
+Sample **1** (B) clears both thresholds. Try the
+[Skydive walkthrough](https://www.funasr.com/en/blog/skydive-realtime-voice.html)
+to see which parts of a voice app can update while it still listens.
+
+这次只有样例 **4**（A）从 `wait` 变成了 `finish`。分数 0.186 已经超过新阈值，
+但说话人还没说完。样例 **1**（B）在两种设置下都能接话。
+在 [Skydive 交互解读](https://www.funasr.com/blog/skydive-realtime-voice.html)
+里试试，用户还在讲话时，界面可以先更新哪些内容？
+
 **Input format / 输入格式**
 `samples.jsonl` includes labels. The script reads each `request` with
 `load_examples` and sends only the requests to `infer_batch`. The CLI expects
