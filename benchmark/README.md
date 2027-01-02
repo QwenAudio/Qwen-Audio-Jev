@@ -76,6 +76,21 @@ score_checkpoint() {
 score_checkpoint original "$JEV_CHECKPOINT" && score_checkpoint tuned "$TUNED_CHECKPOINT"
 ```
 
+For a Choice manifest, compare the two prediction files directly:
+
+```bash
+python benchmark/evaluate.py --data "$TEST" --predictions "$REPORT/tuned.jsonl" \
+    --choice-baseline "$REPORT/original.jsonl" --output "$REPORT/changes.json"
+```
+
+`choice_comparison` counts decisions that stayed correct, stayed wrong, were
+fixed or regressed. The accuracy delta is current minus baseline as a fraction.
+For example, one fix and one regression cancel in the average but both appear
+in `changes`, in manifest order. Each change includes the record ID, target and
+both choices. Streaming comparisons include the zero-based `step_index` in the
+original stream and omit unsupervised steps. Both files must cover the same
+manifest exactly, but their line order may differ.
+
 Both prediction files use the same recording IDs. Choice, Noul and Score requests
 can share a prediction run, including Tiny streaming requests. For metrics, use one head and one streaming mode per test manifest.
 The `.run.json` receipts record the inference device and dtype for each checkpoint.

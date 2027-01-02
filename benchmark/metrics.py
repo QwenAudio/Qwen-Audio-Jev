@@ -158,15 +158,7 @@ def _check_stream_length(row, response):
                          f"samples but the WAV has {samples}")
 
 
-def evaluate(rows, predictions, *, threshold=0.5, choice_calibration=False,
-             choice_breakdown=False, noul_vote_baseline=None):
-    if threshold == 'validation-f1':
-        if not rows or any(row.get('split') != 'validation' for row in rows):
-            raise ValueError('Select an F1 threshold only on split=validation')
-        if noul_vote_baseline is not None or any(row['request']['task'] != 'noul' for row in rows):
-            raise ValueError('F1 threshold selection requires binary Noul predictions')
-    elif not math.isfinite(threshold) or not 0 <= threshold <= 1:
-        raise ValueError('threshold must be in [0,1]')
+def _validated_decisions(rows, predictions, streaming):
     by_id = {}
     for prediction in predictions:
         key = prediction['id']
@@ -175,30 +167,18 @@ def evaluate(rows, predictions, *, threshold=0.5, choice_calibration=False,
         by_id[key] = prediction['response']
     if len(by_id) != len(rows) or by_id.keys() != {r['id'] for r in rows}:
         raise ValueError('Prediction IDs must match gold exactly: no missing, duplicate or extra IDs')
-    tasks = {r['request']['task'] for r in rows}
-    streaming = {r['request'].get('streaming', False) for r in rows}
-    if len(tasks) != 1 or len(streaming) != 1:
-        raise ValueError('Evaluate one primitive and streaming mode at a time')
-    task = next(iter(tasks))
-    if choice_breakdown and task != 'choice':
-        raise ValueError('Choice breakdown requires Choice predictions')
-    if choice_calibration and task != 'choice':
-        raise ValueError('Choice calibration requires Choice predictions')
-    if noul_vote_baseline is not None and (task != 'noul' or True in streaming):
-        raise ValueError('Vote fractions require non-streaming Noul requests')
-    gold, values, guesses = [], [], []
     from qwen_audio_jev.protocol import bundle_for, validate_response, validate_stream_response
     from qwen_audio_jev.variants import JEV_TINY, VARIANTS
     # Validate the whole run against one model. Legacy predictions use the generic
     # protocol name, and streaming predictions carry the name on each step.
     first = next(iter(by_id.values()))
-    if True in streaming:
+    if streaming:
         try:
             first = first['steps'][0]['response']
         except (KeyError, IndexError, TypeError) as exc:
             raise ValueError('Expected a streaming response with at least one step') from exc
     model = first.get('model') if isinstance(first, dict) else None
-    supported = (JEV_TINY,) if True in streaming else VARIANTS
+    supported = (JEV_TINY,) if streaming else VARIANTS
     for row in rows:
         request = row['request']; qid = request['question_id']; response = by_id[row['id']]
         bundle = bundle_for(request)
@@ -215,25 +195,78 @@ def evaluate(rows, predictions, *, threshold=0.5, choice_calibration=False,
                 selected.append((row['target'][index], step['response'], row['supervision_mask'][index]))
         else:
             selected = [(row['target'], response, 1)]
-        for target, answer, active in selected:
+        for step_index, (target, answer, active) in enumerate(selected):
             validate_response(bundle, answer)
             if not active:
                 continue
             answer = answer['answers'][qid]
-            gold.append(target)
-            if task == 'choice':
-                guesses.append(answer['choice'])
-                if choice_calibration:
-                    values.append(answer['probabilities'])
-            elif task == 'noul':
-                values.append(answer['noul'])
-            else:
-                # Native level expectations and targets share the same [0,K-1] scale.
-                width = len(request['criteria'])-1
-                values.append(answer['score']/width)
-                gold[-1] = target/width
-                levels = answer['probabilities']
-                guesses.append((answer['score'],target,max(range(len(levels)),key=lambda i: levels[str(i)])))
+            yield row, step_index, target, answer
+
+
+def _compare_choices(rows, predictions, guesses, streaming):
+    """Align two independently validated runs by manifest ID and supervised step."""
+    counts = dict(both_correct=0, both_wrong=0, fixed=0, regressed=0)
+    changed = []
+    baseline = _validated_decisions(rows, predictions, streaming)
+    for (row, step, target, answer), current in zip(baseline, guesses, strict=True):
+        previous = answer['choice']
+        before, after = previous == target, current == target
+        if before == after:
+            counts['both_correct' if before else 'both_wrong'] += 1
+            continue
+        outcome = 'fixed' if after else 'regressed'
+        counts[outcome] += 1
+        change = dict(id=row['id'], outcome=outcome, target=target,
+                      baseline=previous, current=current)
+        if streaming:
+            change['step_index'] = step
+        changed.append(change)
+    return {
+        **counts,
+        'baseline_accuracy': (counts['both_correct'] + counts['regressed']) / len(guesses),
+        'accuracy_delta': (counts['fixed'] - counts['regressed']) / len(guesses),
+        'changes': changed,
+    }
+
+
+def evaluate(rows, predictions, *, threshold=0.5, choice_calibration=False,
+             choice_breakdown=False, noul_vote_baseline=None, choice_baseline=None):
+    if threshold == 'validation-f1':
+        if not rows or any(row.get('split') != 'validation' for row in rows):
+            raise ValueError('Select an F1 threshold only on split=validation')
+        if noul_vote_baseline is not None or any(row['request']['task'] != 'noul' for row in rows):
+            raise ValueError('F1 threshold selection requires binary Noul predictions')
+    elif not math.isfinite(threshold) or not 0 <= threshold <= 1:
+        raise ValueError('threshold must be in [0,1]')
+    tasks = {r['request']['task'] for r in rows}
+    streaming = {r['request'].get('streaming', False) for r in rows}
+    if len(tasks) != 1 or len(streaming) != 1:
+        raise ValueError('Evaluate one primitive and streaming mode at a time')
+    task = next(iter(tasks))
+    if choice_baseline is not None and task != 'choice':
+        raise ValueError('Choice comparison requires Choice predictions')
+    if choice_breakdown and task != 'choice':
+        raise ValueError('Choice breakdown requires Choice predictions')
+    if choice_calibration and task != 'choice':
+        raise ValueError('Choice calibration requires Choice predictions')
+    if noul_vote_baseline is not None and (task != 'noul' or True in streaming):
+        raise ValueError('Vote fractions require non-streaming Noul requests')
+    gold, values, guesses = [], [], []
+    for row, _, target, answer in _validated_decisions(rows, predictions, True in streaming):
+        gold.append(target)
+        if task == 'choice':
+            guesses.append(answer['choice'])
+            if choice_calibration:
+                values.append(answer['probabilities'])
+        elif task == 'noul':
+            values.append(answer['noul'])
+        else:
+            # Native level expectations and targets share the same [0,K-1] scale.
+            width = len(row['request']['criteria'])-1
+            values.append(answer['score']/width)
+            gold[-1] = target/width
+            levels = answer['probabilities']
+            guesses.append((answer['score'],target,max(range(len(levels)),key=lambda i: levels[str(i)])))
     if task == 'choice':
         classes = sorted({label for row in rows for label in row['request']['criteria']})
         gold_counts = Counter(gold)
@@ -253,6 +286,8 @@ def evaluate(rows, predictions, *, threshold=0.5, choice_calibration=False,
             macro_f1 = mean(scores)
         result = {'accuracy':mean(y==p for y,p in zip(gold,guesses)), 'macro_f1':macro_f1,
                   'macro_f1_classes':classes, 'gold_class_counts':dict(gold_counts)}
+        if choice_baseline is not None:
+            result['choice_comparison'] = _compare_choices(rows, choice_baseline, guesses, True in streaming)
         if choice_breakdown:
             per_class = {}
             for label, f1 in zip(classes, scores, strict=True):

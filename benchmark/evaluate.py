@@ -52,6 +52,8 @@ def main():
     p.add_argument('--output', type=Path, required=True)
     p.add_argument('--threshold', type=parse_threshold, default=0.5,
                    help='Fixed probability threshold (default 0.5), or validation-f1 on a labelled validation split.')
+    p.add_argument('--choice-baseline', type=Path, metavar='PREDICTIONS.jsonl',
+                   help='Report fixed and regressed Choice decisions against another run on the same data.')
     p.add_argument('--choice-breakdown', action='store_true',
                    help='Report per-class scores and frequent confusions for fixed-label Choice.')
     p.add_argument('--choice-calibration', action='store_true',
@@ -63,7 +65,10 @@ def main():
     predictions = read_predictions(args.predictions)
     training = load_examples(args.noul_vote_baseline, training=True) if args.noul_vote_baseline else None
     result = evaluate(rows, predictions, threshold=args.threshold, choice_calibration=args.choice_calibration,
-                      choice_breakdown=args.choice_breakdown, noul_vote_baseline=training)
+                      choice_breakdown=args.choice_breakdown, noul_vote_baseline=training,
+                      choice_baseline=read_predictions(args.choice_baseline) if args.choice_baseline else None)
+    if args.choice_baseline:
+        result['choice_comparison']['baseline_sha256'] = hashlib.sha256(args.choice_baseline.read_bytes()).hexdigest()
     if args.noul_vote_baseline:
         result['baseline_train_sha256'] = hashlib.sha256(args.noul_vote_baseline.read_bytes()).hexdigest()
     result.update(status='EVALUATED', data_sha256=hashlib.sha256(args.data.read_bytes()).hexdigest(),

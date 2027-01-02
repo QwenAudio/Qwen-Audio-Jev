@@ -56,6 +56,28 @@ class ChoiceMetricsTest(unittest.TestCase):
         self.assertEqual(per_class['d']['f1'], 0)
         self.assertEqual(sum(c['f1'] for c in per_class.values()) / 4, report['macro_f1'])
 
+    def test_equal_accuracy_can_hide_a_fix_and_a_regression(self):
+        cases = [(['a', 'b'], 'a', 'a'), (['x', 'y'], 'y', 'x')]
+        baseline = []
+        for index, (labels, _, _) in enumerate(cases):
+            question = {'criteria': labels, 'type': 'choice'}
+            bundle = {'question_id': 'q', 'request': {'questions': {'q': question}}}
+            baseline.append(dict(id=str(index), response=response_for(bundle, [0., 1.])))
+        plain = score(cases)
+        result = score(cases, choice_baseline=reversed(baseline))
+        comparison = result.pop('choice_comparison')
+        self.assertEqual(result, plain)
+        self.assertEqual(comparison['accuracy_delta'], 0)
+        self.assertEqual(comparison['baseline_accuracy'], .5)
+        self.assertEqual((comparison['fixed'], comparison['regressed']), (1, 1))
+        self.assertEqual(comparison['changes'], [
+            dict(id='0', outcome='fixed', target='a', baseline='b', current='a'),
+            dict(id='1', outcome='regressed', target='y', baseline='y', current='x'),
+        ])
+        for incomplete in [baseline[:1], [baseline[0]] * 2]:
+            with self.assertRaisesRegex(ValueError, 'IDs'):
+                score(cases, choice_baseline=incomplete)
+
     def test_streaming_breakdown_skips_unsupervised_decisions(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'stream.wav'
@@ -67,7 +89,12 @@ class ChoiceMetricsTest(unittest.TestCase):
                                              audio=[str(path)], streaming=True))
             row = dict(id='turn', request=request, target=[-100, 'go'], supervision_mask=[0, 1])
             response = stream_response_for(bundle_for(request), [[0, 1], [1, 0]], 5120)
-            result = evaluate([row], [dict(id='turn', response=response)], choice_breakdown=True)
+            previous = stream_response_for(bundle_for(request), [[1, 0], [0, 1]], 5120)
+            result = evaluate([row], [dict(id='turn', response=response)], choice_breakdown=True,
+                              choice_baseline=[dict(id='turn', response=previous)])
+        self.assertEqual(result['choice_comparison']['changes'], [
+            dict(id='turn', step_index=1, outcome='regressed', target='go', baseline='go', current='stop')
+        ])
         details = result['choice_breakdown']
         self.assertEqual(result['decisions'], 1)
         self.assertEqual(details['per_class']['go']['predicted'], 0)
