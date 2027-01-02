@@ -130,6 +130,7 @@ class _TurnStream:
                 "Jev turn prediction failed (%s), falling back to VAD", type(exc).__name__
             )
             raise asyncio.CancelledError from None
+        logging.getLogger(__name__).debug("Jev turn completion: %.3f", probability)
         return TurnDetectionEvent(type="eot_prediction", end_of_turn_probability=probability,
                                   last_speaking_time=started, detection_delay=time.time() - started)
 

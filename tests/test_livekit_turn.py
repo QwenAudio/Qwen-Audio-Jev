@@ -150,3 +150,29 @@ class LiveKitTurnTest(unittest.IsolatedAsyncioTestCase):
         with self.assertLogs("qwen_audio_jev.livekit", level="WARNING"):
             with self.assertRaises(asyncio.CancelledError):
                 await stream.predict()
+
+    async def test_session_audio_keeps_last_sample_and_continues_with_silence(self):
+        from livekit.agents import StopResponse, llm
+
+        demo = runpy.run_path(str(ROOT / "examples/tasks/turn_completion/livekit_session.py"))
+        audio = demo["Recording"](b"\x01\x00" * 321)
+        first, last, silence = [await anext(audio) for _ in range(3)]
+        self.assertEqual((first.sample_rate, first.num_channels, first.samples_per_channel),
+                         (16000, 1, 320))
+        self.assertEqual(bytes(first.data), b"\x01\x00" * 320)
+        self.assertEqual(bytes(last.data), b"\x01" + bytes(639))
+        self.assertEqual(bytes(silence.data), bytes(640))
+
+        listener = demo["Listener"]()
+        message = llm.ChatMessage(role="user", content=["one short turn"])
+        with self.assertRaises(StopResponse):
+            await listener.on_user_turn_completed(llm.ChatContext(), message)
+        self.assertEqual(listener.turns.get_nowait(), "one short turn")
+
+    async def test_session_turn_log_contains_score_without_audio(self):
+        stream = self.stream(self.detector(lambda _: 0.25))
+        stream.push_audio(self.frame(7))
+        with self.assertLogs("qwen_audio_jev.livekit", level="DEBUG") as logs:
+            event = await stream.predict()
+        self.assertEqual(event.end_of_turn_probability, 0.25)
+        self.assertEqual([r.getMessage() for r in logs.records], ["Jev turn completion: 0.250"])
