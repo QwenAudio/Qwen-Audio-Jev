@@ -21,6 +21,31 @@ The timing includes packet queueing, Python dispatch and inference. Model loadin
 
 SDK v0.6.0 also supports an optional decoder cache. See the [paired cached and full-prefix measurements](decoder-cache.md) for the effect on decision lag and probabilities.
 
+## Recompute the tables and locate deadline misses
+
+From the repository root, run either command with NumPy installed.
+
+```sh
+python benchmark/summarize_streaming_latency.py benchmark/streaming_vad/latency/windows.csv
+python benchmark/summarize_streaming_latency.py benchmark/streaming_vad/latency/decoder-cache.csv
+```
+
+You can also pass a CSV from a single `measure_streaming_latency.py` invocation.
+The summary pools individual windows by host, decoder mode and warm-up when
+those columns are available, separating run 1 from later recordings. Use
+`--deadline-ms` to vary the 160 ms budget without rerunning inference.
+
+Each missed deadline is counted at the first timestamp beyond that budget.
+
+- `late_at_arrival` means the last packet arrived late.
+- `late_in_queue` means it arrived in time but the last push started late.
+- `late_in_push` means the last push started in time but the result arrived late.
+
+For example, 156 of the 160 cold L20Z first-recording windows in `windows.csv`
+had missed the deadline before the last push began. Four crossed it during
+that push. These timestamps locate the crossing. Queue delays can include
+work on earlier packets, so they do not isolate model execution time.
+
 ## Reproduce
 
 Install the [native environment](../../../docs/environment.md), use SDK [v0.5.0](https://github.com/QwenAudio/Qwen-Audio-Jev/releases/tag/sdk-v0.5.0), and download [the Tiny checkpoint](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny/tree/63057b786f90c0faf5a98ffaa285e05c9bb76a5d). From a repository checkout, set `JEV_CHECKPOINT` to the local checkpoint directory. The command expects a new CSV filename.
