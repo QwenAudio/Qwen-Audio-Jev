@@ -200,6 +200,69 @@ activity detection (VAD) determines the boundary, so the scores can change.
 可换成自己的录音，要求 16 kHz 单声道 PCM16 WAV，不超过 7.8 秒。真实会话由 VAD
 确定停顿位置，分数会有变化。上面的 `reply` 表示采用较短等待时间。
 
+### LiveKit session with SenseVoice
+
+When someone pauses, their words may already be clear while their sentence is
+still unfinished. [Run a local AgentSession](livekit_session.py) twice with the
+same recording. First stop in the middle, then play the full sentence. Silero
+detects a pause, [SenseVoiceSmall](https://github.com/QwenAudio/SenseVoice)
+transcribes what it heard, and Jev estimates whether the speaker has finished.
+The example stops at the first completed turn. It uses no room, microphone,
+language model service or speech synthesis.
+
+同一句话，先在中间停住，再完整播放。Silero 找到停顿，SenseVoiceSmall 转写已经
+说出的内容，Jev 判断说话人是否说完。每次回放只取第一个完成的话轮，无需加入房间、
+使用麦克风或连接对话和语音合成服务。
+
+After the [Tiny CPU setup](../../../README.md#try-tiny-on-cpu), run these
+commands in the Jev repository. The speech plugin is a **preview** from
+[LiveKit Agents PR #6176](https://github.com/livekit/agents/pull/6176).
+The link selects the tested source snapshot in the contributor's fork.
+The first run may download SenseVoiceSmall from ModelScope.
+
+先按上面的 Tiny CPU 指南准备环境和权重，再从 Jev 仓库根目录运行。语音识别插件
+来自尚待合入的贡献分支，安装命令指定了本次测试的提交并校验文件。首次运行可能需要
+从 ModelScope 下载 SenseVoiceSmall。
+
+```bash
+python -m pip install ".[hf]" livekit-plugins-silero "livekit-plugins-funasr @ https://codeload.github.com/zhifu-gao/agents/zip/c21c5c7727280d9f57c2ae95e725515d383cdf55#sha256=9a964cf2974af004ea88357ac2daf95e08864e1f19eb2586cba7882a097a888f&subdirectory=livekit-plugins/livekit-plugins-funasr"
+python examples/tasks/turn_completion/livekit_session.py --checkpoint checkpoints/jev-tiny
+```
+
+[Play the bundled recording](../../audios/noul-comparison.wav). On a Linux CPU
+with LiveKit Agents 1.9.8 the two replays produced the following results.
+
+| Audio / 录音 | SenseVoice | Jev | Wait setting / 等待设置 |
+| --- | --- | ---: | ---: |
+| First 1.7 s / 前 1.7 秒 | Goliath makes a note. | 0.001 | 1.45 s |
+| All 3.025 s / 完整录音 | Goliath makes another discovery. | 0.995 | 0.45 s |
+
+Notice the period on **both** transcripts. At a threshold of 0.5, Jev still
+gave the first clip more time. It listens to the audio, independently of the
+punctuation. The delays are settings. VAD boundaries, predictions and actual
+timings can vary. If Jev times out, the session uses its normal VAD timing.
+
+[听原录音](../../audios/noul-comparison.wav)。表中是一次 CPU 实测。两次转写都加了
+句号，但第一段还没说完。Jev 直接听音频，分数低于 0.5 时多等一秒。表中最后
+一列是等待参数，实际停顿位置、评分和响应时间会有变化。若评分超时，会话沿用
+正常的语音活动检测计时。
+
+In another replay the same prefix became “Goliath makes a.” with the same
+Jev score. On a separate Mandarin recording, even the unfinished clip scored
+0.871 and got the shorter wait. Use this example to check the wiring, then
+test the threshold on pauses from your own setting.
+
+另一次回放中，同一段开头被转写成了“Goliath makes a.”，Jev 评分相同。
+换一段普通话录音，没说完的片段也得到了 0.871 分，触发了较短的等待。
+跑通示例后，请用自己场景中的停顿检验阈值是否合适。
+
+Add `--audio my.wav` for a single utterance (16 kHz mono PCM16, up to 7.8 s).
+If the input contains several pauses, the session can commit before the file
+ends. The demo prints the transcript to your terminal. Use non-sensitive audio.
+
+加上 `--audio my.wav` 可试一句自己的话（16 kHz 单声道 PCM16，最长 7.8 秒）。
+多次停顿可能让会话提前提交。终端会显示转写结果，请用不含敏感信息的录音。
+
 ### Add the detector to an AgentSession
 
 Load Tiny once at worker startup, before accepting audio. In a Python agent
